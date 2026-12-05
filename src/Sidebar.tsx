@@ -76,7 +76,7 @@ export function Sidebar({
         <span className="brand-icon">
           <img src="/icons/icon.svg" alt="" width={23} height={23} />
         </span>
-        {t("brand.name")}<span className="brand-dot">.</span>
+        {t("brand.name")}
       </a>
       <nav aria-label={t("web.navigation")}>
         {NAV_GROUPS.map(({ label, items }) => (

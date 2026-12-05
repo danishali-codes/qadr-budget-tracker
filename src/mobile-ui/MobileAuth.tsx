@@ -350,7 +350,6 @@ export function MobileAuth({
           </div>
           <div className="m-auth-wordmark">
             {t("brand.name")}
-            <span>.</span>
           </div>
           <p className="m-auth-sub">
             {mfa

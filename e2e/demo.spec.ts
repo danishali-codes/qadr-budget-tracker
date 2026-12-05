@@ -26,7 +26,7 @@ test.describe("Qadr demo E2E critical flows", () => {
     const manifest = await (await page.request.get("/manifest.webmanifest")).json();
     expect(manifest).toMatchObject({name:"Qadr Budget Tracker", short_name:"Qadr", id:"/", start_url:"/", scope:"/"});
     await enterDemo(page);
-    await expect(page.locator("aside").getByText("Qadr.", {exact:true})).toBeVisible();
+    await expect(page.locator("aside").getByRole("link", {name:"Qadr", exact:true})).toBeVisible();
   });
 
   test("add account", async ({ page }) => {

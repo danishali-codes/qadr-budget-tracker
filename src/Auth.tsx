@@ -288,7 +288,7 @@ export function Auth({
           <span className="brand-icon">
             <img src="/icons/icon.svg" alt="" width={24} height={24} />
           </span>
-          {t("brand.name")}.
+          {t("brand.name")}
         </a>
         <div className="web-landing">
           <div className="eyebrow">{t("web.landingKicker")}</div>

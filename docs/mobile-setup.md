@@ -8,7 +8,7 @@ Fuloos Mobile wraps the shared React 19 + TypeScript app in **Capacitor 8**, pre
 
 The app works with Supabase (`VITE_BACKEND=supabase`) or PocketBase (default). With Supabase,
 the app keeps its sign-in in the Android Keystore and the background SMS workers share it, so
-capture keeps working while the app is closed. Add `fuloos://auth-callback` to the Supabase
+capture keeps working while the app is closed. Add `qadr://auth-callback` to the Supabase
 redirect URLs so Google sign-in and email links reopen the app. Everything the Supabase project
 needs is listed in [`supabase-client-contract.md`](supabase-client-contract.md).
 

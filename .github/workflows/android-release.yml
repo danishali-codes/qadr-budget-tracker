@@ -265,10 +265,10 @@ jobs:
             test "$(adb shell run-as dev.danishali.fuloos cat files/legacy-record | tr -d '\r')" = legacy-only
             adb shell run-as dev.danishali.qadr test ! -e files/legacy-record
             adb shell am start -W -n dev.danishali.qadr/dev.danishali.fuloos.MainActivity
-            adb shell cmd package query-activities --brief -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d fuloos://auth-callback > "$RUNNER_TEMP/callback-handlers"
+            adb shell cmd package query-activities --brief -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d qadr://auth-callback > "$RUNNER_TEMP/callback-handlers"
             grep -F "dev.danishali.qadr/" "$RUNNER_TEMP/callback-handlers"
             grep -F "dev.danishali.fuloos/" "$RUNNER_TEMP/callback-handlers"
-            adb shell cmd package resolve-activity --brief -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d fuloos://auth-callback
+            adb shell cmd package resolve-activity --brief -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d qadr://auth-callback
 
       - name: Clean up temporary keystore
         if: always() && steps.signing.outputs.keystore_path != ''

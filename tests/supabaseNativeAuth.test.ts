@@ -118,7 +118,7 @@ test("Supabase session lives under the fixed key the Android workers read", asyn
   assert.equal(stored.user.id, USER_ID);
 });
 
-test("Google sign-in in the app redirects to fuloos://auth-callback and finishes with the PKCE code", async () => {
+test("Google sign-in in the app redirects to qadr://auth-callback and finishes with the PKCE code", async () => {
   const f = fixture((url) => {
     if (url.pathname === "/auth/v1/token" && url.searchParams.get("grant_type") === "pkce") {
       return json(authPayload("g"));
@@ -133,7 +133,7 @@ test("Google sign-in in the app redirects to fuloos://auth-callback and finishes
   assert.ok(f.store.get(`${SUPABASE_AUTH_STORAGE_KEY}-code-verifier`));
 
   const session = await f.backend.completeAuthRedirect(
-    "fuloos://auth-callback?code=abc-123",
+    "qadr://auth-callback?code=abc-123",
   );
   assert.equal(session?.user.id, USER_ID);
   const exchange = f.calls.filter((c) => c.search.includes("grant_type=pkce"));
@@ -142,7 +142,7 @@ test("Google sign-in in the app redirects to fuloos://auth-callback and finishes
   assert.ok(published.at(-1));
 
   // The same link delivered twice (pending + live event) is only exchanged once.
-  await f.backend.completeAuthRedirect("fuloos://auth-callback?code=abc-123");
+  await f.backend.completeAuthRedirect("qadr://auth-callback?code=abc-123");
   assert.equal(f.calls.filter((c) => c.search.includes("grant_type=pkce")).length, 1);
 });
 
@@ -151,7 +151,7 @@ test("a cancelled provider redirect surfaces its error", async () => {
   await assert.rejects(
     () =>
       f.backend.completeAuthRedirect(
-        "fuloos://auth-callback?error=access_denied&error_description=User%20cancelled",
+        "qadr://auth-callback?error=access_denied&error_description=User%20cancelled",
       ),
     (e: unknown) => e instanceof BackendError && /User cancelled/.test(e.message),
   );

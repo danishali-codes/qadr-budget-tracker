@@ -1,4 +1,5 @@
 import {
+  BarChart3,
   Inbox,
   Landmark,
   LayoutDashboard,
@@ -23,7 +24,7 @@ const NAV_GROUPS = [
     { name: "Overview", icon: LayoutDashboard },
     { name: "Transactions", icon: ReceiptText },
     { name: "Accounts", icon: Wallet },
-    { name: "Reports", icon: LayoutDashboard },
+    { name: "Reports", icon: BarChart3 },
     { name: "Inbox", icon: Inbox },
   ] },
   { label: "web.planning", items: [

@@ -76,25 +76,16 @@
   color: var(--text-soft);
 }
 .goal-health-pill.on_track {
-  background: #e5f2e8;
-  color: #1d5b48;
+  background: var(--sl-success-bg);
+  color: var(--sl-success-fg);
 }
 .goal-health-pill.behind {
-  background: #fbeae7;
-  color: #b5524a;
+  background: var(--sl-danger-bg);
+  color: var(--sl-danger-fg);
 }
 .goal-health-pill.completed {
-  background: #e5f2e8;
-  color: #1c5946;
-}
-[data-theme="dark"] .goal-health-pill.on_track,
-[data-theme="dark"] .goal-health-pill.completed {
-  background: #1d3b2c;
-  color: #9dd4b2;
-}
-[data-theme="dark"] .goal-health-pill.behind {
-  background: #422523;
-  color: #ec958c;
+  background: var(--sl-success-bg);
+  color: var(--sl-success-fg);
 }
 .goal-card-actions {
   display: flex;
@@ -130,17 +121,17 @@
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: #5d8d65;
+  background: var(--sl-primary);
   transition: width 0.3s;
 }
 .goal-bar > span.behind {
-  background: #c9944f;
+  background: var(--sl-amber);
 }
 .goal-bar > span.completed {
-  background: #1d5b48;
+  background: var(--sl-success-fg);
 }
 .goal-bar > span.paused {
-  background: #929b96;
+  background: var(--sl-muted);
 }
 .goal-meta-grid {
   display: grid;

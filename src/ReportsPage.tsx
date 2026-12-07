@@ -163,7 +163,7 @@ export function ReportsPage({
                 });
                 downloadBlob(
                   csv,
-                  `fuloos-report-${today()}.csv`,
+                  `qadr-report-${today()}.csv`,
                   "text/csv;charset=utf-8",
                 );
               }}

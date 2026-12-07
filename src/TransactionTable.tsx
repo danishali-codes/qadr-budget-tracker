@@ -632,7 +632,7 @@ export function TransactionsPanel({
             });
             downloadBlob(
               transactionsToCsv(filtered, ledger),
-              `fuloos-transactions-${today()}.csv`,
+              `qadr-transactions-${today()}.csv`,
               "text/csv;charset=utf-8",
             );
           }}

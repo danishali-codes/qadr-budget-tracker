@@ -139,7 +139,7 @@ function extractPayee(text: string, title?: string): string {
   const cleanTitle = (title ?? "").trim();
   if (
     cleanTitle &&
-    !/^(share|shared|receipt|transaction|fuloos)$/i.test(cleanTitle)
+    !/^(share|shared|receipt|transaction|qadr|fuloos)$/i.test(cleanTitle)
   ) {
     return cleanTitle.slice(0, 80);
   }

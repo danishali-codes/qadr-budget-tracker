@@ -74,41 +74,60 @@ button {
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --canvas: #17131A;
-  --bg: #17131A;
-  --surface: #211B24;
-  --surface-2: #3C2743;
-  --topbar: rgba(23, 19, 26, 0.86);
-  --soft-surface: #3C2743;
+  --sl-canvas: #17131A;
+  --sl-surface: #211B24;
+  --sl-text: #F7EFF8;
+  --sl-muted: #BFB3C2;
+  --sl-line: #3B303D;
+  --sl-control-border: #897C8D;
+  --sl-primary: #E3B4EF;
+  --sl-on-primary: #2C1232;
+  --sl-secondary: #3C2743;
+  --sl-on-secondary: #F5E0F8;
+  --sl-success-bg: #163625;
+  --sl-success-fg: #A9E0B9;
+  --sl-warning-bg: #392D16;
+  --sl-warning-fg: #F8CD74;
+  --sl-danger-bg: #451D21;
+  --sl-danger-fg: #FFB4AC;
+  --sl-info-bg: #192D45;
+  --sl-info-fg: #BAD4FC;
+
+  --canvas: var(--sl-canvas);
+  --bg: var(--sl-canvas);
+  --surface: var(--sl-surface);
+  --surface-2: var(--sl-secondary);
+  --topbar: rgba(23, 19, 26, 0.88);
+  --soft-surface: var(--sl-secondary);
   --active-surface: rgba(227, 180, 239, 0.14);
-  --hover-surface: rgba(255, 255, 255, 0.055);
-  --story-surface: #3C2743;
-  --text: #F7EFF8;
-  --ink: #F7EFF8;
-  --text-soft: #C8B8CC;
-  --brand: #E3B4EF;
-  --accent: #E3B4EF;
-  --accent-2: #E3B4EF;
+  --hover-surface: rgba(247, 239, 248, 0.06);
+  --story-surface: var(--sl-secondary);
+  --text: var(--sl-text);
+  --ink: var(--sl-text);
+  --text-soft: var(--sl-on-secondary);
+  --brand: var(--sl-primary);
+  --accent: var(--sl-primary);
+  --accent-2: #ecd0f4;
   --accent-soft: rgba(227, 180, 239, 0.14);
-  --accent-on: #2C1232;
-  --link: #E3B4EF;
-  --placeholder: #697970;
-  --green: #E3B4EF;
-  --muted: #7b8c82;
-  --line: rgba(255, 255, 255, 0.08);
-  --border: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.15);
+  --accent-on: var(--sl-on-primary);
+  --link: var(--sl-primary);
+  --placeholder: var(--sl-muted);
+  --green: var(--sl-primary);
+  --muted: var(--sl-muted);
+  --line: var(--sl-line);
+  --border: var(--sl-line);
+  --border-strong: var(--sl-control-border);
 }
 [data-theme="dark"] .brand-icon,
 [data-theme="dark"] .auth-story .brand-icon,
 [data-theme="dark"] .avatar,
 [data-theme="dark"] .small-avatar,
 [data-theme="dark"] .add-account-card > span {
-  color: #E3B4EF;
-  background: rgba(227, 180, 239, 0.14);
+  color: var(--sl-primary);
+  background: var(--active-surface);
 }
 [data-theme="dark"] .brand-dot {
-  color: #E3B4EF;
+  color: var(--sl-primary);
 }
 [data-theme="dark"] .workspace-label,
 [data-theme="dark"] .eyebrow,
@@ -117,45 +136,45 @@ button {
 [data-theme="dark"] .auth-tag,
 [data-theme="dark"] .auth-features,
 [data-theme="dark"] .auth-story p {
-  color: #889b90;
+  color: var(--sl-muted);
 }
 [data-theme="dark"] .auth-story em {
-  color: #E3B4EF;
+  color: var(--sl-primary);
 }
 [data-theme="dark"] .nav-dot {
-  background: #E3B4EF;
+  background: var(--sl-primary);
 }
 [data-theme="dark"] .nav-item:hover,
 [data-theme="dark"] .icon-button:hover {
-  color: #F7EFF8;
+  color: var(--sl-text);
   background: var(--hover-surface);
 }
 [data-theme="dark"] .icon-button,
 [data-theme="dark"] .tiny-leaf {
-  color: #C8B8CC;
+  color: var(--sl-muted);
 }
 [data-theme="dark"] .primary {
-  background: #E3B4EF;
-  color: #2C1232;
+  background: var(--sl-primary);
+  color: var(--sl-on-primary);
 }
 [data-theme="dark"] .primary:hover {
-  background: #2ed498;
+  background: var(--accent-2);
 }
 [data-theme="dark"] .stat.net {
-  background: linear-gradient(145deg, #0d2a1f 0%, #091d15 100%);
+  background: linear-gradient(145deg, #381442 0%, #2C1232 100%);
   border-color: rgba(227, 180, 239, 0.28);
-  color: #F7EFF8;
+  color: var(--sl-text);
 }
 [data-theme="dark"] .green-text {
-  color: #E3B4EF !important;
+  color: var(--sl-success-fg) !important;
 }
 [data-theme="dark"] .green {
-  background: rgba(227, 180, 239, 0.14);
-  color: #E3B4EF;
+  background: var(--sl-success-bg);
+  color: var(--sl-success-fg);
 }
 [data-theme="dark"] .terracotta {
-  background: rgba(242, 108, 99, 0.14);
-  color: #f26c63;
+  background: var(--sl-danger-bg);
+  color: var(--sl-danger-fg);
 }
 [data-theme="dark"] .account-card:hover {
   border-color: rgba(227, 180, 239, 0.35);
@@ -166,33 +185,33 @@ button {
   filter: brightness(1.35) saturate(0.9);
 }
 [data-theme="dark"] .add-account-card {
-  border-color: rgba(255, 255, 255, 0.14);
-  color: #C8B8CC;
+  border-color: var(--sl-control-border);
+  color: var(--sl-muted);
 }
 [data-theme="dark"] .count {
-  color: #E3B4EF;
+  color: var(--sl-primary);
 }
 [data-theme="dark"] .text-button:hover,
 [data-theme="dark"] .transaction-main:hover .transaction-description b {
-  color: #E3B4EF;
+  color: var(--sl-primary);
 }
 [data-theme="dark"] .empty {
-  color: #7b8c82;
+  color: var(--sl-muted);
 }
 [data-theme="dark"] .error {
-  color: #fca5a5;
-  background: rgba(242, 108, 99, 0.14);
+  color: var(--sl-danger-fg);
+  background: var(--sl-danger-bg);
 }
 [data-theme="dark"] .notice {
-  color: #E3B4EF;
+  color: var(--sl-primary);
 }
 [data-theme="dark"] .transaction-icon.income {
-  background: rgba(227, 180, 239, 0.14);
-  color: #E3B4EF;
+  background: var(--sl-success-bg);
+  color: var(--sl-success-fg);
 }
 [data-theme="dark"] .transaction-icon.transfer {
-  background: rgba(124, 152, 255, 0.14);
-  color: #7c98ff;
+  background: var(--sl-info-bg);
+  color: var(--sl-info-fg);
 }
 @media (max-width: 1100px) {
   .overview-bottom {
@@ -346,18 +365,18 @@ button {
   justify-content: center;
   gap: 12px;
   width: 100%;
-  min-height: 46px;
+  min-height: var(--sl-touch-target-web);
   margin-top: 24px;
   padding: 12px 16px;
-  background: var(--surface, #fff);
-  border: 1px solid var(--line);
-  border-radius: 7px;
+  background: var(--surface);
+  border: 1px solid var(--sl-control-border);
+  border-radius: var(--sl-radius-control);
   font-size: 15px;
   font-weight: 550;
   color: inherit;
 }
 .google-sign-in:hover:not(:disabled) {
-  background: var(--surface-soft, #edf3ea);
+  background: var(--hover-surface);
 }
 .google-sign-in:disabled {
   cursor: not-allowed;

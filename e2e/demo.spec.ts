@@ -22,7 +22,7 @@ test.describe("Qadr demo E2E critical flows", () => {
   test("Qadr keeps the installed web app identity and existing login origin", async ({page}) => {
     await page.goto("/");
     await expect(page).toHaveTitle("Qadr Budget Tracker");
-    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", "https://fuloos.danishali.dev/");
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", "https://qadr.silsilalabs.com/");
     const manifest = await (await page.request.get("/manifest.webmanifest")).json();
     expect(manifest).toMatchObject({name:"Qadr Budget Tracker", short_name:"Qadr", id:"/", start_url:"/", scope:"/"});
     await enterDemo(page);
@@ -339,7 +339,7 @@ test.describe("Review regression browser flows", () => {
     const downloadEvent = page.waitForEvent("download");
     await dialog.getByRole("button", { name: "Full backup (JSON)" }).click();
     const download = await downloadEvent;
-    expect(download.suggestedFilename()).toMatch(/fuloos-backup/);
+    expect(download.suggestedFilename()).toMatch(/qadr-backup/);
     const stream = await download.createReadStream();
     const chunks: Buffer[] = [];
     for await (const chunk of stream!) chunks.push(Buffer.from(chunk));

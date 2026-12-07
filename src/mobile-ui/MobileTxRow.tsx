@@ -73,7 +73,7 @@ export function MobileTxCard({
   const badgeBg =
     tx.type === "transfer"
       ? "var(--m-trf-soft)"
-      : hexAlpha(category?.color ?? "#22c58b", 0.14);
+      : hexAlpha(category?.color ?? "#54245F", 0.14);
 
   const accCurr = accountCurrency(account);
   const origCurr = tx.original_currency
@@ -165,7 +165,7 @@ export function MobileTxDetailSheet({
   const badgeBg =
     tx.type === "transfer"
       ? "var(--m-trf-soft)"
-      : hexAlpha(category?.color ?? "#22c58b", 0.14);
+      : hexAlpha(category?.color ?? "#54245F", 0.14);
   const sign = tx.type === "income" ? "+" : tx.type === "expense" ? "−" : "";
   const accCurr = accountCurrency(account);
   const toAccCurr = accountCurrency(toAccount);

@@ -55,7 +55,7 @@ export function DataBackup({
       const csv = transactionsToCsv(ledger.transactions, ledger);
       downloadBlob(
         csv,
-        `fuloos-transactions-${today()}.csv`,
+        `qadr-transactions-${today()}.csv`,
         "text/csv;charset=utf-8",
       );
       setStatus(
@@ -115,7 +115,7 @@ export function DataBackup({
       }
       downloadBlob(
         serializeBackup(backup),
-        `fuloos-backup-${today()}.json`,
+        `qadr-backup-${today()}.json`,
         "application/json;charset=utf-8",
       );
       setStatus("Downloaded full account backup (JSON).");

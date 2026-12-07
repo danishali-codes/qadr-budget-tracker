@@ -262,6 +262,30 @@ class FuloosSmsPlugin : Plugin() {
         call.resolve(JSObject().put("url", url ?: JSONObject.NULL))
     }
 
+    /** Opens an HTTPS URL (such as Google OAuth) in the system browser instead of the WebView. */
+    @PluginMethod
+    fun openExternalUrl(call: PluginCall) {
+        val raw = call.getString("url")?.trim().orEmpty()
+        val uri = try {
+            Uri.parse(raw)
+        } catch (_: Exception) {
+            null
+        }
+        if (uri == null || uri.scheme?.lowercase() != "https" || uri.host.isNullOrBlank()) {
+            call.reject("Only HTTPS URLs can be opened externally.")
+            return
+        }
+        try {
+            val intent = Intent(Intent.ACTION_VIEW, uri).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            (activity ?: context).startActivity(intent)
+            call.resolve(JSObject().put("ok", true))
+        } catch (e: Exception) {
+            call.reject("Could not open browser for sign-in: ${e.message}", e)
+        }
+    }
+
     @PluginMethod
     fun clearAuthSession(call: PluginCall) {
         authStore.clear()

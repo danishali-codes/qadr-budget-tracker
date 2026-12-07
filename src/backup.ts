@@ -113,7 +113,7 @@ const HEX_COLOR_RE = /^#[0-9A-Fa-f]{6}$/;
  */
 export interface FuloosBackup {
   format_version: 1 | 2;
-  app: "fuloos";
+  app: "qadr" | "fuloos";
   exported_at: string;
   currency: string;
   excluded: readonly string[];
@@ -261,7 +261,7 @@ export function createBackup(
 ): FuloosBackup {
   return {
     format_version: BACKUP_FORMAT_VERSION,
-    app: "fuloos",
+    app: "qadr",
     exported_at: exportedAt,
     currency: reportingCurrency(ledger),
     excluded: [...BACKUP_EXCLUSIONS],
@@ -340,7 +340,11 @@ export function parseAndValidateBackup(rawText: string): {
       `Unsupported backup format_version: ${String(parsed.format_version ?? "missing")}.`,
     );
   }
-  if (parsed.app !== undefined && parsed.app !== "fuloos") {
+  if (
+    parsed.app !== undefined &&
+    parsed.app !== "qadr" &&
+    parsed.app !== "fuloos"
+  ) {
     fail("Backup file is not a Qadr backup.");
   }
   let backupCurrency: string = DEFAULT_CURRENCY;
@@ -1027,7 +1031,7 @@ export function parseAndValidateBackup(rawText: string): {
 
   const backup: FuloosBackup = {
     format_version: parsed.format_version as 1 | 2,
-    app: "fuloos",
+    app: "qadr",
     exported_at: exportedAt,
     currency: backupCurrency,
     excluded: [...BACKUP_EXCLUSIONS],

@@ -40,7 +40,12 @@ export const backend: FuloosBackend | null =
         config.anonKey,
         nativeAuth ? createNativeAuthStorage(platformBridge) : storage,
         undefined,
-        nativeAuth ? { redirectTo: NATIVE_AUTH_REDIRECT } : {},
+        nativeAuth
+          ? {
+              redirectTo: NATIVE_AUTH_REDIRECT,
+              openOAuthUrl: (url) => platformBridge.openExternalUrl(url),
+            }
+          : {},
       )
     : config?.kind === "pocketbase"
       ? new PocketBaseBackend(config.url, storage)

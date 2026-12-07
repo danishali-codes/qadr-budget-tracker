@@ -149,20 +149,12 @@
   color: var(--text-soft);
 }
 .nw-kind-pill.asset {
-  background: #e5f2e8;
-  color: #1d5b48;
+  background: var(--sl-success-bg);
+  color: var(--sl-success-fg);
 }
 .nw-kind-pill.liability {
-  background: #fbeae7;
-  color: #b5524a;
-}
-[data-theme="dark"] .nw-kind-pill.asset {
-  background: #1d3b2c;
-  color: #9dd4b2;
-}
-[data-theme="dark"] .nw-kind-pill.liability {
-  background: #422523;
-  color: #ec958c;
+  background: var(--sl-danger-bg);
+  color: var(--sl-danger-fg);
 }
 .nw-card-actions {
   display: flex;

@@ -6,7 +6,7 @@ import { useLocale } from "./i18n";
 // Keep the portal at the existing origin and path. OAuth allowlists, application
 // links and the PWA start URL all continue to resolve to the same application.
 export const WEB_LOGIN_URL = "/?login=1";
-const RELEASES = "https://github.com/danishali-codes/fuloos/releases/latest";
+const RELEASES = "https://github.com/silsilalabs/qadr-budget-tracker/releases/latest";
 
 export function isPublicWebEntry(
   location: Pick<Location, "pathname" | "search" | "hash">,

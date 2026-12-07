@@ -43,11 +43,11 @@ function buildTestEmail(appUrl: string) {
   const line =
     "This is a test email from your Qadr account confirming that email notifications are configured.";
   const footerHtml = manageUrl
-    ? `<p style="margin-top:24px;font-size:12px;color:#5f6b63;">Manage or unsubscribe from these emails in <a href="${escapeHtml(manageUrl)}" style="color:#1d5b48;">Qadr Notification Settings</a>.</p>`
-    : `<p style="margin-top:24px;font-size:12px;color:#5f6b63;">You can manage or turn off these emails anytime in Qadr Settings → Notifications.</p>`;
+    ? `<p style="margin-top:24px;font-size:12px;color:#5D5261;">Manage or unsubscribe from these emails in <a href="${escapeHtml(manageUrl)}" style="color:#54245F;">Qadr Notification Settings</a>.</p>`
+    : `<p style="margin-top:24px;font-size:12px;color:#5D5261;">You can manage or turn off these emails anytime in Qadr Settings → Notifications.</p>`;
   const html =
-    '<!doctype html><html><body style="font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;color:#1b241e;line-height:1.5;max-width:560px;margin:0 auto;padding:20px;">' +
-    `<h2 style="margin:0 0 12px;font-size:18px;color:#1d5b48;">${escapeHtml(subject)}</h2>` +
+    '<!doctype html><html><body style="font-family:Inter,system-ui,Segoe UI,Roboto,sans-serif;color:#251C28;line-height:1.5;max-width:560px;margin:0 auto;padding:20px;">' +
+    `<h2 style="margin:0 0 12px;font-size:18px;color:#54245F;">${escapeHtml(subject)}</h2>` +
     `<p>${escapeHtml(line)}</p>` +
     footerHtml +
     "</body></html>";

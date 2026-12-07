@@ -502,21 +502,32 @@ export interface BackendEnv {
 
 /**
  * Resolves which backend implementation to instantiate from Vite env vars.
- * Defaults to `pocketbase` unless `VITE_BACKEND=supabase` is set.
+ * Uses `VITE_BACKEND` when specified, otherwise picks PocketBase if `VITE_POCKETBASE_URL`
+ * is set, or Supabase if `VITE_SUPABASE_URL` and a publishable/anon key are set.
  */
 export function resolveBackendConfig(env: BackendEnv): ResolvedBackendConfig {
-  const requested = (env.VITE_BACKEND ?? "pocketbase").trim().toLowerCase();
+  const requested = (env.VITE_BACKEND ?? "").trim().toLowerCase();
+  const supabaseUrl = env.VITE_SUPABASE_URL?.trim();
+  const supabaseKey =
+    env.VITE_SUPABASE_ANON_KEY?.trim() ||
+    env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim();
+  const pocketbaseUrl = env.VITE_POCKETBASE_URL?.trim();
+
   if (requested === "supabase") {
-    const url = env.VITE_SUPABASE_URL?.trim();
-    const anonKey =
-      env.VITE_SUPABASE_ANON_KEY?.trim() ||
-      env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim();
-    if (!url || !anonKey) return null;
-    return { kind: "supabase", url, anonKey };
+    if (!supabaseUrl || !supabaseKey) return null;
+    return { kind: "supabase", url: supabaseUrl, anonKey: supabaseKey };
   }
-  const url = env.VITE_POCKETBASE_URL?.trim();
-  if (!url) return null;
-  return { kind: "pocketbase", url };
+  if (requested === "pocketbase") {
+    if (!pocketbaseUrl) return null;
+    return { kind: "pocketbase", url: pocketbaseUrl };
+  }
+  if (pocketbaseUrl) {
+    return { kind: "pocketbase", url: pocketbaseUrl };
+  }
+  if (supabaseUrl && supabaseKey) {
+    return { kind: "supabase", url: supabaseUrl, anonKey: supabaseKey };
+  }
+  return null;
 }
 
 /**

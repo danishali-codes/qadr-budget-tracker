@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 export function UserAvatar({
   avatarUrl,
   initials,
-  accent = "#147a56",
+  accent = "#54245f",
   size = 38,
   alt = "Profile avatar",
   className = "",

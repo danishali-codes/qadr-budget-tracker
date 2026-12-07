@@ -99,7 +99,7 @@ export function AppLockScreen({
           <span className="brand-icon">
             <img src="/icons/icon.svg" alt="" width={22} height={22} />
           </span>
-          <span>fuloos.</span>
+          <span>{uiText("Qadr")}</span>
         </div>
         <div className="applock-icon" aria-hidden="true">
           <Lock size={24} />

@@ -122,7 +122,7 @@ function NetWorthTrendChart({
           <span className="nw-chart-legend-item">
             <span
               className="nw-legend-swatch"
-              style={{ background: "#1d5b48" }}
+              style={{ background: "var(--accent)" }}
             />
             <strong>{formatMonthShort(active.point.month)}:</strong>{" "}
             {concealed(active.point.netWorth)}
@@ -148,8 +148,8 @@ function NetWorthTrendChart({
         >
           <defs>
             <linearGradient id="nwAreaGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#1d5b48" stopOpacity="0.24" />
-              <stop offset="100%" stopColor="#1d5b48" stopOpacity="0.01" />
+              <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.24" />
+              <stop offset="100%" stopColor="var(--accent)" stopOpacity="0.01" />
             </linearGradient>
           </defs>
           {[0.25, 0.5, 0.75].map((frac) => {
@@ -181,7 +181,7 @@ function NetWorthTrendChart({
             <path
               d={linePath}
               fill="none"
-              stroke="#1d5b48"
+              stroke="var(--accent)"
               strokeWidth="2.5"
               strokeLinejoin="round"
               strokeLinecap="round"
@@ -199,8 +199,8 @@ function NetWorthTrendChart({
                   cx={c.x}
                   cy={c.y}
                   r={isSelected ? 5.5 : 3.5}
-                  fill={isSelected ? "#1d5b48" : "var(--surface, #fff)"}
-                  stroke="#1d5b48"
+                  fill={isSelected ? "var(--accent)" : "var(--surface, #fff)"}
+                  stroke="var(--accent)"
                   strokeWidth="2"
                 />
                 {(idx % labelStep === 0 || idx === coords.length - 1) && (

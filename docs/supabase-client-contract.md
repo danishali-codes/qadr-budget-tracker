@@ -1,8 +1,8 @@
-# Supabase backend: what the Fuloos client expects
+# Supabase backend: what the Qadr client expects
 
-The web app, the Android app and the Android background SMS workers all talk to Supabase
-when the build sets `VITE_BACKEND=supabase`. This file lists everything the client code
-calls, so the database, policies and functions can be built to match. The schema that
+The web app (`https://qadr.silsilalabs.com`), the Android app and the Android background SMS workers all talk to Supabase
+when `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` (or `VITE_SUPABASE_ANON_KEY`) are set (with `VITE_BACKEND=supabase` or omitted). This file lists everything the client code
+calls, so the database, policies and functions match. The schema that
 implements it is `supabase/migrations/20261207000000_baseline.sql`.
 
 Client code: `src/supabaseBackend.ts` (web + app UI), `android/app/src/main/java/dev/danishali/fuloos/sms/BackgroundSyncClient.kt` (background SMS sync).
@@ -11,7 +11,7 @@ Client code: `src/supabaseBackend.ts` (web + app UI), `android/app/src/main/java
 
 | Variable | Value |
 | --- | --- |
-| `VITE_BACKEND` | `supabase` |
+| `VITE_BACKEND` | `supabase` (auto-selected when Supabase vars are set and `VITE_POCKETBASE_URL` is unset) |
 | `VITE_SUPABASE_URL` | `https://<project-ref>.supabase.co` |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` (or `VITE_SUPABASE_ANON_KEY`) | the project's publishable key |
 | `VITE_CAPTURE_WEBHOOK_URL` | optional override for the inbound-capture URL shown in Settings |
@@ -22,10 +22,10 @@ Set them in Vercel for the web app and as GitHub Actions variables for the Andro
 ## Auth settings
 
 - Email/password sign-up with email confirmation, password recovery and email change.
-- Google provider (the sign-in button only shows when `/auth/v1/settings` reports `external.google`).
+- Google provider (enabled on Supabase Cloud; the sign-in button activates when `/auth/v1/settings` reports `external.google`).
 - TOTP MFA enabled (the app enrolls, challenges and unenrolls TOTP factors).
-- PKCE flow. **Redirect URLs allow-list must include**:
-  - the web app origin (e.g. `https://fuloos.danishali.dev/`), and
+- PKCE flow. **Site URL** should be `https://qadr.silsilalabs.com`, and **Redirect URLs allow-list must include**:
+  - `https://qadr.silsilalabs.com/**` (the web app origin),
   - `qadr://auth-callback` (the Android app; Google sign-in and email links open the app through it).
 - Refresh-token rotation stays on with the default reuse interval (10 s). The Android app and
   its background workers share one session (see below); the reuse interval absorbs the rare

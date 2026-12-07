@@ -145,3 +145,7 @@ Open **Settings → Notifications** to opt in to server-side email alerts (all a
 - **Session management & Sign out everywhere**: Shows the active account, supports single-device sign-out, configurable idle session sign-out, and **Sign out everywhere** via `pocketbase/pb_hooks/fuloos_security.pb.js` (rotates the user's server `tokenKey` to invalidate all active tokens).
 - **App lock (PIN privacy screen)**: Optional 4–8 digit PIN stored in `localStorage` as a salted PBKDF2-SHA256 hash via WebCrypto. Locks after configurable idle time or on app reopen, removes all financial data from the DOM while locked, and signs out after 5 failed attempts. This is a client-side privacy screen, not data encryption.
 - **Security headers (`vercel.json`)**: Configures strict CSP (`default-src 'self'`, `worker-src 'self'`, `manifest-src 'self'`, `frame-ancestors 'none'`, PocketBase origin in `connect-src`), HSTS, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, and `Permissions-Policy`.
+
+## Design reference
+
+Silsila Labs contributors with access to the shared UI repository can use the [Qadr screen references and interaction specs](https://github.com/silsilalabs/ui/blob/main/docs/references/qadr.md) for web and Android work. This repository remains the source for live product behavior.

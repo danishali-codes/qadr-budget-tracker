@@ -1,7 +1,10 @@
+import { useState } from "react";
 import {
   AlertCircle,
   BarChart3,
   ChevronRight,
+  CircleHelp,
+  Compass,
   Fingerprint,
   Globe,
   Globe2,
@@ -10,7 +13,9 @@ import {
   MessageSquareText,
   Moon,
   PiggyBank,
+  Play,
   Repeat,
+  RotateCcw,
   Settings as SettingsIcon,
   Sun,
   Tags,
@@ -24,6 +29,8 @@ import type { Session } from "../client";
 import { money, reportingCurrency, type Ledger } from "../domain";
 import { translateText as uiText, useLocale } from "../i18n";
 import type { SmsAccountLink } from "../mobile/smsLinks";
+import type { ChapterId, OnboardingState } from "../onboarding/onboardingState";
+import { TOUR_CHAPTERS } from "../onboarding/tours";
 import { UserAvatar } from "../UserAvatar";
 import { resolveProfileDisplay, type UserProfile } from "../userProfile";
 import { useThemeMode } from "./useThemeMode";
@@ -40,6 +47,10 @@ export function MobileMore({
   unparsedSmsCount = 0,
   estimatedCount = 0,
   smsLinks,
+  onboardingState,
+  onContinueWalkthrough,
+  onRestartWalkthrough,
+  onStartChapter,
   onNavigate,
   onOpenSmsReview,
   onOpenUnparsedSms,
@@ -60,6 +71,10 @@ export function MobileMore({
   unparsedSmsCount?: number;
   estimatedCount?: number;
   smsLinks: SmsAccountLink[];
+  onboardingState?: OnboardingState;
+  onContinueWalkthrough?: () => void;
+  onRestartWalkthrough?: () => void;
+  onStartChapter?: (chapterId: ChapterId) => void;
   onNavigate: (page: string) => void;
   onOpenSmsReview: () => void;
   onOpenUnparsedSms?: () => void;
@@ -69,8 +84,9 @@ export function MobileMore({
   onOpenSettings: () => void;
   onSignOut: () => void;
 }) {
-  const { locale, toggleLocale } = useLocale();
+  const { locale, toggleLocale, t } = useLocale();
   const { theme, toggleTheme } = useThemeMode();
+  const [chapterPickerOpen, setChapterPickerOpen] = useState(false);
   const repCurr = reportingCurrency(ledger);
 
   const email = demo ? uiText("Demo workspace") : session?.user.email ?? "Qadr";
@@ -92,6 +108,10 @@ export function MobileMore({
     (s, g) => s + g.current_amount,
     0,
   );
+  const showContinue =
+    onboardingState &&
+    (onboardingState.status === "paused" ||
+      onboardingState.status === "in_progress");
 
   return (
     <div className="m-page">
@@ -138,9 +158,102 @@ export function MobileMore({
         </span>
       </button>
 
+      {/* Help & Guided Walkthrough near the top of More */}
+      <div className="m-list-card" style={{ marginTop: 12 }}>
+        <button
+          type="button"
+          className="m-pref-row"
+          data-tour="apk-more-help"
+          onClick={() => onNavigate("Help")}
+        >
+          <span className="m-pref-left">
+            <CircleHelp size={16} style={{ color: "var(--m-accent)" }} />
+            <span>{t("nav.Help")}</span>
+          </span>
+          <span className="m-pref-right">
+            <ChevronRight size={15} className="rtl-flip" />
+          </span>
+        </button>
+
+        {showContinue && onContinueWalkthrough && (
+          <button
+            type="button"
+            className="m-pref-row"
+            onClick={onContinueWalkthrough}
+          >
+            <span className="m-pref-left">
+              <Play size={16} style={{ color: "var(--m-accent)" }} />
+              <span>{t("tour.continueWalkthrough")}</span>
+            </span>
+            <ChevronRight size={15} className="rtl-flip" />
+          </button>
+        )}
+
+        {onRestartWalkthrough && (
+          <button
+            type="button"
+            className="m-pref-row"
+            onClick={onRestartWalkthrough}
+          >
+            <span className="m-pref-left">
+              <RotateCcw size={16} />
+              <span>{t("tour.restart")}</span>
+            </span>
+            <ChevronRight size={15} className="rtl-flip" />
+          </button>
+        )}
+
+        {onStartChapter && (
+          <>
+            <button
+              type="button"
+              className="m-pref-row"
+              aria-expanded={chapterPickerOpen}
+              onClick={() => setChapterPickerOpen((v) => !v)}
+            >
+              <span className="m-pref-left">
+                <Compass size={16} />
+                <span>{t("tour.pickChapter")}</span>
+              </span>
+              <ChevronRight size={15} className="rtl-flip" />
+            </button>
+            {chapterPickerOpen && (
+              <div
+                style={{
+                  display: "flex",
+                  flexWrap: "wrap",
+                  gap: 6,
+                  padding: "8px 12px 12px",
+                  borderTop: "1px solid var(--m-border)",
+                }}
+              >
+                {TOUR_CHAPTERS.map((ch) => (
+                  <button
+                    key={ch.id}
+                    type="button"
+                    className="m-pill-btn is-soft"
+                    onClick={() => {
+                      setChapterPickerOpen(false);
+                      onStartChapter(ch.id);
+                    }}
+                  >
+                    {t(ch.titleKey)}
+                  </button>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+      </div>
+
       <h2 className="m-section-title">{uiText("Workspace")}</h2>
       <div className="m-list-card">
-        <button type="button" className="m-pref-row" onClick={onOpenSmsReview}>
+        <button
+          type="button"
+          className="m-pref-row"
+          data-tour="apk-more-sms"
+          onClick={onOpenSmsReview}
+        >
           <span className="m-pref-left">
             <MessageSquareText size={16} style={{ color: "var(--m-accent)" }} />
             <span>{uiText("SMS Inbox & Auto-Capture")}</span>
@@ -232,6 +345,7 @@ export function MobileMore({
         <button
           type="button"
           className="m-pref-row"
+          data-tour="apk-more-budgets"
           onClick={() => onNavigate("Budgets")}
         >
           <span className="m-pref-left">
@@ -252,6 +366,7 @@ export function MobileMore({
         <button
           type="button"
           className="m-pref-row"
+          data-tour="apk-more-recurring"
           onClick={() => onNavigate("Recurring")}
         >
           <span className="m-pref-left">
@@ -354,7 +469,12 @@ export function MobileMore({
           </span>
         </button>
 
-        <button type="button" className="m-pref-row" onClick={onOpenImport}>
+        <button
+          type="button"
+          className="m-pref-row"
+          data-tour="apk-more-import"
+          onClick={onOpenImport}
+        >
           <span className="m-pref-left">
             <Upload size={16} />
             <span>{uiText("Import CSV Statement")}</span>

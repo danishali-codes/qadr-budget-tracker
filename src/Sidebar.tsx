@@ -1,5 +1,6 @@
 import {
   BarChart3,
+  CircleHelp,
   Inbox,
   Landmark,
   LayoutDashboard,
@@ -21,18 +22,18 @@ import { resolveProfileDisplay, type UserProfile } from "./userProfile";
 
 const NAV_GROUPS = [
   { label: "workspace.label", items: [
-    { name: "Overview", icon: LayoutDashboard },
-    { name: "Transactions", icon: ReceiptText },
-    { name: "Accounts", icon: Wallet },
-    { name: "Reports", icon: BarChart3 },
-    { name: "Inbox", icon: Inbox },
+    { name: "Overview", icon: LayoutDashboard, tourId: "nav-overview" },
+    { name: "Transactions", icon: ReceiptText, tourId: "nav-transactions" },
+    { name: "Accounts", icon: Wallet, tourId: "nav-accounts" },
+    { name: "Reports", icon: BarChart3, tourId: "nav-reports" },
+    { name: "Inbox", icon: Inbox, tourId: "nav-inbox" },
   ] },
   { label: "web.planning", items: [
-    { name: "Budgets", icon: PiggyBank },
-    { name: "Recurring", icon: Repeat },
-    { name: "Goals", icon: Target },
-    { name: "Net Worth", icon: Landmark },
-    { name: "Categories", icon: Tags },
+    { name: "Budgets", icon: PiggyBank, tourId: "nav-budgets" },
+    { name: "Recurring", icon: Repeat, tourId: "nav-recurring" },
+    { name: "Goals", icon: Target, tourId: "nav-goals" },
+    { name: "Net Worth", icon: Landmark, tourId: "nav-net-worth" },
+    { name: "Categories", icon: Tags, tourId: "nav-categories" },
   ] },
 ] as const;
 
@@ -83,11 +84,12 @@ export function Sidebar({
         {NAV_GROUPS.map(({ label, items }) => (
           <div className="web-sidebar-group" key={label}>
             <div className="workspace-label">{t(label)}</div>
-            {items.map(({ name, icon: Icon }) => (
+            {items.map(({ name, icon: Icon, tourId }) => (
               <button
                 type="button"
                 className={`nav-item ${page === name ? "active" : ""}`}
                 aria-current={page === name ? "page" : undefined}
+                data-tour={tourId}
                 key={name}
                 onClick={() => onNavigate(name)}
               >
@@ -124,6 +126,7 @@ export function Sidebar({
         </button>
         <button
           className="icon-button"
+          data-tour="nav-settings"
           aria-label={t("common.settings")}
           title={t("common.settings")}
           onClick={onOpenSettings}
@@ -145,6 +148,16 @@ export function Sidebar({
           <LogOut size={18} />
         </button>
       </div>
+      <button
+        type="button"
+        className={`nav-item ${page === "Help" ? "active" : ""}`}
+        aria-current={page === "Help" ? "page" : undefined}
+        data-tour="nav-help"
+        onClick={() => onNavigate("Help")}
+      >
+        <CircleHelp size={18} aria-hidden />
+        {t("nav.Help")}
+      </button>
     </aside>
   );
 }

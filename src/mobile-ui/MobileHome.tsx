@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import {
   ChevronLeft,
   ChevronRight,
@@ -40,6 +40,7 @@ export function MobileHome({
   pendingAlertPreview,
   estimatedCount = 0,
   error,
+  topBanner,
   onToggleHidden,
   onChangeMonth,
   onOpenActivity,
@@ -64,6 +65,7 @@ export function MobileHome({
   pendingAlertPreview: string;
   estimatedCount?: number;
   error: string;
+  topBanner?: ReactNode;
   onToggleHidden: () => void;
   onChangeMonth: (nextMonth: string) => void;
   onOpenActivity: () => void;
@@ -176,7 +178,12 @@ export function MobileHome({
   return (
     <div className="m-page">
       <div className="m-period-tools">
-        <div className="m-month-pill" role="group" aria-label={uiText("Month")}>
+        <div
+          className="m-month-pill"
+          data-tour="apk-period-picker"
+          role="group"
+          aria-label={uiText("Month")}
+        >
           <button
             type="button"
             aria-label={uiText("Previous month")}
@@ -209,6 +216,8 @@ export function MobileHome({
         )}
       </div>
 
+      {topBanner}
+
       {!online && !demo && (
         <div className="m-alert-box is-error" style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <WifiOff size={14} />
@@ -229,7 +238,11 @@ export function MobileHome({
       )}
 
       {/* Arc-Style Hero Card with Live Spending Pace / Balance Curve */}
-      <section className="m-card m-arc-hero" aria-label={uiText("Spending and balance overview")}>
+      <section
+        className="m-card m-arc-hero"
+        data-tour="apk-home-hero"
+        aria-label={uiText("Spending and balance overview")}
+      >
         <div className="m-arc-hero-head" style={{ alignItems: "center" }}>
           <div className="m-arc-hero-eyebrow" style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
             {heroTab === "spend"

@@ -70,6 +70,7 @@ import {
   backfillReviewBody,
   computeSmsHash,
 } from "./mobile/smsPipeline";
+import { HelpContextButton } from "./help/ContextualHelp";
 
 type ModalView = "overview" | "link_form" | "backfill";
 
@@ -104,6 +105,7 @@ export function SmsAutoCaptureModal({
   onTeach,
   onUnparsedAdded,
   onOpenCaptureAlerts,
+  onOpenHelpArticle,
   onClose,
 }: {
   demo: boolean;
@@ -117,6 +119,7 @@ export function SmsAutoCaptureModal({
   backendKind: "supabase" | "pocketbase";
   savedGroup?: { items: UnparsedSmsItem[]; link: SmsAccountLink } | null;
   onLinksChange: (next: SmsAccountLink[]) => Promise<void>;
+  onOpenHelpArticle?: (articleId: string) => void;
   onImportTransactions: (
     rows: ImportTransaction[],
     progress: (n: number) => void,
@@ -969,14 +972,23 @@ export function SmsAutoCaptureModal({
             {view === "backfill" && uiText("Scan Historical SMS")}
           </h2>
         </div>
-        <button
-          className="icon-button"
-          disabled={busy}
-          onClick={onClose}
-          aria-label={uiText("Close SMS Auto-Capture")}
-        >
-          <X size={18} />
-        </button>
+        <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+          {onOpenHelpArticle && (
+            <HelpContextButton
+              articleId="android-sms-capture"
+              topicLabel={uiText("SMS Auto-Capture")}
+              onOpenHelpArticle={onOpenHelpArticle}
+            />
+          )}
+          <button
+            className="icon-button"
+            disabled={busy}
+            onClick={onClose}
+            aria-label={uiText("Close SMS Auto-Capture")}
+          >
+            <X size={18} />
+          </button>
+        </div>
       </div>
 
       <div className="csv-body">

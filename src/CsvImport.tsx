@@ -33,6 +33,7 @@ import { CsvPresetBar } from "./CsvPresetBar";
 import { CsvReviewSection } from "./CsvReviewSection";
 import { CsvMissingCategories } from "./CsvMissingCategories";
 import { findEstimatedStatementMatches } from "./multiCurrency";
+import { HelpContextButton } from "./help/ContextualHelp";
 
 export function CsvImport({
   ledger,
@@ -41,6 +42,7 @@ export function CsvImport({
   onCreateCategory,
   onCreateCategories,
   presetStore,
+  onOpenHelpArticle,
 }: {
   ledger: Ledger;
   presetStore: PresetStore;
@@ -56,6 +58,7 @@ export function CsvImport({
     /** Existing transactions that become transfers because their other leg is in this file. */
     paired: Transaction[],
   ) => Promise<void>;
+  onOpenHelpArticle?: (articleId: string) => void;
 }) {
   const [filter, setFilter] = useState("all");
   const [manualCategories, setManualCategories] = useState(false);
@@ -679,14 +682,23 @@ export function CsvImport({
           </span>
           <h2 id="csv-title">{uiText("Import CSV")}</h2>
         </div>
-        <button
-          className="icon-button"
-          disabled={busy}
-          onClick={onClose}
-          aria-label={uiText("Close import")}
-        >
-          ×
-        </button>
+        <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+          {onOpenHelpArticle && (
+            <HelpContextButton
+              articleId="csv-pdf-import"
+              topicLabel={uiText("Import CSV")}
+              onOpenHelpArticle={onOpenHelpArticle}
+            />
+          )}
+          <button
+            className="icon-button"
+            disabled={busy}
+            onClick={onClose}
+            aria-label={uiText("Close import")}
+          >
+            ×
+          </button>
+        </div>
       </div>
       <div className="csv-body">
         <p className="muted">

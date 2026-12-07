@@ -14,6 +14,7 @@ import {
   type Transaction,
 } from "../domain";
 import { translateText as uiText } from "../i18n";
+import { HelpContextButton } from "../help/ContextualHelp";
 import type { SpendingItem } from "../OverviewPage";
 import { hexAlpha } from "./isMobileApkMode";
 import {
@@ -32,6 +33,7 @@ export function MobileInsights({
   onChangeMonth,
   onAddBudget,
   onEditBudget,
+  onOpenHelpArticle,
 }: {
   ledger: Ledger;
   monthly: Transaction[];
@@ -42,6 +44,7 @@ export function MobileInsights({
   onChangeMonth: (next: string) => void;
   onAddBudget: (categoryId?: string) => void;
   onEditBudget: (budget: Budget) => void;
+  onOpenHelpArticle?: (articleId: string) => void;
 }) {
   const repCurr = reportingCurrency(ledger);
   const [subTab, setSubTab] = useState<"analytics" | "budgets">(initialSubTab);
@@ -100,7 +103,11 @@ export function MobileInsights({
     <div className="m-page">
       {/* Header + Graphs / Budgets Segmented Switch */}
       <div className="m-page-head">
-        <div className="m-seg-pill" role="tablist">
+        <div
+          className="m-seg-pill"
+          data-tour="apk-insights-tabs"
+          role="tablist"
+        >
           <button
             type="button"
             role="tab"
@@ -113,6 +120,7 @@ export function MobileInsights({
           <button
             type="button"
             role="tab"
+            data-tour="apk-budgets-tab"
             aria-selected={subTab === "budgets"}
             className={subTab === "budgets" ? "is-active" : ""}
             onClick={() => setSubTab("budgets")}
@@ -120,6 +128,13 @@ export function MobileInsights({
             {uiText("Budgets")}
           </button>
         </div>
+        {subTab === "budgets" && onOpenHelpArticle && (
+          <HelpContextButton
+            articleId="budgets-vs-actual"
+            topicLabel={uiText("Budgets")}
+            onOpenHelpArticle={onOpenHelpArticle}
+          />
+        )}
       </div>
 
       {/* Month Switcher + Add Budget when on Budgets tab */}

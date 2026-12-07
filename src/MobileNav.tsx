@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import {
   BarChart3,
+  CircleHelp,
   House,
   Inbox,
   Landmark,
@@ -221,6 +222,15 @@ export function MobileNav({
               >
                 <Wand2 size={18} />
                 <span>{t("common.manageRules")}</span>
+              </button>
+
+              <button
+                type="button"
+                className="mobile-sheet-row"
+                onClick={() => go("Help")}
+              >
+                <CircleHelp size={18} />
+                <span>{t("nav.Help")}</span>
               </button>
 
               <button

@@ -151,7 +151,7 @@ export function MobileTransactions({
       </div>
 
       {/* Search Pill */}
-      <div className="m-search-wrap">
+      <div className="m-search-wrap" data-tour="apk-tx-search">
         <span className="m-search-icon" aria-hidden>
           <Search size={15} />
         </span>

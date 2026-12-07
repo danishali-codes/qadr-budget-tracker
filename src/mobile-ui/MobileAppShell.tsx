@@ -27,6 +27,7 @@ import { MobileTransactions } from "./MobileTransactions";
 import { MobileTxDetailSheet } from "./MobileTxRow";
 import { ProfilePage } from "../ProfilePage";
 import type { UserProfile } from "../userProfile";
+import type { ChapterId, OnboardingState } from "../onboarding/onboardingState";
 
 const SECONDARY_PAGES = new Set([
   "Recurring",
@@ -34,6 +35,7 @@ const SECONDARY_PAGES = new Set([
   "Net Worth",
   "Reports",
   "Categories",
+  "Help",
 ]);
 
 export function MobileAppShell({
@@ -97,6 +99,12 @@ export function MobileAppShell({
   onRetry,
   onPrimarySubpageAction,
   secondaryContent,
+  homeTopBanner,
+  onboardingState,
+  onContinueWalkthrough,
+  onRestartWalkthrough,
+  onStartChapter,
+  onOpenHelpArticle,
 }: {
   page: string;
   ledger: Ledger;
@@ -167,6 +175,12 @@ export function MobileAppShell({
   onRetry: () => void;
   onPrimarySubpageAction: () => void;
   secondaryContent: React.ReactNode;
+  homeTopBanner?: React.ReactNode;
+  onboardingState?: OnboardingState;
+  onContinueWalkthrough?: () => void;
+  onRestartWalkthrough?: () => void;
+  onStartChapter?: (chapterId: ChapterId) => void;
+  onOpenHelpArticle?: (articleId: string) => void;
 }) {
   useEffect(() => {
     document.body.classList.add("is-apk-mode");
@@ -204,7 +218,7 @@ export function MobileAppShell({
           {(!isSubpage || page === "Accounts") && (
             <h1 className="m-page-title">{uiText(mobileTabs.find(tab => tab.id === activeTab)!.label)}</h1>
           )}
-          <button type="button" className="m-add-action" disabled={busy}
+          <button type="button" className="m-add-action" data-tour="apk-quick-add" disabled={busy}
             aria-label={uiText("Add transaction")} onClick={() => onOpenQuickAdd({})}>
             <Plus size={18} aria-hidden /> {uiText("Add")}
           </button>
@@ -229,6 +243,7 @@ export function MobileAppShell({
           pendingAlertPreview={pendingAlertPreview}
           estimatedCount={estimatedCount}
           error={error}
+          topBanner={homeTopBanner}
           onToggleHidden={onToggleHidden}
           onChangeMonth={onChangeMonth}
           onOpenActivity={() => onNavigate("Transactions")}
@@ -275,6 +290,7 @@ export function MobileAppShell({
           onChangeMonth={onChangeMonth}
           onAddBudget={onAddBudget}
           onEditBudget={onEditBudget}
+          onOpenHelpArticle={onOpenHelpArticle}
         />
       )}
 
@@ -325,6 +341,10 @@ export function MobileAppShell({
           unparsedSmsCount={unparsedSmsCount}
           estimatedCount={estimatedCount}
           smsLinks={smsLinks}
+          onboardingState={onboardingState}
+          onContinueWalkthrough={onContinueWalkthrough}
+          onRestartWalkthrough={onRestartWalkthrough}
+          onStartChapter={onStartChapter}
           onNavigate={onNavigate}
           onOpenSmsReview={() => onNavigate("SmsReview")}
           onOpenUnparsedSms={onOpenUnparsedSms}
@@ -352,7 +372,7 @@ export function MobileAppShell({
 
       {isSecondaryPage && (
         <>
-          <div className="m-subpage-bar">
+          <div className="m-subpage-bar" data-tour="apk-subpage-bar">
             <div className="m-subpage-left">
               <button
                 type="button"
@@ -366,7 +386,7 @@ export function MobileAppShell({
                 {uiText(page)}
               </h1>
             </div>
-            {page !== "Reports" && (
+            {page !== "Reports" && page !== "Help" && (
               <button
                 type="button"
                 className="m-pill-btn is-brand"

@@ -106,6 +106,7 @@ export function MobileAccounts({
         <button
           type="button"
           className="m-pill-btn is-brand"
+          data-tour="apk-accounts-add"
           onClick={onAddAccount}
         >
           <Plus size={14} /> {uiText("New")}

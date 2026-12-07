@@ -259,9 +259,9 @@ test("captureAlerts: pendingCapturedAlerts and webhook helpers", () => {
     buildCaptureWebhookUrl(
       "https://proj.supabase.co/",
       "supabase",
-      "https://fuloos.danishali.dev/api/inbound-email",
+      "https://qadr.silsilalabs.com/api/inbound-email",
     ),
-    "https://fuloos.danishali.dev/api/inbound-email",
+    "https://qadr.silsilalabs.com/api/inbound-email",
   );
   assert.match(buildShortcutSnippet(url, "flc_123"), /flc_123/);
 });

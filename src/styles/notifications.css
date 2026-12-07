@@ -94,9 +94,9 @@
 }
 
 .notifications-badge.is-ok {
-  border-color: rgba(29, 91, 72, 0.35);
-  background: rgba(29, 91, 72, 0.12);
-  color: var(--accent, #1d5b48);
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .notifications-badge.is-warn {

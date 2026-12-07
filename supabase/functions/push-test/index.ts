@@ -31,7 +31,7 @@ const TEST_MESSAGE = {
   title: "Qadr: Test notification",
   body: "Web Push notifications are working for this browser.",
   url: "/?settings=notifications",
-  tag: "fuloos-test",
+  tag: "qadr-test",
 };
 
 Deno.serve(async (req: Request) => {

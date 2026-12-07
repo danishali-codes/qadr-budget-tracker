@@ -6,10 +6,10 @@ export interface UserProfile {
 }
 
 export const AVATAR_ACCENTS = [
-  "#147a56", // Emerald
-  "#22c58b", // Arc Mint
-  "#2f6f8f", // Ocean
+  "#54245f", // Qadr Plum
   "#6d5bd0", // Iris
+  "#2f6f8f", // Ocean
+  "#1b623d", // Pine
   "#c26b2d", // Amber
   "#b84a62", // Rose
 ] as const;
@@ -161,7 +161,7 @@ export function resolveProfileDisplay(options: {
   const initials =
     parts.length >= 2
       ? `${parts[0][0]}${parts[1][0]}`.toUpperCase()
-      : displayName.slice(0, 2).toUpperCase() || "FL";
+      : displayName.slice(0, 2).toUpperCase() || "QD";
 
   const customBio = profile?.bio?.trim() || sessionUser?.bio?.trim() || "";
   const subtitle =

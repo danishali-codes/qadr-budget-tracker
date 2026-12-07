@@ -89,7 +89,7 @@ export function HouseholdSettings({
   onReloadLedger?: () => Promise<void>;
 }) {
   const effectiveUserId = demo ? "demo-user" : (userId ?? "");
-  const effectiveEmail = demo ? "demo@fuloos.local" : (userEmail ?? "");
+  const effectiveEmail = demo ? "demo@qadr.local" : (userEmail ?? "");
 
   const [households, setHouseholds] = useState<Household[]>(() =>
     demo ? [...demoStore.households] : [],

@@ -242,7 +242,8 @@
 
 .debt-stat-card strong {
   font-size: 17px;
-  font-family: Manrope, "DM Sans", sans-serif;
+  font-family: var(--sl-font-ui);
+  font-variant-numeric: tabular-nums;
 }
 
 .debt-callout {

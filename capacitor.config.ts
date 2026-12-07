@@ -15,7 +15,7 @@ const config: CapacitorConfig = {
   ios: {
     backgroundColor: "#FBF7F1",
     contentInset: "automatic",
-    scheme: "Fuloos",
+    scheme: "Qadr",
   },
   plugins: {
     StatusBar: {

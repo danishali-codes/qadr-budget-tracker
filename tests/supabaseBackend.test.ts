@@ -123,7 +123,7 @@ function createFixture(handler: RouteHandler) {
     storage,
     fetcher,
     {
-      redirectTo: "https://fuloos.danishali.dev/",
+      redirectTo: "https://qadr.silsilalabs.com/",
       autoRefreshToken: false,
       detectSessionInUrl: false,
     },
@@ -131,11 +131,22 @@ function createFixture(handler: RouteHandler) {
   return { backend, calls, store };
 }
 
-test("resolveBackendConfig defaults to pocketbase and switches to supabase", () => {
+test("resolveBackendConfig selects pocketbase or supabase and auto-detects supabase when configured", () => {
   assert.equal(resolveBackendConfig({}), null);
   assert.deepEqual(
     resolveBackendConfig({ VITE_POCKETBASE_URL: "https://pb.danishali.dev" }),
     { kind: "pocketbase", url: "https://pb.danishali.dev" },
+  );
+  assert.deepEqual(
+    resolveBackendConfig({
+      VITE_SUPABASE_URL: "https://proj.supabase.co",
+      VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_auto",
+    }),
+    {
+      kind: "supabase",
+      url: "https://proj.supabase.co",
+      anonKey: "sb_publishable_auto",
+    },
   );
   assert.deepEqual(
     resolveBackendConfig({
@@ -170,7 +181,7 @@ test("resolveBackendConfig defaults to pocketbase and switches to supabase", () 
   );
 });
 
-test("SupabaseBackend validates HTTPS origin and anon key", () => {
+test("SupabaseBackend validates HTTPS origin, publishable key, and rejects secret keys", () => {
   assert.throws(
     () => new SupabaseBackend("http://example.test", "key"),
     /HTTPS/,
@@ -178,6 +189,10 @@ test("SupabaseBackend validates HTTPS origin and anon key", () => {
   assert.throws(
     () => new SupabaseBackend("https://proj.supabase.co", "   "),
     /key is required/i,
+  );
+  assert.throws(
+    () => new SupabaseBackend("https://proj.supabase.co", "sb_secret_nope"),
+    /secret key/i,
   );
   assert.doesNotThrow(
     () => new SupabaseBackend("http://127.0.0.1:54321", "key"),
@@ -852,4 +867,53 @@ test("SMS ledger replay confirms every requested ID and preserves existing edits
   visible = false;
   await assert.rejects(f.backend.createMany("transactions", [row],
     () => assert.fail("Missing row was acknowledged"), undefined, true), /unexpected batch result/);
+});
+
+test("SupabaseBackend.getSession surfaces web OAuth callback errors and cleans URL params", async () => {
+  const prevWindow = (globalThis as { window?: unknown }).window;
+  let replacedUrl: string | null = null;
+  (globalThis as { window?: unknown }).window = {
+    location: {
+      origin: "https://qadr.silsilalabs.com",
+      pathname: "/",
+      href: "https://qadr.silsilalabs.com/?error=access_denied&error_description=Google+sign-in+cancelled",
+    },
+    history: {
+      state: null,
+      replaceState: (_state: unknown, _title: string, url: string) => {
+        replacedUrl = url;
+      },
+    },
+  };
+  try {
+    const store = new Map<string, string>();
+    const storage = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        store.set(k, v);
+      },
+      removeItem: (k: string) => {
+        store.delete(k);
+      },
+    };
+    const backend = new SupabaseBackend(
+      "https://proj.supabase.co",
+      "sb_publishable_test_key",
+      storage,
+      (async () => json({}, 404)) as typeof fetch,
+      { autoRefreshToken: false, detectSessionInUrl: true },
+    );
+    await assert.rejects(
+      () => backend.getSession(),
+      (e: unknown) =>
+        e instanceof BackendError && /Google sign-in cancelled/.test(e.message),
+    );
+    assert.equal(replacedUrl, "/");
+  } finally {
+    if (prevWindow === undefined) {
+      delete (globalThis as { window?: unknown }).window;
+    } else {
+      (globalThis as { window?: unknown }).window = prevWindow;
+    }
+  }
 });

@@ -37,7 +37,7 @@ object SmsNotificationHelper {
     const val CHANNEL_BILLS_BUDGETS = "fuloos_bills_budgets"
     const val CHANNEL_SYNC_PROGRESS = "fuloos_sync_progress"
 
-    private const val BRAND_COLOR = 0xFF1B4A39.toInt()
+    private const val BRAND_COLOR = 0xFF54245F.toInt()
 
     private val ZERO_DECIMAL_CURRENCIES = setOf(
         "BIF", "CLP", "DJF", "GNF", "HUF", "IDR", "ISK", "JPY",

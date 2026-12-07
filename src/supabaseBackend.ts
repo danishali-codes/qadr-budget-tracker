@@ -151,9 +151,59 @@ export const NATIVE_AUTH_REDIRECT = "qadr://auth-callback";
 
 export interface SupabaseBackendOptions {
   redirectTo?: string;
+  openOAuthUrl?: (url: string) => Promise<void>;
   autoRefreshToken?: boolean;
   detectSessionInUrl?: boolean;
   storageKey?: string;
+}
+
+const AUTH_CALLBACK_PARAMS = [
+  "code",
+  "error",
+  "error_code",
+  "error_description",
+  "state",
+];
+
+function readAuthCallbackFromHref(href: string): {
+  hadCode: boolean;
+  error: string | null;
+  cleanedHref: string | null;
+} {
+  let parsed: URL;
+  try {
+    parsed = new URL(href);
+  } catch {
+    return { hadCode: false, error: null, cleanedHref: null };
+  }
+  const search = parsed.searchParams;
+  const hashParams = new URLSearchParams(parsed.hash.replace(/^#/, ""));
+  const hadCode = search.has("code");
+  const error =
+    search.get("error_description") ??
+    hashParams.get("error_description") ??
+    search.get("error") ??
+    hashParams.get("error") ??
+    null;
+
+  let changed = false;
+  for (const key of AUTH_CALLBACK_PARAMS) {
+    if (search.has(key)) {
+      search.delete(key);
+      changed = true;
+    }
+    if (hashParams.has(key)) {
+      hashParams.delete(key);
+      changed = true;
+    }
+  }
+  if (!changed) {
+    return { hadCode, error, cleanedHref: null };
+  }
+  const nextSearch = search.toString();
+  const nextHash = hashParams.toString();
+  const cleanedHref = `${parsed.pathname}${nextSearch ? `?${nextSearch}` : ""}${nextHash ? `#${nextHash}` : ""}`;
+  return { hadCode, error, cleanedHref };
 }
 
 interface SupabaseLikeError {
@@ -243,6 +293,8 @@ export class SupabaseBackend implements FuloosBackend {
   private listeners = new Set<(session: Session | null) => void>();
   private fetcher: typeof fetch;
   private redirectTo?: string;
+  private openOAuthUrl?: (url: string) => Promise<void>;
+  private detectSessionInUrl: boolean;
   readonly storageKey: string;
   private handledRedirects = new Set<string>();
 
@@ -257,6 +309,11 @@ export class SupabaseBackend implements FuloosBackend {
     const trimmedKey = anonKey.trim();
     if (!trimmedKey) {
       throw new Error("Supabase anon/publishable key is required.");
+    }
+    if (trimmedKey.startsWith("sb_secret_")) {
+      throw new Error(
+        "Do not use a Supabase secret key in browser code. Use the publishable or anon key.",
+      );
     }
     this.anonKey = trimmedKey;
     const baseFetch: typeof fetch =
@@ -274,6 +331,9 @@ export class SupabaseBackend implements FuloosBackend {
       (isBrowser
         ? `${window.location.origin}${window.location.pathname}`
         : undefined);
+    this.openOAuthUrl = options.openOAuthUrl;
+    this.detectSessionInUrl =
+      options.detectSessionInUrl ?? (isBrowser && !fetcher);
     this.storageKey = options.storageKey ?? SUPABASE_AUTH_STORAGE_KEY;
 
     this.client = createClient(this.url, this.anonKey, {
@@ -282,8 +342,7 @@ export class SupabaseBackend implements FuloosBackend {
         storageKey: this.storageKey,
         persistSession: Boolean(storage),
         autoRefreshToken: options.autoRefreshToken ?? (isBrowser && !fetcher),
-        detectSessionInUrl:
-          options.detectSessionInUrl ?? (isBrowser && !fetcher),
+        detectSessionInUrl: this.detectSessionInUrl,
         flowType: "pkce",
       },
       global: {
@@ -439,11 +498,33 @@ export class SupabaseBackend implements FuloosBackend {
   }
 
   async getSession(): Promise<Session | null> {
+    let urlCallback: ReturnType<typeof readAuthCallbackFromHref> | null = null;
+    let initError: { message?: string; status?: number } | null = null;
+    if (this.detectSessionInUrl && typeof window !== "undefined") {
+      urlCallback = readAuthCallbackFromHref(window.location.href);
+      const init = await this.client.auth.initialize();
+      if (init?.error) initError = init.error;
+      if (urlCallback.cleanedHref && typeof window.history?.replaceState === "function") {
+        window.history.replaceState(
+          window.history.state,
+          "",
+          urlCallback.cleanedHref,
+        );
+      }
+    }
     const { data, error } = await this.client.auth.getSession();
     if (error) throw this.toError(error);
     if (!data.session) {
       this.pendingMfa = false;
       this.publish(null);
+      if (urlCallback?.error || initError || urlCallback?.hadCode) {
+        throw new BackendError(
+          urlCallback?.error ||
+            initError?.message ||
+            "Could not complete sign-in. Please try again.",
+          400,
+        );
+      }
       return null;
     }
     return this.resolveSession(data.session);
@@ -522,11 +603,20 @@ export class SupabaseBackend implements FuloosBackend {
   }
 
   async signInWithGoogle(): Promise<Session | null> {
-    const { error } = await this.client.auth.signInWithOAuth({
+    const options: { redirectTo?: string; skipBrowserRedirect?: boolean } = {};
+    if (this.redirectTo) options.redirectTo = this.redirectTo;
+    if (this.openOAuthUrl) options.skipBrowserRedirect = true;
+    const { data, error } = await this.client.auth.signInWithOAuth({
       provider: "google",
-      options: this.redirectTo ? { redirectTo: this.redirectTo } : undefined,
+      options: Object.keys(options).length > 0 ? options : undefined,
     });
     if (error) throw this.toError(error);
+    if (this.openOAuthUrl) {
+      if (!data?.url) {
+        throw new BackendError("Could not start Google sign-in.", 500);
+      }
+      await this.openOAuthUrl(data.url);
+    }
     return null;
   }
 

@@ -74,7 +74,7 @@
 .empty {
   padding: 45px 20px;
   text-align: center;
-  color: #9ca893;
+  color: var(--muted);
 }
 .empty h3 {
   font-size: 15px;
@@ -121,14 +121,14 @@ footer {
 .error,
 .notice {
   padding: 12px 15px;
-  border-radius: 6px;
+  border-radius: var(--sl-radius-control);
   margin: 12px 0;
   font-size: 14px;
   line-height: 1.6;
 }
 .error {
-  color: #9e493e;
-  background: #f8eeeb;
+  color: var(--sl-danger-fg);
+  background: var(--sl-danger-bg);
 }
 .error button {
   border: 0;
@@ -144,24 +144,24 @@ footer {
   display: grid;
   place-items: center;
   min-height: 100vh;
-  color: #719065;
+  color: var(--muted);
 }
 .loading-inline {
   padding: 12px 0;
-  color: #6d8260;
+  color: var(--muted);
 }
 .modal {
   border: 0;
-  border-radius: 15px;
+  border-radius: var(--sl-radius-card);
   padding: 28px;
   width: 480px;
   max-width: calc(100vw - 30px);
   max-height: 90vh;
   color: var(--text);
-  box-shadow: 0 25px 100px #12251825;
+  box-shadow: 0 25px 100px rgba(37, 28, 40, 0.22);
 }
 .modal::backdrop {
-  background: #142b2266;
+  background: rgba(37, 28, 40, 0.42);
   backdrop-filter: blur(4px);
 }
 .modal-head {
@@ -193,14 +193,14 @@ footer {
 input,
 textarea,
 select {
-  border: 1px solid var(--line);
-  border-radius: 6px;
+  border: 1px solid var(--sl-control-border);
+  border-radius: var(--sl-radius-control);
   background: var(--surface);
   color: var(--text);
   padding: 11px 12px;
   min-width: 0;
   width: 100%;
-  outline-color: #a7b99d;
+  outline-color: var(--accent);
 }
 input::placeholder,
 textarea::placeholder {
@@ -252,7 +252,7 @@ textarea {
 .type-switch .selected {
   background: var(--surface);
   color: var(--brand);
-  box-shadow: 0 2px 4px #1c382111;
+  box-shadow: 0 2px 4px rgba(37, 28, 40, 0.08);
 }
 .modal-actions {
   display: flex;
@@ -281,12 +281,12 @@ textarea {
   width: 500px;
   height: 500px;
   border-radius: 50%;
-  border: 1px solid #97b17c12;
+  border: 1px solid rgba(84, 36, 95, 0.08);
   bottom: -200px;
   right: -200px;
   box-shadow:
-    0 0 0 40px #97b17c07,
-    0 0 0 90px #97b17c05;
+    0 0 0 40px rgba(84, 36, 95, 0.04),
+    0 0 0 90px rgba(84, 36, 95, 0.025);
   pointer-events: none;
 }
 .auth-story .brand-icon {
@@ -312,14 +312,14 @@ textarea {
 }
 .auth-story p {
   margin-top: 27px;
-  color: #87967b;
+  color: var(--muted);
   font-size: 15px;
   line-height: 2;
 }
 .auth-story > small {
   font-size: 11px;
   letter-spacing: 2px;
-  color: #93a285;
+  color: var(--muted);
 }
 .auth-features {
   display: flex;
@@ -327,7 +327,7 @@ textarea {
   gap: 17px;
   margin-top: 38px;
   font-size: 14px;
-  color: #718866;
+  color: var(--text-soft);
 }
 .auth-features span {
   display: flex;
@@ -347,7 +347,7 @@ textarea {
   display: flex;
   gap: 8px;
   align-items: center;
-  color: #7e956f;
+  color: var(--accent);
   font-size: 14px;
   margin-bottom: 23px;
 }

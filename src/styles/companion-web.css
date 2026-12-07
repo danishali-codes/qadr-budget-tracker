@@ -1,21 +1,14 @@
 /* Qadr web companion. Every selector is scoped to the web entry or workspace. */
 .web-auth, .web-workspace {
-  --web-muted: #5d5261;
-  --web-line: #ded6df;
-  --web-control: #88788a;
-  --web-selected: #eadbed;
-  --web-selected-text: #302439;
-  --web-radius: 14px;
-  --muted: var(--web-muted);
-  --line: var(--web-line);
-  --border: var(--web-line);
-}
-[data-theme="dark"] :is(.web-auth, .web-workspace) {
-  --web-muted: #bfb3c2;
-  --web-line: #3b303d;
-  --web-control: #897c8d;
-  --web-selected: #3c2743;
-  --web-selected-text: #f5e0f8;
+  --web-muted: var(--sl-muted);
+  --web-line: var(--sl-line);
+  --web-control: var(--sl-control-border);
+  --web-selected: var(--sl-secondary);
+  --web-selected-text: var(--sl-on-secondary);
+  --web-radius: var(--sl-radius-card);
+  --muted: var(--sl-muted);
+  --line: var(--sl-line);
+  --border: var(--sl-line);
 }
 :is(.web-auth, .web-workspace) :is(button, a, input, select, textarea):focus-visible {
   outline: 2px solid var(--accent);
@@ -133,7 +126,7 @@
 }
 .web-workspace :is(.web-spending-card, .web-review-card) h2 { font-size: 1.05rem; color: var(--text); font-weight: 750; }
 .web-workspace :is(.web-spending-card, .web-review-card) p { color: var(--web-muted); font-size: .83rem; line-height: 1.5; }
-.web-workspace .web-spent-amount { display: block; margin-block: 4px; font: 800 clamp(25px, 3.7vw, 51px)/1.08 Manrope, sans-serif; letter-spacing: -.055em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.web-workspace .web-spent-amount { display: block; margin-block: 4px; font: 800 clamp(25px, 3.7vw, 51px)/1.08 var(--sl-font-ui); letter-spacing: -.055em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .web-workspace .web-trend { margin: 11px 0 0; }
 .web-workspace .web-trend svg { display: block; inline-size: 100%; block-size: 96px; }
 .web-workspace .web-trend svg path { fill: none; stroke: var(--web-line); stroke-dasharray: 4 4; vector-effect: non-scaling-stroke; }
@@ -208,11 +201,11 @@
 .public-qadr-hero .eyebrow { color: var(--accent); margin-block-end: 11px; }
 .public-qadr-hero > div > p { color: var(--web-muted); margin-block: 16px 21px; max-inline-size: 46ch; line-height: 1.55; }
 .public-qadr-hero .text-button { margin-block-start: 13px; }
-.public-qadr-preview { background: var(--surface); border: 1px solid var(--web-line); border-radius: 18px; padding: 22px; min-width: 0; }
+.public-qadr-preview { background: var(--surface); border: 1px solid var(--web-line); border-radius: var(--sl-radius-card); padding: 22px; min-width: 0; }
 .public-qadr-preview h2 { font-size: 25px; }
 .public-qadr-example { margin-block-start: 15px; padding-block: 13px; border-block: 1px solid var(--web-line); }
 .public-qadr-example span { display: block; color: var(--web-muted); font-size: .82rem; }
-.public-qadr-example strong { font: 800 clamp(25px,3.5vw,38px)/1.2 Manrope,sans-serif; font-variant-numeric: tabular-nums; }
+.public-qadr-example strong { font: 800 clamp(25px,3.5vw,38px)/1.2 var(--sl-font-ui); font-variant-numeric: tabular-nums; }
 .public-qadr-example svg { display: block; inline-size: 100%; block-size: 63px; margin-block-start: 6px; }
 .public-qadr-example svg path, .public-qadr-example svg polyline { fill: none; vector-effect: non-scaling-stroke; }
 .public-qadr-example svg path { stroke: var(--web-line); stroke-dasharray: 3 3; }

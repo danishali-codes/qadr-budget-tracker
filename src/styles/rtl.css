@@ -1,7 +1,7 @@
 /* RTL & Arabic typography overrides */
 :root[dir="rtl"] {
   font-family:
-    "Noto Sans Arabic", "IBM Plex Sans Arabic", "Tahoma", "DM Sans", sans-serif;
+    "Noto Sans Arabic", "IBM Plex Sans Arabic", "Tahoma", var(--sl-font-ui);
 }
 
 :root[dir="rtl"] h1,
@@ -9,7 +9,7 @@
 :root[dir="rtl"] h3,
 :root[dir="rtl"] .brand {
   font-family:
-    "Noto Sans Arabic", "IBM Plex Sans Arabic", Manrope, "DM Sans", sans-serif;
+    "Noto Sans Arabic", "IBM Plex Sans Arabic", "Tahoma", var(--sl-font-ui);
   letter-spacing: 0;
 }
 

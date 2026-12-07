@@ -3,7 +3,7 @@
 The web app, the Android app and the Android background SMS workers all talk to Supabase
 when the build sets `VITE_BACKEND=supabase`. This file lists everything the client code
 calls, so the database, policies and functions can be built to match. Nothing here has
-been created on a Supabase project yet.
+been checked against the production schema, which now lives in `supabase/migrations/20261207000000_baseline.sql`.
 
 Client code: `src/supabaseBackend.ts` (web + app UI), `android/app/src/main/java/dev/danishali/fuloos/sms/BackgroundSyncClient.kt` (background SMS sync).
 

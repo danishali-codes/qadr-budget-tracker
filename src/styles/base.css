@@ -655,7 +655,7 @@ h2 {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 24px 23px 0;
+  padding: 24px var(--panel-inset) 0;
   margin-bottom: 17px;
 }
 .panel-heading p {
@@ -665,6 +665,127 @@ h2 {
 }
 .panel-heading h2 {
   font-size: 15px;
+}
+
+/*
+ * Card layout primitives.
+ * A .panel is a frame (border, background, radius) with NO padding. Each direct
+ * child brings its own inset:
+ *   .panel-heading  title row
+ *   .panel-body     standard content inset
+ *   .panel-footer   actions row with a divider
+ *   .panel-inset    side inset only (when the child sets its own vertical rhythm)
+ *   .panel-bleed    spans the card on purpose (tables, divided lists)
+ * For a small self-contained card use .card (a padded panel).
+ * e2e/layout-spacing.spec.ts fails if content touches a card edge.
+ */
+:root {
+  --panel-inset: var(--sl-space-5);
+}
+.panel-body {
+  padding-inline: var(--panel-inset);
+  padding-block-end: var(--panel-inset);
+  min-width: 0;
+}
+.panel-heading + .panel-body {
+  padding-block-start: 0;
+}
+.panel-inset {
+  padding-inline: var(--panel-inset);
+}
+.panel-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sl-space-3);
+  padding: var(--sl-space-3) var(--panel-inset);
+  border-top: 1px solid var(--line);
+}
+.panel-bleed {
+  min-width: 0;
+}
+.card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sl-space-3);
+  align-content: start;
+  padding: var(--sl-space-4) var(--panel-inset);
+  min-width: 0;
+}
+.card > .panel-footer {
+  margin-inline: calc(var(--panel-inset) * -1);
+  margin-block-end: calc(var(--sl-space-4) * -1);
+}
+
+/* Segmented control (filters and two- or three-way switches). */
+.segmented {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sl-space-1);
+  background: var(--soft-surface);
+  padding: var(--sl-space-1);
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.segmented-btn {
+  border: 0;
+  background: none;
+  min-height: 36px;
+  padding: var(--sl-space-2) 14px;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sl-space-2);
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.segmented-btn:hover:not(.active) {
+  color: var(--text);
+  background: var(--hover-surface);
+}
+.segmented-btn.active,
+.segmented-btn[aria-selected="true"],
+.segmented-btn[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--brand);
+  font-weight: 650;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+.segmented.full {
+  display: flex;
+}
+.segmented.full .segmented-btn {
+  flex: 1 1 0;
+}
+
+/* Progress bars: same look as the goal and budget bars. */
+progress {
+  appearance: none;
+  -webkit-appearance: none;
+  display: block;
+  width: 100%;
+  height: 6px;
+  border: 0;
+  border-radius: 99px;
+  overflow: hidden;
+  background: var(--soft-surface);
+  color: var(--sl-primary);
+}
+progress::-webkit-progress-bar {
+  background: var(--soft-surface);
+  border-radius: 99px;
+}
+progress::-webkit-progress-value {
+  background: var(--sl-primary);
+  border-radius: 99px;
+}
+progress::-moz-progress-bar {
+  background: var(--sl-primary);
+  border-radius: 99px;
 }
 .donut {
   width: 153px;

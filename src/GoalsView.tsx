@@ -95,7 +95,7 @@ function GoalCard({
           : "on_track";
 
   return (
-    <article className={`panel goal-card ${goal.status}`}>
+    <article className={`panel card goal-card ${goal.status}`}>
       <div className="goal-card-head">
         <div className="goal-title-wrap">
           <span
@@ -378,7 +378,7 @@ export function GoalsPage({
 
       <div className="goals-toolbar">
         <div
-          className="tabs"
+          className="segmented"
           role="tablist"
           aria-label={uiText("Filter goals by status")}
         >
@@ -395,7 +395,7 @@ export function GoalsPage({
               type="button"
               role="tab"
               aria-selected={statusFilter === key}
-              className={`tab-btn ${statusFilter === key ? "active" : ""}`}
+              className={`segmented-btn ${statusFilter === key ? "active" : ""}`}
               onClick={() => setStatusFilter(key)}
             >
               {label}
@@ -507,7 +507,7 @@ export function DashboardGoals({
       </div>
 
       {goals.length === 0 ? (
-        <article className="panel goal-dashboard-empty">
+        <article className="panel card goal-dashboard-empty">
           <div>
             <b>{uiText("Set a savings goal or sinking fund")}</b>
             <p className="muted">
@@ -524,7 +524,7 @@ export function DashboardGoals({
       ) : (
         <div className="goal-dashboard-grid">
           {active.map((item) => (
-            <article className="panel goal-mini-card" key={item.goal.id}>
+            <article className="panel card goal-mini-card" key={item.goal.id}>
               <div className="goal-mini-head">
                 <span
                   className="goal-symbol small"
@@ -585,7 +585,7 @@ export function DashboardGoals({
             </article>
           ))}
           {active.length === 0 && (
-            <article className="panel goal-dashboard-empty">
+            <article className="panel card goal-dashboard-empty">
               <div>
                 <b>
                   {summary.completedCount} {uiText("goals completed")}
@@ -797,13 +797,14 @@ export function GoalEditorModal({
         <label>
           {" "}
           {uiText("Color")}{" "}
-          <div className="swatches">
+          <div className="profile-swatches">
             {GOAL_COLORS.map((c) => (
               <button
                 key={c}
                 type="button"
                 aria-label={`Select color ${c}`}
-                className={`swatch ${color === c ? "selected" : ""}`}
+                aria-pressed={color === c}
+                className={`profile-swatch ${color === c ? "is-active" : ""}`}
                 style={{ background: c }}
                 onClick={() => setColor(c)}
               />
@@ -993,12 +994,12 @@ export function GoalContributeModal({
       </div>
 
       <form onSubmit={submit}>
-        <div className="tabs" role="tablist" style={{ marginBottom: 14 }}>
+        <div className="segmented full" role="tablist" style={{ marginBottom: 14 }}>
           <button
             type="button"
             role="tab"
             aria-selected={direction === "contribute"}
-            className={`tab-btn ${direction === "contribute" ? "active" : ""}`}
+            className={`segmented-btn ${direction === "contribute" ? "active" : ""}`}
             onClick={() => setDirection("contribute")}
           >
             <Plus size={14} /> {uiText("Contribute")}{" "}
@@ -1007,7 +1008,7 @@ export function GoalContributeModal({
             type="button"
             role="tab"
             aria-selected={direction === "withdraw"}
-            className={`tab-btn ${direction === "withdraw" ? "active" : ""}`}
+            className={`segmented-btn ${direction === "withdraw" ? "active" : ""}`}
             onClick={() => setDirection("withdraw")}
           >
             <Minus size={14} /> {uiText("Withdraw")}{" "}

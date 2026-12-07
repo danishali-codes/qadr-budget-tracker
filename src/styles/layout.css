@@ -489,8 +489,11 @@ textarea {
   .transaction-value b {
     font-size: 12px;
   }
+  :root {
+    --panel-inset: var(--sl-space-4);
+  }
   .panel-heading {
-    padding: 22px 17px 0;
+    padding: 22px var(--panel-inset) 0;
   }
   .category-legend {
     padding: 0 17px 22px;
@@ -713,10 +716,10 @@ textarea {
     font-size: 12px;
   }
   .panel-heading {
-    padding: 22px 21px 0;
+    padding: 22px var(--panel-inset) 0;
   }
   .transaction-list {
-    padding: 0 20px 7px;
+    padding: 0 var(--panel-inset) 7px;
   }
   .transaction-description small {
     font-size: 12px;

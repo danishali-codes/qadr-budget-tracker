@@ -9,6 +9,7 @@
     "preview": "vite preview --host 0.0.0.0",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
     "test:e2e": "playwright test",
+    "check:classes": "node --experimental-strip-types scripts/classNames.ts",
     "test:pb": "node --experimental-strip-types scripts/pb-test.ts",
     "check:live": "node --experimental-strip-types scripts/live-auth-check.ts",
     "build:sms-engine": "node scripts/build-sms-engine.mjs",

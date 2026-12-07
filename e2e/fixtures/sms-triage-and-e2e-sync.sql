@@ -9,30 +9,30 @@
 begin;
 
 -- ============================================================================
--- 1. fuloos_captured_alerts: add deduplication hash, batch_id, merchant_key, txn_type
+-- 1. qadr_captured_alerts: add deduplication hash, batch_id, merchant_key, txn_type
 -- ============================================================================
 
-alter table public.fuloos_captured_alerts
+alter table public.qadr_captured_alerts
   add column if not exists sms_hash text,
   add column if not exists batch_id text,
   add column if not exists merchant_key text,
   add column if not exists txn_type text;
 
 -- Idempotent bulk uploads per user: duplicate sms_hash inserts are cleanly ignored.
-create unique index if not exists idx_fuloos_captured_alerts_user_sms_hash
-  on public.fuloos_captured_alerts (user_id, sms_hash)
+create unique index if not exists idx_qadr_captured_alerts_user_sms_hash
+  on public.qadr_captured_alerts (user_id, sms_hash)
   where sms_hash is not null and sms_hash <> '';
 
-create index if not exists idx_fuloos_captured_alerts_user_status_merchant
-  on public.fuloos_captured_alerts (user_id, status, merchant_key);
+create index if not exists idx_qadr_captured_alerts_user_status_merchant
+  on public.qadr_captured_alerts (user_id, status, merchant_key);
 
 -- ============================================================================
--- 2. fuloos_learned_templates: cross-device sync of wording-only SMS skeletons
+-- 2. qadr_learned_templates: cross-device sync of wording-only SMS skeletons
 --    Contains ZERO user amounts, merchant names, or card/account digits — only
 --    fixed bank wording and typed slot markers ({AMOUNT}, {CUR}, {MERCHANT}, etc.).
 -- ============================================================================
 
-create table if not exists public.fuloos_learned_templates (
+create table if not exists public.qadr_learned_templates (
   id text not null,
   user_id uuid not null references auth.users(id) on delete cascade,
   template_version integer not null default 1,
@@ -50,21 +50,21 @@ create table if not exists public.fuloos_learned_templates (
   primary key (user_id, id)
 );
 
-create index if not exists idx_fuloos_learned_templates_user_sender
-  on public.fuloos_learned_templates (user_id, sender_norm);
+create index if not exists idx_qadr_learned_templates_user_sender
+  on public.qadr_learned_templates (user_id, sender_norm);
 
-alter table public.fuloos_learned_templates enable row level security;
+alter table public.qadr_learned_templates enable row level security;
 
 do $$
 begin
   if not exists (
     select 1 from pg_policies
     where schemaname = 'public'
-      and tablename = 'fuloos_learned_templates'
-      and policyname = 'fuloos_learned_templates_owner_all'
+      and tablename = 'qadr_learned_templates'
+      and policyname = 'qadr_learned_templates_owner_all'
   ) then
-    create policy fuloos_learned_templates_owner_all
-      on public.fuloos_learned_templates
+    create policy qadr_learned_templates_owner_all
+      on public.qadr_learned_templates
       for all
       to authenticated
       using (auth.uid() = user_id)
@@ -73,12 +73,12 @@ begin
 end $$;
 
 -- ============================================================================
--- 3. fuloos_encrypted_sms_clusters: opt-in E2E-encrypted (AES-256-GCM) unparsed
+-- 3. qadr_encrypted_sms_clusters: opt-in E2E-encrypted (AES-256-GCM) unparsed
 --    SMS format clusters for desktop teaching. Supabase stores ONLY ciphertext,
 --    IV, and salt; encryption keys never leave the user's devices.
 -- ============================================================================
 
-create table if not exists public.fuloos_encrypted_sms_clusters (
+create table if not exists public.qadr_encrypted_sms_clusters (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
   cluster_hash text not null,
@@ -92,21 +92,21 @@ create table if not exists public.fuloos_encrypted_sms_clusters (
   unique (user_id, cluster_hash)
 );
 
-create index if not exists idx_fuloos_encrypted_sms_clusters_user_expires
-  on public.fuloos_encrypted_sms_clusters (user_id, expires_at desc);
+create index if not exists idx_qadr_encrypted_sms_clusters_user_expires
+  on public.qadr_encrypted_sms_clusters (user_id, expires_at desc);
 
-alter table public.fuloos_encrypted_sms_clusters enable row level security;
+alter table public.qadr_encrypted_sms_clusters enable row level security;
 
 do $$
 begin
   if not exists (
     select 1 from pg_policies
     where schemaname = 'public'
-      and tablename = 'fuloos_encrypted_sms_clusters'
-      and policyname = 'fuloos_encrypted_sms_clusters_owner_all'
+      and tablename = 'qadr_encrypted_sms_clusters'
+      and policyname = 'qadr_encrypted_sms_clusters_owner_all'
   ) then
-    create policy fuloos_encrypted_sms_clusters_owner_all
-      on public.fuloos_encrypted_sms_clusters
+    create policy qadr_encrypted_sms_clusters_owner_all
+      on public.qadr_encrypted_sms_clusters
       for all
       to authenticated
       using (auth.uid() = user_id)

@@ -1,18 +1,18 @@
 /// <reference path="../pb_data/types.d.ts" />
 // Targets PocketBase's v0.23+ collection API; tested against v0.41.1 docs.
-// Creates only namespaced Fuloos collections. No existing collections are changed.
+// Creates only namespaced Qadr collections. No existing collections are changed.
 migrate(
   (app) => {
     const owner =
-      "@request.auth.collectionName = 'fuloos_users' && user_id = @request.auth.id";
+      "@request.auth.collectionName = 'qadr_users' && user_id = @request.auth.id";
     const createOwner =
-      "@request.auth.collectionName = 'fuloos_users' && @request.body.user_id = @request.auth.id";
+      "@request.auth.collectionName = 'qadr_users' && @request.body.user_id = @request.auth.id";
     const updateOwner =
       owner +
       " && (@request.body.user_id:isset = false || @request.body.user_id = @request.auth.id)";
     const users = new Collection({
-      id: "fuloosusers0001",
-      name: "fuloos_users",
+      id: "qadrusers0001",
+      name: "qadr_users",
       type: "auth",
       listRule: "id = @request.auth.id",
       viewRule: "id = @request.auth.id",
@@ -52,8 +52,8 @@ migrate(
       deleteRule: owner,
     };
     const accounts = new Collection({
-      id: "fuloosaccs00001",
-      name: "fuloos_accounts",
+      id: "qadraccs00001",
+      name: "qadr_accounts",
       type: "base",
       ...rules,
       fields: [
@@ -82,13 +82,13 @@ migrate(
         },
       ],
       indexes: [
-        "CREATE INDEX idx_fuloos_accounts_user ON fuloos_accounts (user_id)",
+        "CREATE INDEX idx_qadr_accounts_user ON qadr_accounts (user_id)",
       ],
     });
     app.save(accounts);
     const categories = new Collection({
-      id: "fulooscats00001",
-      name: "fuloos_categories",
+      id: "qadrcats00001",
+      name: "qadr_categories",
       type: "base",
       ...rules,
       fields: [
@@ -98,13 +98,13 @@ migrate(
         { name: "description", type: "text", max: 500 },
       ],
       indexes: [
-        "CREATE INDEX idx_fuloos_categories_user ON fuloos_categories (user_id)",
+        "CREATE INDEX idx_qadr_categories_user ON qadr_categories (user_id)",
       ],
     });
     app.save(categories);
     const transactions = new Collection({
-      id: "fuloostxns00001",
-      name: "fuloos_transactions",
+      id: "qadrtxns00001",
+      name: "qadr_transactions",
       type: "base",
       ...rules,
       fields: [
@@ -156,10 +156,10 @@ migrate(
         { name: "notes", type: "text", max: 1000 },
       ],
       indexes: [
-        "CREATE INDEX idx_fuloos_transactions_user_date ON fuloos_transactions (user_id,date)",
-        "CREATE INDEX idx_fuloos_transactions_account ON fuloos_transactions (account_id)",
-        "CREATE INDEX idx_fuloos_transactions_destination ON fuloos_transactions (to_account_id)",
-        "CREATE INDEX idx_fuloos_transactions_category ON fuloos_transactions (category_id)",
+        "CREATE INDEX idx_qadr_transactions_user_date ON qadr_transactions (user_id,date)",
+        "CREATE INDEX idx_qadr_transactions_account ON qadr_transactions (account_id)",
+        "CREATE INDEX idx_qadr_transactions_destination ON qadr_transactions (to_account_id)",
+        "CREATE INDEX idx_qadr_transactions_category ON qadr_transactions (category_id)",
       ],
     });
     app.save(transactions);
@@ -168,23 +168,23 @@ migrate(
       app
         .db()
         .newQuery(
-          `CREATE TRIGGER fuloos_transaction_${action.toLowerCase()} BEFORE ${action} ON fuloos_transactions BEGIN
+          `CREATE TRIGGER qadr_transaction_${action.toLowerCase()} BEFORE ${action} ON qadr_transactions BEGIN
       SELECT CASE WHEN NEW.amount != CAST(NEW.amount AS INTEGER) OR NEW.amount <= 0 OR NEW.amount > 100000000000 THEN RAISE(ABORT,'Amount must be positive integer fils') END;
-      SELECT CASE WHEN NOT EXISTS(SELECT 1 FROM fuloos_accounts a WHERE a.id=NEW.account_id AND a.user_id=NEW.user_id) THEN RAISE(ABORT,'Account must belong to the same user') END;
+      SELECT CASE WHEN NOT EXISTS(SELECT 1 FROM qadr_accounts a WHERE a.id=NEW.account_id AND a.user_id=NEW.user_id) THEN RAISE(ABORT,'Account must belong to the same user') END;
       SELECT CASE WHEN NEW.type='transfer' AND (NEW.to_account_id='' OR NEW.to_account_id=NEW.account_id OR NEW.category_id!='') THEN RAISE(ABORT,'A transfer requires two different accounts and no category') END;
       SELECT CASE WHEN NEW.type!='transfer' AND NEW.to_account_id!='' THEN RAISE(ABORT,'Only a transfer has a receiving account') END;
-      SELECT CASE WHEN NEW.to_account_id!='' AND NOT EXISTS(SELECT 1 FROM fuloos_accounts a WHERE a.id=NEW.to_account_id AND a.user_id=NEW.user_id) THEN RAISE(ABORT,'Receiving account must belong to the same user') END;
-      SELECT CASE WHEN NEW.category_id!='' AND NOT EXISTS(SELECT 1 FROM fuloos_categories c WHERE c.id=NEW.category_id AND c.user_id=NEW.user_id) THEN RAISE(ABORT,'Category must belong to the same user') END;
-      SELECT CASE WHEN date(NEW.date) IS NULL OR date(NEW.date)!=NEW.date OR EXISTS(SELECT 1 FROM fuloos_accounts a WHERE a.id IN (NEW.account_id,NEW.to_account_id) AND a.opening_date>NEW.date) THEN RAISE(ABORT,'Transaction date must be valid and on or after both account opening dates') END;
+      SELECT CASE WHEN NEW.to_account_id!='' AND NOT EXISTS(SELECT 1 FROM qadr_accounts a WHERE a.id=NEW.to_account_id AND a.user_id=NEW.user_id) THEN RAISE(ABORT,'Receiving account must belong to the same user') END;
+      SELECT CASE WHEN NEW.category_id!='' AND NOT EXISTS(SELECT 1 FROM qadr_categories c WHERE c.id=NEW.category_id AND c.user_id=NEW.user_id) THEN RAISE(ABORT,'Category must belong to the same user') END;
+      SELECT CASE WHEN date(NEW.date) IS NULL OR date(NEW.date)!=NEW.date OR EXISTS(SELECT 1 FROM qadr_accounts a WHERE a.id IN (NEW.account_id,NEW.to_account_id) AND a.opening_date>NEW.date) THEN RAISE(ABORT,'Transaction date must be valid and on or after both account opening dates') END;
     END`,
         )
         .execute();
       app
         .db()
         .newQuery(
-          `CREATE TRIGGER fuloos_account_${action.toLowerCase()} BEFORE ${action} ON fuloos_accounts BEGIN
+          `CREATE TRIGGER qadr_account_${action.toLowerCase()} BEFORE ${action} ON qadr_accounts BEGIN
       SELECT CASE WHEN NEW.opening_balance != CAST(NEW.opening_balance AS INTEGER) OR abs(NEW.opening_balance)>100000000000 THEN RAISE(ABORT,'Opening balance must be integer fils') END;
-      SELECT CASE WHEN date(NEW.opening_date) IS NULL OR date(NEW.opening_date)!=NEW.opening_date OR EXISTS(SELECT 1 FROM fuloos_transactions t WHERE (t.account_id=NEW.id OR t.to_account_id=NEW.id) AND t.date<NEW.opening_date) THEN RAISE(ABORT,'Opening date must be valid and no later than existing transactions') END;
+      SELECT CASE WHEN date(NEW.opening_date) IS NULL OR date(NEW.opening_date)!=NEW.opening_date OR EXISTS(SELECT 1 FROM qadr_transactions t WHERE (t.account_id=NEW.id OR t.to_account_id=NEW.id) AND t.date<NEW.opening_date) THEN RAISE(ABORT,'Opening date must be valid and no later than existing transactions') END;
     END`,
         )
         .execute();
@@ -192,40 +192,40 @@ migrate(
     app
       .db()
       .newQuery(
-        `CREATE TRIGGER fuloos_account_delete BEFORE DELETE ON fuloos_accounts BEGIN SELECT CASE WHEN EXISTS(SELECT 1 FROM fuloos_transactions t WHERE t.account_id=OLD.id OR t.to_account_id=OLD.id) THEN RAISE(ABORT,'Move or delete account transactions first') END; END`,
+        `CREATE TRIGGER qadr_account_delete BEFORE DELETE ON qadr_accounts BEGIN SELECT CASE WHEN EXISTS(SELECT 1 FROM qadr_transactions t WHERE t.account_id=OLD.id OR t.to_account_id=OLD.id) THEN RAISE(ABORT,'Move or delete account transactions first') END; END`,
       )
       .execute();
     app
       .db()
       .newQuery(
-        `CREATE TRIGGER fuloos_category_delete BEFORE DELETE ON fuloos_categories BEGIN SELECT CASE WHEN EXISTS(SELECT 1 FROM fuloos_transactions t WHERE t.category_id=OLD.id) THEN RAISE(ABORT,'Reassign category transactions first') END; END`,
+        `CREATE TRIGGER qadr_category_delete BEFORE DELETE ON qadr_categories BEGIN SELECT CASE WHEN EXISTS(SELECT 1 FROM qadr_transactions t WHERE t.category_id=OLD.id) THEN RAISE(ABORT,'Reassign category transactions first') END; END`,
       )
       .execute();
     app
       .db()
       .newQuery(
-        `CREATE TRIGGER fuloos_account_owner_update BEFORE UPDATE OF user_id ON fuloos_accounts WHEN NEW.user_id!=OLD.user_id BEGIN SELECT RAISE(ABORT,'Account ownership cannot be changed'); END`,
+        `CREATE TRIGGER qadr_account_owner_update BEFORE UPDATE OF user_id ON qadr_accounts WHEN NEW.user_id!=OLD.user_id BEGIN SELECT RAISE(ABORT,'Account ownership cannot be changed'); END`,
       )
       .execute();
     app
       .db()
       .newQuery(
-        `CREATE TRIGGER fuloos_category_owner_update BEFORE UPDATE OF user_id ON fuloos_categories WHEN NEW.user_id!=OLD.user_id BEGIN SELECT RAISE(ABORT,'Category ownership cannot be changed'); END`,
+        `CREATE TRIGGER qadr_category_owner_update BEFORE UPDATE OF user_id ON qadr_categories WHEN NEW.user_id!=OLD.user_id BEGIN SELECT RAISE(ABORT,'Category ownership cannot be changed'); END`,
       )
       .execute();
     app
       .db()
       .newQuery(
-        `CREATE TRIGGER fuloos_transaction_owner_update BEFORE UPDATE OF user_id ON fuloos_transactions WHEN NEW.user_id!=OLD.user_id BEGIN SELECT RAISE(ABORT,'Transaction ownership cannot be changed'); END`,
+        `CREATE TRIGGER qadr_transaction_owner_update BEFORE UPDATE OF user_id ON qadr_transactions WHEN NEW.user_id!=OLD.user_id BEGIN SELECT RAISE(ABORT,'Transaction ownership cannot be changed'); END`,
       )
       .execute();
   },
   (app) => {
     for (const name of [
-      "fuloos_transactions",
-      "fuloos_categories",
-      "fuloos_accounts",
-      "fuloos_users",
+      "qadr_transactions",
+      "qadr_categories",
+      "qadr_accounts",
+      "qadr_users",
     ])
       app.delete(app.findCollectionByNameOrId(name));
   },

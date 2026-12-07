@@ -84,9 +84,9 @@ Without the variable, SMS import works with the rules alone.
 
 ### Learning from your categorisations
 
-Learning is off until you switch on "Learn from my categorisations" in the SMS import screen. With it on, each imported expense adds one row to `fuloos_ml_examples` (owner-only): the cleaned merchant text (letters only, no card numbers or digits), the payee and category you kept, the amount and what was suggested. The SMS text is never stored. Switching it off stops recording and stops using the log; "Delete learning data…" removes every row.
+Learning is off until you switch on "Learn from my categorisations" in the SMS import screen. With it on, each imported expense adds one row to `qadr_ml_examples` (owner-only): the cleaned merchant text (letters only, no card numbers or digits), the payee and category you kept, the amount and what was suggested. The SMS text is never stored. Switching it off stops recording and stops using the log; "Delete learning data…" removes every row.
 
-Suggestions then come, in order, from your own corrections for the same merchant, a small personal model, the brand rules and the base model. The personal model is rebuilt in the browser from your log on top of whichever base model is loaded, so a new base model never discards your training. It is only used once you have 20 corrections in at least two categories, and only while it is at least as accurate as the plain mapping on your newest 20% of corrections. Your category mapping is saved to `fuloos_ml_settings`. In demo mode, or when those collections are missing, both stay in the browser session only.
+Suggestions then come, in order, from your own corrections for the same merchant, a small personal model, the brand rules and the base model. The personal model is rebuilt in the browser from your log on top of whichever base model is loaded, so a new base model never discards your training. It is only used once you have 20 corrections in at least two categories, and only while it is at least as accurate as the plain mapping on your newest 20% of corrections. Your category mapping is saved to `qadr_ml_settings`. In demo mode, or when those collections are missing, both stay in the browser session only.
 
 ## Checks
 
@@ -98,7 +98,7 @@ npm run build
 Tests cover exact money calculations, transfers, neutral-category usage, recurring schedule generation, cadence fitting and pattern detection, multi-signal transaction matching, intelligent forecasting, PocketBase HTTP adapter behavior, and the migrations' SQLite integrity triggers. The schema test runs the actual migration trigger SQL against embedded SQLite and inspects collection rule definitions; it does not substitute for live PocketBase API isolation tests. Live signup/signin has not yet been run against the production server; see [Live server checks](pocketbase/README.md#live-server-checks) for what was verified and how to run the smoke test:
 
 ```sh
-FULOOS_TEST_EMAIL=you+qadr-test@example.com FULOOS_TEST_PASSWORD='long-random-password' npm run check:live -- --signup
+QADR_TEST_EMAIL=you+qadr-test@example.com QADR_TEST_PASSWORD='long-random-password' npm run check:live -- --signup
 ```
 
 ## Testing
@@ -119,13 +119,13 @@ Design references: [Ivy Wallet](https://github.com/Ivy-Apps/ivy-wallet), [Actual
 
 Open Transactions → Import CSV. Choose an existing AED account and file (UTF-8, up to 5 MB / 10,000 rows), set delimiter, header/leading rows, date format and decimal separator, then map date, amount (or debit/credit), payee, notes and category names. Negative signed amounts are expenses; positive amounts are income, with an optional sign flip.
 
-Parsing settings and column mappings can be saved as named presets for repeat bank exports, selected, renamed, replaced or deleted. When an uploaded CSV's header row matches a saved preset, Qadr suggests it without importing automatically; applying a preset keeps the selected destination account, resolves header-based mappings by column name rather than position, and highlights any missing columns before review. When signed in, presets are saved to your account (`fuloos_csv_presets`) and follow you across browsers and devices; presets saved in a browser by earlier versions are moved to your account the first time you open the import dialog. Demo mode keeps presets in the browser.
+Parsing settings and column mappings can be saved as named presets for repeat bank exports, selected, renamed, replaced or deleted. When an uploaded CSV's header row matches a saved preset, Qadr suggests it without importing automatically; applying a preset keeps the selected destination account, resolves header-based mappings by column name rather than position, and highlights any missing columns before review. When signed in, presets are saved to your account (`qadr_csv_presets`) and follow you across browsers and devices; presets saved in a browser by earlier versions are moved to your account the first time you open the import dialog. Demo mode keeps presets in the browser.
 
 Review parsed transactions and exclude individual rows before confirming. Invalid rows cannot be imported. Exact account/date/type/amount/normalized-payee matches are marked as possible duplicates and excluded by default; users can include them deliberately. Mark transfer rows explicitly and select the other account; signed amounts determine direction. Missing categories can be created during review with optional description, emoji and color. Filter the preview to invalid fields, duplicates or selected rows. Files are parsed locally; only selected transactions are sent to the backend in batches of up to 100 records per request. Each batch is atomic; the whole file is not one transaction. A rejected batch saves none of its records, while earlier committed batches are retained and excluded from retry. The ledger refreshes once after each bulk operation. If a network timeout has an uncertain result, close and reopen the importer to reload the ledger before retrying.
 
 ## Email notifications
 
-Open **Settings → Notifications** to opt in to server-side email alerts (all alerts start **off** by default): upcoming bills due (configurable 1–30 days ahead), overdue recurring occurrences, monthly budgets reaching 80% or exceeding 100%, and an optional weekly summary digest on a chosen day (default timezone `Asia/Dubai`). Emails are plain and privacy-conscious (only the item or summary totals, never a full ledger dump), deduplicated in `fuloos_notification_log`, and include a manage/unsubscribe link via `APP_URL` (`https://qadr.silsilalabs.com`). Demo mode keeps preferences in memory only.
+Open **Settings → Notifications** to opt in to server-side email alerts (all alerts start **off** by default): upcoming bills due (configurable 1–30 days ahead), overdue recurring occurrences, monthly budgets reaching 80% or exceeding 100%, and an optional weekly summary digest on a chosen day (default timezone `Asia/Dubai`). Emails are plain and privacy-conscious (only the item or summary totals, never a full ledger dump), deduplicated in `qadr_notification_log`, and include a manage/unsubscribe link via `APP_URL` (`https://qadr.silsilalabs.com`). Demo mode keeps preferences in memory only.
 
 ## Account security
 

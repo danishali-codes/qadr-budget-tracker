@@ -38,7 +38,7 @@ import {
   serializeDismissedKeys,
   validateBackendOrigin,
   type CsvPresetRecord,
-  type FuloosBackend,
+  type QadrBackend,
   type PushSubscriptionRecord,
   type RecordTypes,
   type SavedNotificationPreferences,
@@ -60,19 +60,19 @@ import {
  * Expected Supabase RPC and Edge Function names paired with this client:
  *
  * SQL RPCs (Phase 3):
- * - `fuloos_household_invite(household_id, role)` -> HouseholdMember
- * - `fuloos_household_join(code)` -> { household, member }
- * - `fuloos_share_account(account_id, household_id)` -> Account
- * - `fuloos_share_budget(budget_id, household_id)` -> Budget
- * - `fuloos_contribute_goal(goal_id, payload)` -> { goal, contribution, transaction }
- * - `fuloos_remove_goal_contribution(contribution_id)` -> SavingsGoal
- * - `fuloos_import_captured_alert(alert_id, transaction)` -> Transaction
- * - `fuloos_save_net_worth_item(draft, item_id, operation_key)` -> { item, snapshots }
- * - `fuloos_save_net_worth_valuation(item_id, value, date, notes, operation_key)` -> { item, snapshots }
- * - `fuloos_delete_net_worth_snapshot(snapshot_id)` -> { item, snapshots }
- * - `fuloos_rotate_capture_token()` -> { id, token, token_preview, enabled, default_account_id }
- * - `fuloos_update_transactions(rows)` -> Transaction[]
- * - `fuloos_delete_account()` -> void
+ * - `qadr_household_invite(household_id, role)` -> HouseholdMember
+ * - `qadr_household_join(code)` -> { household, member }
+ * - `qadr_share_account(account_id, household_id)` -> Account
+ * - `qadr_share_budget(budget_id, household_id)` -> Budget
+ * - `qadr_contribute_goal(goal_id, payload)` -> { goal, contribution, transaction }
+ * - `qadr_remove_goal_contribution(contribution_id)` -> SavingsGoal
+ * - `qadr_import_captured_alert(alert_id, transaction)` -> Transaction
+ * - `qadr_save_net_worth_item(draft, item_id, operation_key)` -> { item, snapshots }
+ * - `qadr_save_net_worth_valuation(item_id, value, date, notes, operation_key)` -> { item, snapshots }
+ * - `qadr_delete_net_worth_snapshot(snapshot_id)` -> { item, snapshots }
+ * - `qadr_rotate_capture_token()` -> { id, token, token_preview, enabled, default_account_id }
+ * - `qadr_update_transactions(rows)` -> Transaction[]
+ * - `qadr_delete_account()` -> void
  *
  * Edge Functions (Phase 4):
  * - `notify-test` (POST, JWT) -> { ok, message }
@@ -144,7 +144,7 @@ export interface SessionStorageLike {
  * Fixed so the Android background workers can find the session supabase-js stores
  * (see android/.../SecureAuthStore.kt, which only accepts keys with this prefix).
  */
-export const SUPABASE_AUTH_STORAGE_KEY = "fuloos-supabase-auth";
+export const SUPABASE_AUTH_STORAGE_KEY = "qadr-supabase-auth";
 
 /** Deep link the Android app registers for OAuth and email redirects. */
 export const NATIVE_AUTH_REDIRECT = "qadr://auth-callback";
@@ -282,7 +282,7 @@ function extractSupabaseUserMeta(user: SupabaseSession["user"]): {
   };
 }
 
-export class SupabaseBackend implements FuloosBackend {
+export class SupabaseBackend implements QadrBackend {
   readonly kind = "supabase" as const;
   readonly mfaMethod = "totp" as const;
   readonly url: string;
@@ -915,7 +915,7 @@ export class SupabaseBackend implements FuloosBackend {
     const items: T[] = [];
     for (let from = 0; ; from += PAGE_SIZE) {
       const { data, error, status } = await this.client
-        .from(`fuloos_${table}`)
+        .from(`qadr_${table}`)
         .select("*")
         .order("id", { ascending: true })
         .range(from, from + PAGE_SIZE - 1);
@@ -1008,7 +1008,7 @@ export class SupabaseBackend implements FuloosBackend {
   async probeCollection(table: Table): Promise<boolean> {
     if (!this.session) throw new Error("Please sign in.");
     const { error, status } = await this.client
-      .from(`fuloos_${table}`)
+      .from(`qadr_${table}`)
       .select("id")
       .limit(1);
     if (!error) return true;
@@ -1078,7 +1078,7 @@ export class SupabaseBackend implements FuloosBackend {
   }
 
   /**
-   * Translates Fuloos payloads to Postgres column conventions:
+   * Translates Qadr payloads to Postgres column conventions:
    * - converts empty strings on nullable FK/date/enum/text columns to `null`
    * - enforces current `user_id` on insert
    * - preserves multi-currency fields (`original_currency`, `original_amount`, `fx_*`)
@@ -1136,12 +1136,12 @@ export class SupabaseBackend implements FuloosBackend {
     const body = this.prepareBody(table, value, session.user.id, Boolean(id));
     const query = id
       ? this.client
-          .from(`fuloos_${table}`)
+          .from(`qadr_${table}`)
           .update(body)
           .eq("id", id)
           .select("*")
           .single()
-      : this.client.from(`fuloos_${table}`).insert(body).select("*").single();
+      : this.client.from(`qadr_${table}`).insert(body).select("*").single();
     const { data, error, status } = await query;
     if (error) throw this.toError(error, status, { table });
     if (this.session?.user.id !== session.user.id) {
@@ -1162,7 +1162,7 @@ export class SupabaseBackend implements FuloosBackend {
       goal: SavingsGoal;
       contribution: GoalContribution;
       transaction: Transaction | null;
-    }>("fuloos_contribute_goal", {
+    }>("qadr_contribute_goal", {
       goal_id: goalId,
       payload: body,
     });
@@ -1177,7 +1177,7 @@ export class SupabaseBackend implements FuloosBackend {
 
   async removeGoalContribution(id: string): Promise<SavingsGoal> {
     const goal = await this.rpc<SavingsGoal>(
-      "fuloos_remove_goal_contribution",
+      "qadr_remove_goal_contribution",
       { contribution_id: id },
     );
     return normalizeRecord("goals", goal);
@@ -1187,7 +1187,7 @@ export class SupabaseBackend implements FuloosBackend {
     id: string,
     transaction: Record<string, unknown>,
   ): Promise<Transaction> {
-    const tx = await this.rpc<Transaction>("fuloos_import_captured_alert", {
+    const tx = await this.rpc<Transaction>("qadr_import_captured_alert", {
       alert_id: id,
       transaction,
     });
@@ -1202,7 +1202,7 @@ export class SupabaseBackend implements FuloosBackend {
     const res = await this.rpc<{
       item: NetWorthItem;
       snapshots: NetWorthSnapshot[];
-    }>("fuloos_save_net_worth_item", {
+    }>("qadr_save_net_worth_item", {
       draft,
       item_id: id ?? null,
       operation_key: operationKey,
@@ -1225,7 +1225,7 @@ export class SupabaseBackend implements FuloosBackend {
     const res = await this.rpc<{
       item: NetWorthItem;
       snapshots: NetWorthSnapshot[];
-    }>("fuloos_save_net_worth_valuation", {
+    }>("qadr_save_net_worth_valuation", {
       item_id: itemId,
       value,
       date,
@@ -1246,7 +1246,7 @@ export class SupabaseBackend implements FuloosBackend {
     const res = await this.rpc<{
       item: NetWorthItem;
       snapshots: NetWorthSnapshot[];
-    }>("fuloos_delete_net_worth_snapshot", {
+    }>("qadr_delete_net_worth_snapshot", {
       snapshot_id: id,
     });
     return {
@@ -1351,7 +1351,7 @@ export class SupabaseBackend implements FuloosBackend {
       }
       const chunk = values.slice(offset, offset + IMPORT_BATCH_SIZE);
       const result = await this.rpc<Transaction[]>(
-        "fuloos_update_transactions",
+        "qadr_update_transactions",
         {
           rows: chunk.map((t) => ({
             id: t.id,
@@ -1409,7 +1409,7 @@ export class SupabaseBackend implements FuloosBackend {
           session.user.id,
         ),
       );
-      const collection = this.client.from(`fuloos_${table}`);
+      const collection = this.client.from(`qadr_${table}`);
       const ids = prepared.map(row => row.id);
       if (confirmExistingSms && (table !== "transactions" ||
           ids.some(id => typeof id !== "string" || !id) || new Set(ids).size !== ids.length)) {
@@ -1454,7 +1454,7 @@ export class SupabaseBackend implements FuloosBackend {
     if (!this.session) throw new Error("Please sign in.");
     progress("Deleting your account…");
     try {
-      await this.rpc<void>("fuloos_delete_account");
+      await this.rpc<void>("qadr_delete_account");
     } catch (e) {
       if (e instanceof MissingCollectionError) {
         throw new Error(
@@ -1479,7 +1479,7 @@ export class SupabaseBackend implements FuloosBackend {
       }
       const chunk = ids.slice(offset, offset + IMPORT_BATCH_SIZE);
       const { error, status } = await this.client
-        .from(`fuloos_${table}`)
+        .from(`qadr_${table}`)
         .delete()
         .in("id", chunk);
       if (error) {
@@ -1492,7 +1492,7 @@ export class SupabaseBackend implements FuloosBackend {
   async remove(table: Table, id: string): Promise<void> {
     if (!this.session) throw new Error("Please sign in.");
     const { error, status } = await this.client
-      .from(`fuloos_${table}`)
+      .from(`qadr_${table}`)
       .delete()
       .eq("id", id);
     if (error) throw this.toError(error, status, { table });
@@ -1597,7 +1597,7 @@ export class SupabaseBackend implements FuloosBackend {
     });
     try {
       const { data, error } = await this.client
-        .from("fuloos_user_settings")
+        .from("qadr_user_settings")
         .select("display_name,bio,avatar_data,avatar_accent")
         .eq("user_id", this.session.user.id)
         .maybeSingle();
@@ -1634,7 +1634,7 @@ export class SupabaseBackend implements FuloosBackend {
     let syncedAvatar = false;
     try {
       const { data: existing } = await this.client
-        .from("fuloos_user_settings")
+        .from("qadr_user_settings")
         .select("id")
         .eq("user_id", this.session.user.id)
         .maybeSingle();
@@ -1646,13 +1646,13 @@ export class SupabaseBackend implements FuloosBackend {
       };
       if (existing && typeof existing.id === "string") {
         const { error: updErr } = await this.client
-          .from("fuloos_user_settings")
+          .from("qadr_user_settings")
           .update(payload)
           .eq("id", existing.id);
         if (!updErr) syncedAvatar = true;
       } else {
         const { error: insErr } = await this.client
-          .from("fuloos_user_settings")
+          .from("qadr_user_settings")
           .insert({
             user_id: this.session.user.id,
             reporting_currency: defaultUserSettings.reporting_currency,
@@ -1791,7 +1791,7 @@ export class SupabaseBackend implements FuloosBackend {
     enabled: boolean;
     default_account_id: string | null;
   }> {
-    return this.rpc("fuloos_rotate_capture_token");
+    return this.rpc("qadr_rotate_capture_token");
   }
 
   async updateCaptureTokenSettings(
@@ -1804,7 +1804,7 @@ export class SupabaseBackend implements FuloosBackend {
 
   async hasCapturedAlertHash(hash: string): Promise<boolean> {
     if (!this.session) throw new Error("Please sign in.");
-    const { data, error, status } = await this.client.from("fuloos_captured_alerts")
+    const { data, error, status } = await this.client.from("qadr_captured_alerts")
       .select("sms_hash").eq("user_id", this.session.user.id).eq("sms_hash", hash).maybeSingle();
     if (error) throw this.toError(error, status);
     return data?.sms_hash === hash;
@@ -1857,14 +1857,14 @@ export class SupabaseBackend implements FuloosBackend {
       const hasSmsHashes = chunk.every((a) => Boolean(a.sms_hash?.trim()));
       let res = hasSmsHashes
         ? await this.client
-            .from("fuloos_captured_alerts")
+            .from("qadr_captured_alerts")
             .upsert(prepared, {
               onConflict: "user_id,sms_hash",
               ignoreDuplicates: true,
             })
             .select("*")
         : await this.client
-            .from("fuloos_captured_alerts")
+            .from("qadr_captured_alerts")
             .insert(prepared)
             .select("*");
 
@@ -1872,7 +1872,7 @@ export class SupabaseBackend implements FuloosBackend {
       // infer as an upsert target. Keep the hashes on every write so a racing
       // insert still meets the database's uniqueness constraint.
       if (hasSmsHashes && res.error?.code === "42P10") {
-        const existing = await this.client.from("fuloos_captured_alerts")
+        const existing = await this.client.from("qadr_captured_alerts")
           .select("sms_hash").eq("user_id", session.user.id)
           .in("sms_hash", chunk.map(row => row.sms_hash!));
         if (existing.error) throw this.toError(existing.error, existing.status);
@@ -1884,7 +1884,7 @@ export class SupabaseBackend implements FuloosBackend {
           onProgress?.(offset + chunk.length, alerts.length);
           continue;
         }
-        res = await this.client.from("fuloos_captured_alerts").insert(pending).select("*");
+        res = await this.client.from("qadr_captured_alerts").insert(pending).select("*");
       }
       if (res.error) {
         throw this.toError(res.error, res.status, {
@@ -1918,7 +1918,7 @@ export class SupabaseBackend implements FuloosBackend {
     for (let offset = 0; offset < ids.length; offset += IMPORT_BATCH_SIZE) {
       const chunk = ids.slice(offset, offset + IMPORT_BATCH_SIZE);
       const { error, status: httpStatus } = await this.client
-        .from("fuloos_captured_alerts")
+        .from("qadr_captured_alerts")
         .update({ status })
         .in("id", chunk);
       if (error) {
@@ -1941,7 +1941,7 @@ export class SupabaseBackend implements FuloosBackend {
   }> {
     if (!this.session) throw new Error("Please sign in.");
     const { data, error, status } = await this.client
-      .from("fuloos_learned_templates")
+      .from("qadr_learned_templates")
       .select("*")
       .order("hits", { ascending: false });
     if (error) {
@@ -1975,7 +1975,7 @@ export class SupabaseBackend implements FuloosBackend {
     const session = this.session;
     if (!session) throw new Error("Please sign in.");
     const { error, status } = await this.client
-      .from("fuloos_learned_templates")
+      .from("qadr_learned_templates")
       .delete()
       .eq("id", id)
       .eq("user_id", session.user.id);
@@ -1993,7 +1993,7 @@ export class SupabaseBackend implements FuloosBackend {
     if (!this.session) throw new Error("Please sign in.");
     const nowIso = new Date().toISOString();
     const { data, error, status } = await this.client
-      .from("fuloos_encrypted_sms_clusters")
+      .from("qadr_encrypted_sms_clusters")
       .select("*")
       .gt("expires_at", nowIso)
       .order("message_count", { ascending: false });
@@ -2039,7 +2039,7 @@ export class SupabaseBackend implements FuloosBackend {
       expires_at: c.expires_at ?? defaultExpires,
     }));
     const { data, error, status } = await this.client
-      .from("fuloos_encrypted_sms_clusters")
+      .from("qadr_encrypted_sms_clusters")
       .upsert(rows, { onConflict: "user_id,cluster_hash" })
       .select("*");
     if (error) {
@@ -2063,7 +2063,7 @@ export class SupabaseBackend implements FuloosBackend {
     const session = this.session;
     if (!session) throw new Error("Please sign in.");
     const { error, status } = await this.client
-      .from("fuloos_encrypted_sms_clusters")
+      .from("qadr_encrypted_sms_clusters")
       .delete()
       .eq("id", id)
       .eq("user_id", session.user.id);
@@ -2110,7 +2110,7 @@ export class SupabaseBackend implements FuloosBackend {
       error: hhErr,
       status: hhStatus,
     } = await this.client
-      .from("fuloos_households")
+      .from("qadr_households")
       .insert({
         name: trimmed,
         owner_id: this.session.user.id,
@@ -2136,7 +2136,7 @@ export class SupabaseBackend implements FuloosBackend {
       error: memErr,
       status: memStatus,
     } = await this.client
-      .from("fuloos_household_members")
+      .from("qadr_household_members")
       .insert({
         household_id: household.id,
         user_id: this.session.user.id,
@@ -2160,7 +2160,7 @@ export class SupabaseBackend implements FuloosBackend {
     householdId: string,
     role: "editor" | "viewer" = "editor",
   ): Promise<HouseholdMember> {
-    const member = await this.rpc<HouseholdMember>("fuloos_household_invite", {
+    const member = await this.rpc<HouseholdMember>("qadr_household_invite", {
       household_id: householdId,
       role,
     });
@@ -2176,7 +2176,7 @@ export class SupabaseBackend implements FuloosBackend {
     const result = await this.rpc<{
       household: Household;
       member: HouseholdMember;
-    }>("fuloos_household_join", { code });
+    }>("qadr_household_join", { code });
     return {
       household: result.household,
       member: normalizeRecord("household_members", result.member),
@@ -2210,7 +2210,7 @@ export class SupabaseBackend implements FuloosBackend {
     accountId: string,
     householdId: string | null,
   ): Promise<Account> {
-    const account = await this.rpc<Account>("fuloos_share_account", {
+    const account = await this.rpc<Account>("qadr_share_account", {
       account_id: accountId,
       household_id: householdId,
     });
@@ -2221,7 +2221,7 @@ export class SupabaseBackend implements FuloosBackend {
     budgetId: string,
     householdId: string | null,
   ): Promise<Budget> {
-    const budget = await this.rpc<Budget>("fuloos_share_budget", {
+    const budget = await this.rpc<Budget>("qadr_share_budget", {
       budget_id: budgetId,
       household_id: householdId,
     });

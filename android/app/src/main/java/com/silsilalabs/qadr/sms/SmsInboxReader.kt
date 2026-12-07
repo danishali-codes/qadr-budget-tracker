@@ -1,4 +1,4 @@
-package dev.danishali.fuloos.sms
+package com.silsilalabs.qadr.sms
 
 import android.content.Context
 import android.provider.Telephony
@@ -72,7 +72,7 @@ object SmsInboxReader {
             while (cursor.moveToNext()) {
                 val rawAddr = if (addrIdx >= 0) cursor.getString(addrIdx).orEmpty().trim() else ""
                 if (rawAddr.isEmpty()) continue
-                val norm = FuloosLocalDb.normalizeSender(rawAddr)
+                val norm = QadrLocalDb.normalizeSender(rawAddr)
                 if (norm.isEmpty()) continue
                 val body = if (bodyIdx >= 0) cursor.getString(bodyIdx).orEmpty() else ""
                 val ts = if (dateIdx >= 0) cursor.getLong(dateIdx) else 0L
@@ -122,7 +122,7 @@ object SmsInboxReader {
         limit: Int = 500,
         offset: Int = 0,
     ): JSONObject {
-        val targetSenders = senders.map { FuloosLocalDb.normalizeSender(it) }.filter { it.isNotEmpty() }.toSet()
+        val targetSenders = senders.map { QadrLocalDb.normalizeSender(it) }.filter { it.isNotEmpty() }.toSet()
         val messages = JSONArray()
         if (targetSenders.isEmpty()) {
             return JSONObject()
@@ -158,7 +158,7 @@ object SmsInboxReader {
             while (cursor.moveToNext()) {
                 val rawAddr = if (addrIdx >= 0) cursor.getString(addrIdx).orEmpty().trim() else ""
                 if (rawAddr.isEmpty()) continue
-                if (FuloosLocalDb.normalizeSender(rawAddr) !in targetSenders) continue
+                if (QadrLocalDb.normalizeSender(rawAddr) !in targetSenders) continue
 
                 if (matchedCount >= offset && collected < limit) {
                     val id = if (idIdx >= 0) cursor.getString(idIdx).orEmpty() else ""

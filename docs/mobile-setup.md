@@ -14,7 +14,7 @@ needs is listed in [`supabase-client-contract.md`](supabase-client-contract.md).
 
 ### PocketBase migration (legacy)
 
-Low-confidence SMS transactions are synced (with masked text only — never raw SMS content) to `fuloos_captured_alerts` with `source = "sms_native"` so you can review them from either your phone or desktop web.
+Low-confidence SMS transactions are synced (with masked text only — never raw SMS content) to `qadr_captured_alerts` with `source = "sms_native"` so you can review them from either your phone or desktop web.
 
 Deploy the additive migration before enabling native SMS capture on a legacy PocketBase server:
 
@@ -27,7 +27,7 @@ Deploy the additive migration before enabling native SMS capture on a legacy Poc
 
 ## 2. Build & Sync Web + Headless SMS Engine
 
-Every mobile build compiles both the React UI (`dist/`) and the zero-dependency headless SMS/ML bundle (`android/app/src/main/assets/fuloos-sms-engine.js`) executed by Android's Jetpack `JavaScriptSandbox` in the background.
+Every mobile build compiles both the React UI (`dist/`) and the zero-dependency headless SMS/ML bundle (`android/app/src/main/assets/qadr-sms-engine.js`) executed by Android's Jetpack `JavaScriptSandbox` in the background.
 
 ```sh
 npm ci
@@ -37,7 +37,7 @@ npm run mobile:android
 
 `npm run mobile:android` runs:
 1. `npm run build` (`tsc -b && vite build`)
-2. `npm run build:sms-engine` (bundles `src/mobile/headlessEntry.ts` → `android/app/src/main/assets/fuloos-sms-engine.js`)
+2. `npm run build:sms-engine` (bundles `src/mobile/headlessEntry.ts` → `android/app/src/main/assets/qadr-sms-engine.js`)
 3. `npx cap sync android`
 
 ---
@@ -87,9 +87,9 @@ Configure these under **GitHub → Settings → Secrets and variables → Action
 | `ANDROID_KEY_ALIAS` | Secret (release builds) | Key alias inside the keystore. |
 | `ANDROID_KEY_PASSWORD` | Secret (release builds) | Key password. |
 
-Pull requests produce debug previews. Publishing requires the existing release credentials and matching public certificate pin. Both flavors use `dev.danishali.qadr`. Stay on the same distribution channel: Play App Signing can use a different certificate than direct releases, and the play flavor has different permissions.
+Pull requests produce debug previews. Publishing requires the existing release credentials and matching public certificate pin. Both flavors use `com.silsilalabs.qadr`. Stay on the same distribution channel: Play App Signing can use a different certificate than direct releases, and the play flavor has different permissions.
 
-For an in-place update, download the versioned direct release APK and its checksum, run `sha256sum -c <apk>.sha256`, and verify the public certificate with `apksigner verify --print-certs <apk>`. Compare the package and versionCode from `aapt dump badging <apk>` with the installed copy. To inspect the installed APK without changing it, use `adb shell pm path dev.danishali.qadr`, then `adb pull <returned-base.apk-path> installed.apk`. Check its certificate with the same command. With the same package, same signing certificate and higher versionCode, open the APK and choose **Update**, or run `adb install -r <apk>`. This preserves app storage. If verification or installation fails, leave the installed app and its data in place.
+For an in-place update, download the versioned direct release APK and its checksum, run `sha256sum -c <apk>.sha256`, and verify the public certificate with `apksigner verify --print-certs <apk>`. Compare the package and versionCode from `aapt dump badging <apk>` with the installed copy. To inspect the installed APK without changing it, use `adb shell pm path com.silsilalabs.qadr`, then `adb pull <returned-base.apk-path> installed.apk`. Check its certificate with the same command. With the same package, same signing certificate and higher versionCode, open the APK and choose **Update**, or run `adb install -r <apk>`. This preserves app storage. If verification or installation fails, leave the installed app and its data in place.
 
 The rolling versionCode 59 APK was signed with an ephemeral debug certificate. A different release signer cannot update that installation. A filename or release version alone cannot identify which signer a phone has. For release acceptance, install the previous release on a disposable device, create a sample local record, apply the candidate update, and verify that the record survives.
 
@@ -116,8 +116,8 @@ The rolling versionCode 59 APK was signed with an ephemeral debug certificate. A
 
 Going forward, every incoming SMS is processed in the background by `SmsBroadcastReceiver` → `SmsProcessWorker` → `HeadlessSmsEngine`:
 - **High confidence**: auto-added to your account + silent notification with **Undo**.
-- **Low confidence**: synced as a masked draft (`fuloos_captured_alerts`) + interactive Android notification with **one-tap category buttons** and **Pick other…**.
-- **Offline**: queued in on-device SQLite (`FuloosLocalDb`) and flushed automatically by `WorkManager` when connectivity returns.
+- **Low confidence**: synced as a masked draft (`qadr_captured_alerts`) + interactive Android notification with **one-tap category buttons** and **Pick other…**.
+- **Offline**: queued in on-device SQLite (`QadrLocalDb`) and flushed automatically by `WorkManager` when connectivity returns.
 
 ---
 
@@ -132,4 +132,4 @@ npm run mobile:ios
 npx cap open ios
 ```
 
-Because iOS does not expose raw SMS inbox access to third-party apps, iOS uses Apple Shortcuts Automations ("When I get a message from `ADCB`") posting directly to your Qadr Capture Webhook / `fuloos_captured_alerts` queue — using the exact same review UI and ML categorisation cascade.
+Because iOS does not expose raw SMS inbox access to third-party apps, iOS uses Apple Shortcuts Automations ("When I get a message from `ADCB`") posting directly to your Qadr Capture Webhook / `qadr_captured_alerts` queue — using the exact same review UI and ML categorisation cascade.

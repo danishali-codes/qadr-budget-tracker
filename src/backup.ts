@@ -1,4 +1,4 @@
-import type { FuloosBackend } from "./backendTypes.ts";
+import type { QadrBackend } from "./backendTypes.ts";
 import { validateSavingsGoal, validateGoalContribution } from "./goals.ts";
 import {
   validateNetWorthItem,
@@ -111,9 +111,9 @@ const HEX_COLOR_RE = /^#[0-9A-Fa-f]{6}$/;
  * to a user's consent state, and `ml_settings` contains `category_map` tied to
  * original account category IDs and consent timestamps.
  */
-export interface FuloosBackup {
+export interface QadrBackup {
   format_version: 1 | 2;
-  app: "qadr" | "fuloos";
+  app: "qadr";
   exported_at: string;
   currency: string;
   excluded: readonly string[];
@@ -258,7 +258,7 @@ export function createBackup(
   ledger: Ledger,
   csvPresets: CsvPreset[] = [],
   exportedAt = new Date().toISOString(),
-): FuloosBackup {
+): QadrBackup {
   return {
     format_version: BACKUP_FORMAT_VERSION,
     app: "qadr",
@@ -306,12 +306,12 @@ export function createBackup(
   };
 }
 
-export function serializeBackup(backup: FuloosBackup): string {
+export function serializeBackup(backup: QadrBackup): string {
   return JSON.stringify(backup, null, 2);
 }
 
 export function parseAndValidateBackup(rawText: string): {
-  backup: FuloosBackup;
+  backup: QadrBackup;
   preview: BackupPreview;
 } {
   if (typeof rawText !== "string" || !rawText.trim()) {
@@ -342,8 +342,7 @@ export function parseAndValidateBackup(rawText: string): {
   }
   if (
     parsed.app !== undefined &&
-    parsed.app !== "qadr" &&
-    parsed.app !== "fuloos"
+    parsed.app !== "qadr"
   ) {
     fail("Backup file is not a Qadr backup.");
   }
@@ -1029,7 +1028,7 @@ export function parseAndValidateBackup(rawText: string): {
     };
   }
 
-  const backup: FuloosBackup = {
+  const backup: QadrBackup = {
     format_version: parsed.format_version as 1 | 2,
     app: "qadr",
     exported_at: exportedAt,
@@ -1133,10 +1132,10 @@ function transactionFingerprint(t: Omit<Transaction, "id">): string {
   ]);
 }
 
-export type RestoreBackend = Pick<FuloosBackend, "save" | "createMany"> &
+export type RestoreBackend = Pick<QadrBackend, "save" | "createMany"> &
   Partial<
     Pick<
-      FuloosBackend,
+      QadrBackend,
       | "saveTransactionWithReceipt"
       | "createHousehold"
       | "shareAccountWithHousehold"
@@ -1169,7 +1168,7 @@ export interface RestoreResult {
 }
 
 export async function executeRestore(params: {
-  backup: FuloosBackup;
+  backup: QadrBackup;
   mode: RestoreMode;
   existingLedger: Ledger;
   existingPresets: CsvPreset[];
@@ -1755,7 +1754,7 @@ export async function executeRestore(params: {
 function validateBackupExtensions(
   d: Record<string, unknown>,
   ledger: Pick<Ledger, "accounts" | "categories" | "transactions">,
-): Partial<FuloosBackup["data"]> {
+): Partial<QadrBackup["data"]> {
   const read = <T extends { id: string }>(
     key: string,
     fields: string[],
@@ -2000,7 +1999,7 @@ function validateBackupExtensions(
 }
 
 async function restoreBackupExtensions(
-  backup: FuloosBackup,
+  backup: QadrBackup,
   existing: Ledger,
   maps: {
     accountIdMap: Map<string, string>;

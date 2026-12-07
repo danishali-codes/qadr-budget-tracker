@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 for (const [width, theme] of [[320, "light"], [390, "dark"]] as const) {
   test(`companion navigation and transaction entry at ${width}px in ${theme}`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 800 });
-    await page.addInitScript(value => localStorage.setItem("fuloos-theme", value), theme);
+    await page.addInitScript(value => localStorage.setItem("qadr-theme", value), theme);
     await page.goto("http://127.0.0.1:4184/?apk=1");
     await page.getByRole("button", { name: /explore the demo/i }).click();
     const nav = page.getByRole("navigation", { name: "Primary navigation" });

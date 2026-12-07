@@ -13,7 +13,7 @@ import {
 
 export type Locale = "en" | "ar";
 export type Direction = "ltr" | "rtl";
-export const LOCALE_STORAGE_KEY = "fuloos.locale";
+export const LOCALE_STORAGE_KEY = "qadr.locale";
 
 export function dir(locale: Locale): Direction {
   return locale === "ar" ? "rtl" : "ltr";

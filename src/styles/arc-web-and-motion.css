@@ -331,7 +331,7 @@ dialog.modal[open] {
 
 /* ---------- 4. Shared UserAvatar & Sidebar/Topbar Profile Triggers ---------- */
 
-.fuloos-user-avatar {
+.qadr-user-avatar {
   display: inline-grid;
   place-items: center;
   border-radius: 999px;
@@ -347,7 +347,7 @@ dialog.modal[open] {
     border-color 0.18s ease;
 }
 
-.fuloos-user-avatar img {
+.qadr-user-avatar img {
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -396,7 +396,7 @@ dialog.modal[open] {
   justify-content: center;
 }
 
-.small-avatar-btn:hover .fuloos-user-avatar {
+.small-avatar-btn:hover .qadr-user-avatar {
   transform: scale(1.06);
   border-color: var(--accent);
 }

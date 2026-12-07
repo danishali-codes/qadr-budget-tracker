@@ -217,7 +217,7 @@ export class MfaRequiredError extends BackendError {
 }
 
 /** Public contract implemented by both PocketBaseBackend and SupabaseBackend. */
-export interface FuloosBackend {
+export interface QadrBackend {
   readonly kind: BackendKind;
   readonly mfaMethod: MfaMethod;
   readonly url: string;
@@ -532,7 +532,7 @@ export function resolveBackendConfig(env: BackendEnv): ResolvedBackendConfig {
 
 /**
  * Normalizes a raw row from PocketBase (empty strings for missing fields)
- * or Postgres/Supabase (NULL for missing fields) into Fuloos domain types.
+ * or Postgres/Supabase (NULL for missing fields) into Qadr domain types.
  */
 export function normalizeRecord<K extends Table>(
   table: K,

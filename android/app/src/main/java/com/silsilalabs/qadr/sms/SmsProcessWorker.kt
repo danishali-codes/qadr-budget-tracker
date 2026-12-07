@@ -1,4 +1,4 @@
-package dev.danishali.fuloos.sms
+package com.silsilalabs.qadr.sms
 
 import android.Manifest
 import android.content.Context
@@ -7,7 +7,7 @@ import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
-import dev.danishali.fuloos.BuildConfig
+import com.silsilalabs.qadr.BuildConfig
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
@@ -25,7 +25,7 @@ class SmsProcessWorker(
     params: WorkerParameters,
 ) : CoroutineWorker(appContext, params) {
 
-    private val db = FuloosLocalDb.getInstance(appContext)
+    private val db = QadrLocalDb.getInstance(appContext)
     private val authStore = SecureAuthStore(appContext)
     private val pb = BackgroundSyncClient(appContext, authStore, db)
     private val engine = HeadlessSmsEngine(appContext)
@@ -260,7 +260,7 @@ class SmsProcessWorker(
         if (action == "skip") {
             db.markProcessed(
                 listOf(
-                    FuloosLocalDb.ProcessedEntry(
+                    QadrLocalDb.ProcessedEntry(
                         smsHash = smsHash,
                         androidSmsId = androidSmsId,
                         accountId = accountId.ifBlank { null },
@@ -290,7 +290,7 @@ class SmsProcessWorker(
             }
             db.markProcessed(
                 listOf(
-                    FuloosLocalDb.ProcessedEntry(
+                    QadrLocalDb.ProcessedEntry(
                         smsHash = smsHash,
                         androidSmsId = androidSmsId,
                         accountId = accountId.ifBlank { null },
@@ -344,7 +344,7 @@ class SmsProcessWorker(
 
             db.markProcessed(
                 listOf(
-                    FuloosLocalDb.ProcessedEntry(
+                    QadrLocalDb.ProcessedEntry(
                         smsHash = smsHash,
                         androidSmsId = androidSmsId,
                         accountId = accountId.ifBlank { null },
@@ -394,7 +394,7 @@ class SmsProcessWorker(
                     originalCurrency = origCurr,
                 )
             }
-            FuloosSmsPlugin.notifySmsProcessed(
+            QadrSmsPlugin.notifySmsProcessed(
                 action = "auto_add",
                 transactionId = txId.ifBlank { null },
                 alertId = null,
@@ -431,7 +431,7 @@ class SmsProcessWorker(
 
             db.markProcessed(
                 listOf(
-                    FuloosLocalDb.ProcessedEntry(
+                    QadrLocalDb.ProcessedEntry(
                         smsHash = smsHash,
                         androidSmsId = androidSmsId,
                         accountId = accountId.ifBlank { null },
@@ -455,7 +455,7 @@ class SmsProcessWorker(
                 ownerKey = ownerKey,
                 accountCurrency = accountCurrency,
             )
-            FuloosSmsPlugin.notifySmsProcessed(
+            QadrSmsPlugin.notifySmsProcessed(
                 action = "needs_review",
                 transactionId = null,
                 alertId = alertId,

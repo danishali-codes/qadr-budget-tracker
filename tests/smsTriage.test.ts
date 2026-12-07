@@ -160,11 +160,11 @@ test("Supabase baseline enforces sms_hash idempotency and owner-only RLS", () =>
     ),
     "utf8",
   );
-  assert.match(sql, /idx_fuloos_captured_alerts_user_sms_hash/i);
-  assert.match(sql, /create table public\.fuloos_learned_templates/i);
-  assert.match(sql, /create table public\.fuloos_encrypted_sms_clusters/i);
-  assert.match(sql, /fuloos_learned_templates enable row level security/i);
-  assert.match(sql, /fuloos_encrypted_sms_clusters enable row level security/i);
+  assert.match(sql, /idx_qadr_captured_alerts_user_sms_hash/i);
+  assert.match(sql, /create table public\.qadr_learned_templates/i);
+  assert.match(sql, /create table public\.qadr_encrypted_sms_clusters/i);
+  assert.match(sql, /qadr_learned_templates enable row level security/i);
+  assert.match(sql, /qadr_encrypted_sms_clusters enable row level security/i);
   assert.match(sql, /auth\.uid\(\)\s*=\s*user_id/i);
 });
 

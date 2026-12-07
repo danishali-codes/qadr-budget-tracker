@@ -510,7 +510,7 @@ function mapCanonicalToCategory(
 }
 
 /**
- * Parse grouped PDF page lines into reviewable Fuloos import rows with
+ * Parse grouped PDF page lines into reviewable Qadr import rows with
  * categorisation, rule application, and duplicate detection.
  */
 export function parsePdfStatement(

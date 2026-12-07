@@ -1,24 +1,24 @@
-package dev.danishali.fuloos;
+package com.silsilalabs.qadr;
 
 import android.content.Intent;
 import android.os.Bundle;
 import com.getcapacitor.BridgeActivity;
-import dev.danishali.fuloos.sms.FuloosSmsPlugin;
-import dev.danishali.fuloos.sms.SmsNotificationHelper;
+import com.silsilalabs.qadr.sms.QadrSmsPlugin;
+import com.silsilalabs.qadr.sms.SmsNotificationHelper;
 
 public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
-        registerPlugin(FuloosSmsPlugin.class);
+        registerPlugin(QadrSmsPlugin.class);
         super.onCreate(savedInstanceState);
         SmsNotificationHelper.INSTANCE.ensureChannels(this);
-        FuloosSmsPlugin.Companion.handleIntent(getIntent());
+        QadrSmsPlugin.Companion.handleIntent(getIntent());
     }
 
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        FuloosSmsPlugin.Companion.handleIntent(intent);
+        QadrSmsPlugin.Companion.handleIntent(intent);
     }
 }

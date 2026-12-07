@@ -9,7 +9,7 @@ import {
   parseAndValidateBackup,
   serializeBackup,
   type BackupPreview,
-  type FuloosBackup,
+  type QadrBackup,
   type RestoreMode,
 } from "./backup";
 import type { PresetStore } from "./csvPresets";
@@ -27,7 +27,7 @@ export function DataBackup({
   demo?: boolean;
   presetStore: Pick<PresetStore, "load" | "save">;
   busy?: boolean;
-  onRestore: (backup: FuloosBackup, mode: RestoreMode) => Promise<void>;
+  onRestore: (backup: QadrBackup, mode: RestoreMode) => Promise<void>;
 }) {
   const fileInput = useRef<HTMLInputElement>(null);
   const [exporting, setExporting] = useState(false);
@@ -36,7 +36,7 @@ export function DataBackup({
   const [error, setError] = useState("");
   const [fileName, setFileName] = useState("");
   const [parsed, setParsed] = useState<{
-    backup: FuloosBackup;
+    backup: QadrBackup;
     preview: BackupPreview;
   } | null>(null);
   const workspaceEmpty = isLedgerEmpty(ledger);

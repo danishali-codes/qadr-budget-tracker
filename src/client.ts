@@ -2,7 +2,7 @@ import {
   MissingCollectionError,
   PocketBaseBackend,
   resolveBackendConfig,
-  type FuloosBackend,
+  type QadrBackend,
 } from "./backend";
 import { NATIVE_AUTH_REDIRECT, SupabaseBackend } from "./supabaseBackend";
 import {
@@ -20,7 +20,7 @@ import {
   createLocalPresetStore,
   type PresetStore,
 } from "./csvPresets";
-export type { FuloosBackend, Session } from "./backend";
+export type { QadrBackend, Session } from "./backend";
 
 let storage: Storage | undefined;
 try {
@@ -33,7 +33,7 @@ const config = resolveBackendConfig(import.meta.env);
 /** In the Android app, Supabase keeps its session in the Keystore, shared with background SMS sync. */
 const nativeAuth =
   config?.kind === "supabase" && platformBridge.hasNativeAuthStorage();
-export const backend: FuloosBackend | null =
+export const backend: QadrBackend | null =
   config?.kind === "supabase"
     ? new SupabaseBackend(
         config.url,
@@ -52,7 +52,7 @@ export const backend: FuloosBackend | null =
       : null;
 
 /** Fired with the Error when an app-link sign-in (Google, email link) fails or needs MFA. */
-export const AUTH_REDIRECT_ERROR_EVENT = "fuloos:auth-redirect-error";
+export const AUTH_REDIRECT_ERROR_EVENT = "qadr:auth-redirect-error";
 
 if (nativeAuth && backend instanceof SupabaseBackend) {
   const supabase = backend;

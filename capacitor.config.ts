@@ -1,7 +1,7 @@
 import type { CapacitorConfig } from "@capacitor/cli";
 
 const config: CapacitorConfig = {
-  appId: "dev.danishali.qadr",
+  appId: "com.silsilalabs.qadr",
   appName: "Qadr Budget Tracker",
   webDir: "dist",
   server: {

@@ -26,7 +26,7 @@ export const emptyUserProfile: UserProfile = {
   avatar_accent: DEFAULT_AVATAR_ACCENT,
 };
 
-const STORAGE_PREFIX = "fuloos.profile.v1.";
+const STORAGE_PREFIX = "qadr.profile.v1.";
 
 export function isValidAvatarUrl(raw: unknown): raw is string {
   if (typeof raw !== "string") return false;

@@ -1,4 +1,4 @@
-package dev.danishali.fuloos.sms
+package com.silsilalabs.qadr.sms
 
 import android.Manifest
 import android.app.NotificationChannel
@@ -13,8 +13,8 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.RemoteInput
 import androidx.core.content.ContextCompat
-import dev.danishali.fuloos.MainActivity
-import dev.danishali.fuloos.R
+import com.silsilalabs.qadr.MainActivity
+import com.silsilalabs.qadr.R
 import org.json.JSONArray
 import org.json.JSONObject
 import java.math.BigDecimal
@@ -28,14 +28,14 @@ import java.util.Locale
  * - Estimated foreign-currency transactions post an interactive confirmation prompt with
  *   an inline [RemoteInput] reply ("Enter <CURR> amount") and a [Looks right] action.
  * - Low-confidence SMSes post an actionable notification with up to 2 one-tap
- *   category quick-action buttons plus [Pick other…] deep-linking to Fuloos.
+ *   category quick-action buttons plus [Pick other…] deep-linking to Qadr.
  */
 object SmsNotificationHelper {
 
-    const val CHANNEL_TX_AUTO = "fuloos_tx_auto"
-    const val CHANNEL_TX_REVIEW = "fuloos_tx_review"
-    const val CHANNEL_BILLS_BUDGETS = "fuloos_bills_budgets"
-    const val CHANNEL_SYNC_PROGRESS = "fuloos_sync_progress"
+    const val CHANNEL_TX_AUTO = "qadr_tx_auto"
+    const val CHANNEL_TX_REVIEW = "qadr_tx_review"
+    const val CHANNEL_BILLS_BUDGETS = "qadr_bills_budgets"
+    const val CHANNEL_SYNC_PROGRESS = "qadr_sync_progress"
 
     private const val BRAND_COLOR = 0xFF54245F.toInt()
 
@@ -176,7 +176,7 @@ object SmsNotificationHelper {
         )
 
         val builder = NotificationCompat.Builder(context, CHANNEL_TX_AUTO)
-            .setSmallIcon(R.drawable.ic_stat_fuloos)
+            .setSmallIcon(R.drawable.ic_stat_qadr)
             .setColor(BRAND_COLOR)
             .setContentTitle(title)
             .setContentText(body)
@@ -249,7 +249,7 @@ object SmsNotificationHelper {
         )
 
         val builder = NotificationCompat.Builder(context, CHANNEL_TX_REVIEW)
-            .setSmallIcon(R.drawable.ic_stat_fuloos)
+            .setSmallIcon(R.drawable.ic_stat_qadr)
             .setColor(BRAND_COLOR)
             .setContentTitle(title)
             .setContentText(promptBody)
@@ -375,7 +375,7 @@ object SmsNotificationHelper {
         )
 
         val builder = NotificationCompat.Builder(context, CHANNEL_TX_REVIEW)
-            .setSmallIcon(R.drawable.ic_stat_fuloos)
+            .setSmallIcon(R.drawable.ic_stat_qadr)
             .setColor(BRAND_COLOR)
             .setContentTitle(title)
             .setContentText(body)
@@ -410,7 +410,7 @@ object SmsNotificationHelper {
             builder.addAction(0, catName.take(22), actionPending)
         }
 
-        // Third slot opens Fuloos directly to pick another category or split.
+        // Third slot opens Qadr directly to pick another category or split.
         builder.addAction(0, "Pick other…", openIntent)
 
         NotificationManagerCompat.from(context).notify(notifId, builder.build())

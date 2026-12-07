@@ -1,4 +1,4 @@
-package dev.danishali.fuloos.sms
+package com.silsilalabs.qadr.sms
 
 import android.content.Context
 import android.util.Log
@@ -22,14 +22,14 @@ import java.util.concurrent.TimeUnit
  *  - Supabase: PostgREST tables and RPCs as src/supabaseBackend.ts, refreshing the
  *    session shared with supabase-js when it is about to expire.
  *
- * Transient network failures are queued in FuloosLocalDb.offline_queue for WorkManager
+ * Transient network failures are queued in QadrLocalDb.offline_queue for WorkManager
  * retry. Queued rows store a backend-relative path and are scoped by owner key
  * (backend URL + user id), so they only replay against the backend that created them.
  */
 class BackgroundSyncClient(
     private val context: Context,
     private val authStore: SecureAuthStore = SecureAuthStore(context),
-    private val db: FuloosLocalDb = FuloosLocalDb.getInstance(context),
+    private val db: QadrLocalDb = QadrLocalDb.getInstance(context),
 ) {
 
     sealed class ApiResult<out T> {
@@ -62,7 +62,7 @@ class BackgroundSyncClient(
         val payload = buildTransactionPayload(txJson, session).apply {
             put("id", recordId)
         }
-        val path = tablePath(session, "fuloos_transactions")
+        val path = tablePath(session, "qadr_transactions")
         return executeWrite(
             session = session,
             method = "POST",
@@ -89,7 +89,7 @@ class BackgroundSyncClient(
         synchronized(queueLock) {
             val session = activeSession() ?: return ApiResult.AuthExpired(401)
             flushOfflineQueueLocked(session)
-            val path = recordPath(session, "fuloos_transactions", transactionId)
+            val path = recordPath(session, "qadr_transactions", transactionId)
             val body = patchJson.toString()
             if (queueOnNetworkFailure && db.getOfflineQueue(session.ownerKey, 1).isNotEmpty()) {
                 val qId = db.enqueueOfflineWrite(session.ownerKey, "PATCH", path, body)
@@ -224,7 +224,7 @@ class BackgroundSyncClient(
         queueOnNetworkFailure: Boolean = true,
     ): ApiResult<String> {
         val session = activeSession() ?: return ApiResult.AuthExpired(401)
-        val path = recordPath(session, "fuloos_transactions", transactionId)
+        val path = recordPath(session, "qadr_transactions", transactionId)
         return executeWrite(
             session = session,
             method = "DELETE",
@@ -251,7 +251,7 @@ class BackgroundSyncClient(
                 return ApiResult.Failure(400, "Missing transaction id")
             }
             flushOfflineQueueLocked(session)
-            val path = recordPath(session, "fuloos_transactions", transactionId)
+            val path = recordPath(session, "qadr_transactions", transactionId)
             if (db.getOfflineQueue(session.ownerKey, 1).isNotEmpty()) {
                 val qId = db.enqueueOfflineWrite(session.ownerKey, "DELETE", path, "")
                 return ApiResult.QueuedOffline(qId, transactionId)
@@ -284,7 +284,7 @@ class BackgroundSyncClient(
                 if (isNull("suggested_category_id")) put("suggested_category_id", "")
             }
         }
-        val path = tablePath(session, "fuloos_captured_alerts")
+        val path = tablePath(session, "qadr_captured_alerts")
         return executeWrite(
             session = session,
             method = "POST",
@@ -312,14 +312,14 @@ class BackgroundSyncClient(
                 if (session.isSupabase) {
                     // Same RPC as SupabaseBackend.importCapturedAlert; the server sets user_id.
                     txPayload.remove("user_id")
-                    path = "/rest/v1/rpc/fuloos_import_captured_alert"
+                    path = "/rest/v1/rpc/qadr_import_captured_alert"
                     atomicBody = JSONObject()
                         .put("alert_id", alertId)
                         .put("transaction", txPayload)
                         .toString()
                 } else {
                     val encoded = URLEncoder.encode(alertId, "UTF-8")
-                    path = "/api/fuloos/captured-alerts/$encoded/import"
+                    path = "/api/qadr/captured-alerts/$encoded/import"
                     atomicBody = JSONObject().put("transaction", txPayload).toString()
                 }
                 if (db.getOfflineQueue(session.ownerKey, 1).isNotEmpty()) {
@@ -341,7 +341,7 @@ class BackgroundSyncClient(
 
     fun markAlertStatus(alertId: String, status: String): ApiResult<String> {
         val session = activeSession() ?: return ApiResult.AuthExpired(401)
-        val path = recordPath(session, "fuloos_captured_alerts", alertId)
+        val path = recordPath(session, "qadr_captured_alerts", alertId)
         val body = JSONObject().put("status", status).toString()
         return executeWrite(
             session = session,
@@ -375,7 +375,7 @@ class BackgroundSyncClient(
         return executeWrite(
             session = session,
             method = "POST",
-            path = tablePath(session, "fuloos_ml_examples"),
+            path = tablePath(session, "qadr_ml_examples"),
             bodyJson = payload.toString(),
             queueOnNetworkFailure = true,
         )
@@ -655,7 +655,7 @@ class BackgroundSyncClient(
     }
 
     companion object {
-        private const val TAG = "FuloosBgClient"
+        private const val TAG = "QadrBgClient"
         private const val REFRESH_MARGIN_SECONDS = 45L
         private val TX_NULLABLE_FIELDS = arrayOf(
             "account_id",

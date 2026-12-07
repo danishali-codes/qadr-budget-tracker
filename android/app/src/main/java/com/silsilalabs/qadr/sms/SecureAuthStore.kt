@@ -1,4 +1,4 @@
-package dev.danishali.fuloos.sms
+package com.silsilalabs.qadr.sms
 
 import android.content.Context
 import android.content.SharedPreferences
@@ -34,7 +34,7 @@ class SecureAuthStore(context: Context) {
         val expiresAt: Long = 0L,
     ) {
         val ownerKey: String
-            get() = FuloosLocalDb.ownerKeyFor(baseUrl, userId)
+            get() = QadrLocalDb.ownerKeyFor(baseUrl, userId)
 
         val isSupabase: Boolean
             get() = kind == KIND_SUPABASE
@@ -169,14 +169,14 @@ class SecureAuthStore(context: Context) {
         const val KIND_SUPABASE = "supabase"
 
         /** Only supabase-js auth items may be stored through the WebView bridge. */
-        const val SESSION_KEY_PREFIX = "fuloos-supabase-auth"
+        const val SESSION_KEY_PREFIX = "qadr-supabase-auth"
 
         fun isSessionKey(key: String): Boolean {
             val k = key.trim()
             return k.startsWith(SESSION_KEY_PREFIX) && k.length <= 128
         }
 
-        private const val PREFS_FILE = "fuloos_secure_auth"
+        private const val PREFS_FILE = "qadr_secure_auth"
         private const val KEY_KIND = "backend_kind"
         private const val KEY_PB_URL = "pb_url"
         private const val KEY_TOKEN = "auth_token"

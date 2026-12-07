@@ -2,7 +2,6 @@
  * Never caches authenticated API / Supabase / PocketBase responses or any financial data.
  */
 const CACHE_PREFIX = "qadr-shell-";
-const LEGACY_CACHE_PREFIX = "fuloos-shell-";
 const CACHE_VERSION = "qadr-shell-v3";
 const SHELL_ASSETS = [
   "/",
@@ -46,7 +45,7 @@ self.addEventListener("activate", (event) => {
           keys
             .filter(
               (k) =>
-                (k.startsWith(CACHE_PREFIX) || k.startsWith(LEGACY_CACHE_PREFIX)) &&
+                k.startsWith(CACHE_PREFIX) &&
                 k !== CACHE_VERSION,
             )
             .map((k) => caches.delete(k)),

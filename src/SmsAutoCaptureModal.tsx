@@ -1193,7 +1193,7 @@ export function SmsAutoCaptureModal({
                       className="secondary"
                       onClick={() =>
                         void platformBridge.openNotificationSettings(
-                          "fuloos_tx_review",
+                          "qadr_tx_review",
                         )
                       }
                     >
@@ -1204,7 +1204,7 @@ export function SmsAutoCaptureModal({
                       className="secondary"
                       onClick={() =>
                         void platformBridge.openNotificationSettings(
-                          "fuloos_tx_auto",
+                          "qadr_tx_auto",
                         )
                       }
                     >

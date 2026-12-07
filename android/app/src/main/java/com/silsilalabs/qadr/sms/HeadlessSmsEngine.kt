@@ -1,4 +1,4 @@
-package dev.danishali.fuloos.sms
+package com.silsilalabs.qadr.sms
 
 import android.content.Context
 import android.util.Log
@@ -8,7 +8,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Evaluates the shared Fuloos TypeScript SMS + ML bundle (`assets/fuloos-sms-engine.js`)
+ * Evaluates the shared Qadr TypeScript SMS + ML bundle (`assets/qadr-sms-engine.js`)
  * inside Android Jetpack's isolated V8 JavaScriptSandbox so background SMS processing
  * uses 100% identical parsing, card routing, rules, and ML categorisation as the Web UI.
  */
@@ -65,7 +65,7 @@ class HeadlessSmsEngine(private val context: Context) {
 
                 // Pass large JSON strings safely via JSONObject.quote to prevent JS syntax injection.
                 val invocation = buildString {
-                    append("globalThis.FuloosSmsEngine.")
+                    append("globalThis.QadrSmsEngine.")
                     append(methodName)
                     append("(")
                     append(JSONObject.quote(arg1Json))
@@ -87,6 +87,6 @@ class HeadlessSmsEngine(private val context: Context) {
 
     companion object {
         private const val TAG = "HeadlessSmsEngine"
-        private const val ASSET_FILE = "fuloos-sms-engine.js"
+        private const val ASSET_FILE = "qadr-sms-engine.js"
     }
 }

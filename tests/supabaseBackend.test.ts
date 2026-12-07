@@ -339,7 +339,7 @@ test("SupabaseBackend TOTP MFA: signIn challenge -> verifyMfaTotp -> enroll/disa
         totp: {
           qr_code: "<svg xmlns='http://www.w3.org/2000/svg'></svg>",
           secret: "JBSWY3DPEHPK3PXP",
-          uri: "otpauth://totp/Fuloos?secret=JBSWY3DPEHPK3PXP",
+          uri: "otpauth://totp/Qadr?secret=JBSWY3DPEHPK3PXP",
         },
       });
     }
@@ -415,7 +415,7 @@ test("SupabaseBackend translates empty strings to NULL on writes and normalizes 
       return json(makeAuthPayload());
     }
     if (
-      url.pathname === "/rest/v1/fuloos_transactions" &&
+      url.pathname === "/rest/v1/qadr_transactions" &&
       (init.method ?? "GET").toUpperCase() === "POST"
     ) {
       const row = body as Record<string, unknown>;
@@ -449,7 +449,7 @@ test("SupabaseBackend translates empty strings to NULL on writes and normalizes 
       });
     }
     if (
-      url.pathname === "/rest/v1/fuloos_budgets" &&
+      url.pathname === "/rest/v1/qadr_budgets" &&
       (init.method ?? "GET").toUpperCase() === "PATCH"
     ) {
       const row = body as Record<string, unknown>;
@@ -516,7 +516,7 @@ test("SupabaseBackend translates empty strings to NULL on writes and normalizes 
 test("SupabaseBackend probeCollection and load detect PGRST205 missing tables cleanly", async () => {
   const f = createFixture((url) => {
     if (url.pathname === "/auth/v1/token") return json(makeAuthPayload());
-    if (url.pathname === "/rest/v1/fuloos_accounts") {
+    if (url.pathname === "/rest/v1/qadr_accounts") {
       return json([
         {
           id: "acc1",
@@ -531,7 +531,7 @@ test("SupabaseBackend probeCollection and load detect PGRST205 missing tables cl
         },
       ]);
     }
-    if (url.pathname === "/rest/v1/fuloos_categories") {
+    if (url.pathname === "/rest/v1/qadr_categories") {
       return json([
         {
           id: "cat1",
@@ -543,15 +543,15 @@ test("SupabaseBackend probeCollection and load detect PGRST205 missing tables cl
         },
       ]);
     }
-    if (url.pathname === "/rest/v1/fuloos_transactions") {
+    if (url.pathname === "/rest/v1/qadr_transactions") {
       return json([]);
     }
-    if (url.pathname === "/rest/v1/fuloos_goals") {
+    if (url.pathname === "/rest/v1/qadr_goals") {
       return json(
         {
           code: "PGRST205",
           message:
-            "Could not find the table 'public.fuloos_goals' in the schema cache",
+            "Could not find the table 'public.qadr_goals' in the schema cache",
         },
         404,
       );
@@ -573,7 +573,7 @@ test("SupabaseBackend batch operations (createMany, updateTransactions, removeMa
   const f = createFixture((url, init, body) => {
     if (url.pathname === "/auth/v1/token") return json(makeAuthPayload());
     if (
-      url.pathname === "/rest/v1/fuloos_transactions" &&
+      url.pathname === "/rest/v1/qadr_transactions" &&
       (init.method ?? "GET").toUpperCase() === "POST"
     ) {
       const rows = body as Array<Record<string, unknown>>;
@@ -584,12 +584,12 @@ test("SupabaseBackend batch operations (createMany, updateTransactions, removeMa
         })),
       );
     }
-    if (url.pathname === "/rest/v1/rpc/fuloos_update_transactions") {
+    if (url.pathname === "/rest/v1/rpc/qadr_update_transactions") {
       const { rows } = body as { rows: Array<Record<string, unknown>> };
       return json(rows);
     }
     if (
-      url.pathname === "/rest/v1/fuloos_transactions" &&
+      url.pathname === "/rest/v1/qadr_transactions" &&
       (init.method ?? "GET").toUpperCase() === "DELETE"
     ) {
       return json(null, 204);
@@ -637,7 +637,7 @@ test("SupabaseBackend receipts use Storage bucket and signed URLs", async () => 
   const f = createFixture((url, init) => {
     if (url.pathname === "/auth/v1/token") return json(makeAuthPayload());
     if (
-      url.pathname === "/rest/v1/fuloos_transactions" &&
+      url.pathname === "/rest/v1/qadr_transactions" &&
       (init.method ?? "GET").toUpperCase() === "POST"
     ) {
       return json({
@@ -661,7 +661,7 @@ test("SupabaseBackend receipts use Storage bucket and signed URLs", async () => 
       return json({ Key: "receipts/txreceipt000001/coffee_bill.pdf" });
     }
     if (
-      url.pathname === "/rest/v1/fuloos_transactions" &&
+      url.pathname === "/rest/v1/qadr_transactions" &&
       (init.method ?? "GET").toUpperCase() === "PATCH"
     ) {
       return json({
@@ -726,7 +726,7 @@ test("SupabaseBackend receipts use Storage bucket and signed URLs", async () => 
 test("SupabaseBackend RPCs and Edge Functions preserve contracts and errors", async () => {
   const f = createFixture((url, init, body) => {
     if (url.pathname === "/auth/v1/token") return json(makeAuthPayload());
-    if (url.pathname === "/rest/v1/rpc/fuloos_household_invite") {
+    if (url.pathname === "/rest/v1/rpc/qadr_household_invite") {
       assert.deepEqual(body, { household_id: "hh1", role: "viewer" });
       return json({
         id: "mem1",
@@ -738,7 +738,7 @@ test("SupabaseBackend RPCs and Edge Functions preserve contracts and errors", as
         member_email: null,
       });
     }
-    if (url.pathname === "/rest/v1/rpc/fuloos_household_join") {
+    if (url.pathname === "/rest/v1/rpc/qadr_household_join") {
       assert.deepEqual(body, { code: "ABCD2345" });
       return json({
         household: { id: "hh1", name: "Home", owner_id: "owner-1" },
@@ -753,7 +753,7 @@ test("SupabaseBackend RPCs and Edge Functions preserve contracts and errors", as
         },
       });
     }
-    if (url.pathname === "/rest/v1/rpc/fuloos_rotate_capture_token") {
+    if (url.pathname === "/rest/v1/rpc/qadr_rotate_capture_token") {
       return json({
         id: "tok1",
         token: "flc_plain_secret",
@@ -768,12 +768,12 @@ test("SupabaseBackend RPCs and Edge Functions preserve contracts and errors", as
     if (url.pathname === "/functions/v1/push-test") {
       return json({ message: "Not Found" }, 404);
     }
-    if (url.pathname === "/rest/v1/rpc/fuloos_delete_account") {
+    if (url.pathname === "/rest/v1/rpc/qadr_delete_account") {
       return json(
         {
           code: "PGRST202",
           message:
-            "Could not find the function public.fuloos_delete_account in the schema cache",
+            "Could not find the function public.qadr_delete_account in the schema cache",
         },
         404,
       );
@@ -813,7 +813,7 @@ test("SMS inbox fallback keeps identities across partial writes and retries", as
   let interrupt = true;
   const f = createFixture((url, init, body) => {
     if (url.pathname === "/auth/v1/token") return json(makeAuthPayload());
-    assert.equal(url.pathname, "/rest/v1/fuloos_captured_alerts");
+    assert.equal(url.pathname, "/rest/v1/qadr_captured_alerts");
     if (url.searchParams.has("on_conflict")) return json({ code: "42P10", message: "partial index" }, 400);
     if (init.method === "GET") return json([...saved.keys()].map(sms_hash => ({ sms_hash })));
     const rows = body as Array<Record<string, unknown>>;

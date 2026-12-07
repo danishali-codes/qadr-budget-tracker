@@ -5,7 +5,7 @@
 // this function signs and encrypts pushes itself with VAPID.
 //
 // Auth: user JWT (deploy with verify_jwt = true).
-// Rate limit: 3 per hour, 60s between sends (tracked in fuloos_notification_log).
+// Rate limit: 3 per hour, 60s between sends (tracked in qadr_notification_log).
 //
 // Secrets (Supabase dashboard, Edge Functions > Secrets):
 //   VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT (e.g. "mailto:you@example.com").
@@ -53,7 +53,7 @@ Deno.serve(async (req: Request) => {
   const oneHourAgo = new Date(Date.now() - 3600 * 1000).toISOString();
   const oneMinAgoMs = Date.now() - 60 * 1000;
   const { data: recent } = await admin
-    .from("fuloos_notification_log")
+    .from("qadr_notification_log")
     .select("sent_at")
     .eq("user_id", user.id)
     .eq("channel", "push")
@@ -75,7 +75,7 @@ Deno.serve(async (req: Request) => {
   }
 
   const { data: subs } = await admin
-    .from("fuloos_push_subscriptions")
+    .from("qadr_push_subscriptions")
     .select("id, endpoint, p256dh, auth")
     .eq("user_id", user.id)
     .limit(50);
@@ -108,7 +108,7 @@ Deno.serve(async (req: Request) => {
       const status = (err as { statusCode?: number }).statusCode ?? 0;
       if (status === 404 || status === 410) {
         // Subscription expired or was revoked: clean it up.
-        await admin.from("fuloos_push_subscriptions").delete().eq("id", sub.id);
+        await admin.from("qadr_push_subscriptions").delete().eq("id", sub.id);
       } else {
         console.error("Test push send failed", status, String(err));
       }
@@ -126,7 +126,7 @@ Deno.serve(async (req: Request) => {
   }
 
   const nowKey = String(Date.now());
-  await admin.from("fuloos_notification_log").insert({
+  await admin.from("qadr_notification_log").insert({
     user_id: user.id,
     dedup_key: `push:test:${nowKey}:${crypto.randomUUID().slice(0, 8)}`,
     channel: "push",

@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://fuloos.app/schemas/fuloos-sms-v1.schema.json",
-  "title": "Fuloos Parsed SMS v1 (fuloos.sms/1)",
-  "description": "Canonical structured output produced by all on-device SMS parser layers in Fuloos. Never contains raw SMS body text.",
+  "$id": "https://qadr.app/schemas/qadr-sms-v1.schema.json",
+  "title": "Qadr Parsed SMS v1 (qadr.sms/1)",
+  "description": "Canonical structured output produced by all on-device SMS parser layers in Qadr. Never contains raw SMS body text.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -26,7 +26,7 @@
   ],
   "properties": {
     "schema": {
-      "const": "fuloos.sms/1"
+      "const": "qadr.sms/1"
     },
     "kind": {
       "type": "string",

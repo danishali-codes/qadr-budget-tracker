@@ -53,8 +53,8 @@ test("synthetic signed-in root opens the ledger without showing the public page"
 test("narrow Arabic dark phone web shows all destinations and no horizontal overflow", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 720 });
   await page.addInitScript(() => {
-    localStorage.setItem("fuloos.locale", "ar");
-    localStorage.setItem("fuloos-theme", "dark");
+    localStorage.setItem("qadr.locale", "ar");
+    localStorage.setItem("qadr-theme", "dark");
   });
   await page.goto("/");
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");

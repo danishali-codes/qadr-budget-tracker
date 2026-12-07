@@ -4,7 +4,7 @@
 // pocketbase/pb_hooks/inbound_capture.pb.js.
 //
 // Auth: NOT a Supabase JWT. Callers send their personal capture token
-// (`flc_...`) in the body `token`, an `X-Fuloos-Token` header, or
+// (`flc_...`) in the body `token`, an `X-Qadr-Token` header, or
 // `Authorization: Bearer flc_...`. Deploy with verify_jwt = false.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -20,7 +20,7 @@ import {
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type, x-fuloos-token",
+    "authorization, x-client-info, apikey, content-type, x-qadr-token",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
@@ -60,7 +60,7 @@ Deno.serve(async (req: Request) => {
   const payload = extractPayloadFields(
     body,
     req.headers.get("authorization") ?? "",
-    req.headers.get("x-fuloos-token") ?? "",
+    req.headers.get("x-qadr-token") ?? "",
   );
   if (!payload.token) return json({ message: "Capture token is required." }, 401);
 
@@ -75,7 +75,7 @@ Deno.serve(async (req: Request) => {
 
   const incomingHash = sha256Hex(payload.token);
   const { data: tokenRow, error: tokenErr } = await admin
-    .from("fuloos_capture_tokens")
+    .from("qadr_capture_tokens")
     .select("user_id, token_hash, enabled")
     .eq("token_hash", incomingHash)
     .maybeSingle();
@@ -97,7 +97,7 @@ Deno.serve(async (req: Request) => {
 
   // Rate limit: max 20 captured alerts per minute per user.
   const { count: recentCount } = await admin
-    .from("fuloos_captured_alerts")
+    .from("qadr_captured_alerts")
     .select("id", { count: "exact", head: true })
     .eq("user_id", userId)
     .gte("created_at_iso", oneMinAgoIso);
@@ -110,7 +110,7 @@ Deno.serve(async (req: Request) => {
 
   const rawHash = sha256Hex(rawText.replace(/\s+/g, " ").trim());
   const { data: dup } = await admin
-    .from("fuloos_captured_alerts")
+    .from("qadr_captured_alerts")
     .select("id")
     .eq("user_id", userId)
     .eq("raw_hash", rawHash)
@@ -125,7 +125,7 @@ Deno.serve(async (req: Request) => {
   }
 
   const { data: inserted, error: insertErr } = await admin
-    .from("fuloos_captured_alerts")
+    .from("qadr_captured_alerts")
     .insert({
       user_id: userId,
       source: payload.source,

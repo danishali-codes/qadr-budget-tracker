@@ -101,9 +101,9 @@ test("native auth storage swallows read errors but surfaces write errors", async
       throw new Error("plugin missing");
     },
   });
-  assert.equal(await storage.getItem("fuloos-supabase-auth"), null);
-  await assert.doesNotReject(async () => storage.removeItem("fuloos-supabase-auth"));
-  await assert.rejects(async () => storage.setItem("fuloos-supabase-auth", "x"), /keystore/);
+  assert.equal(await storage.getItem("qadr-supabase-auth"), null);
+  await assert.doesNotReject(async () => storage.removeItem("qadr-supabase-auth"));
+  await assert.rejects(async () => storage.setItem("qadr-supabase-auth", "x"), /keystore/);
 });
 
 test("Supabase session lives under the fixed key the Android workers read", async () => {

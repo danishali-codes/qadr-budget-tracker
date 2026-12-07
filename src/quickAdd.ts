@@ -25,7 +25,7 @@ export interface QuickAddDraft {
   date: string;
 }
 
-export const LAST_ACCOUNT_KEY = "fuloos_quick_add_account";
+export const LAST_ACCOUNT_KEY = "qadr_quick_add_account";
 
 export interface StorageLike {
   getItem(key: string): string | null;
@@ -139,7 +139,7 @@ function extractPayee(text: string, title?: string): string {
   const cleanTitle = (title ?? "").trim();
   if (
     cleanTitle &&
-    !/^(share|shared|receipt|transaction|qadr|fuloos)$/i.test(cleanTitle)
+    !/^(share|shared|receipt|transaction|qadr)$/i.test(cleanTitle)
   ) {
     return cleanTitle.slice(0, 80);
   }

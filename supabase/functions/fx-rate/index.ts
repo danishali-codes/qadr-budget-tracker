@@ -1,6 +1,6 @@
 // Supabase Edge Function: fx-rate
 // Returns an approximate historical FX rate for (from, to, date), backed by
-// the shared `public.fuloos_fx_rates` cache table.
+// the shared `public.qadr_fx_rates` cache table.
 //
 // Privacy contract: this function accepts ONLY `from`, `to`, and `date`.
 // Never pass amounts, merchants, accounts, SMS text, or user data.
@@ -226,7 +226,7 @@ Deno.serve(async (req: Request) => {
   // 1. Check shared DB cache for exact date first
   if (admin) {
     const { data: exact } = await admin
-      .from("fuloos_fx_rates")
+      .from("qadr_fx_rates")
       .select("rate, rate_date, provider")
       .eq("base", from)
       .eq("quote", to)
@@ -252,7 +252,7 @@ Deno.serve(async (req: Request) => {
 
   if (fetched) {
     if (admin) {
-      await admin.from("fuloos_fx_rates").upsert(
+      await admin.from("qadr_fx_rates").upsert(
         {
           base: from,
           quote: to,
@@ -277,7 +277,7 @@ Deno.serve(async (req: Request) => {
   // 3. Fallback to latest cached rate on or before `date` if upstream APIs failed
   if (admin) {
     const { data: latest } = await admin
-      .from("fuloos_fx_rates")
+      .from("qadr_fx_rates")
       .select("rate, rate_date, provider")
       .eq("base", from)
       .eq("quote", to)

@@ -1,4 +1,4 @@
-package dev.danishali.fuloos.sms
+package com.silsilalabs.qadr.sms
 
 import android.Manifest
 import android.content.Context
@@ -28,7 +28,7 @@ import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
 import com.getcapacitor.annotation.Permission
 import com.getcapacitor.annotation.PermissionCallback
-import dev.danishali.fuloos.BuildConfig
+import com.silsilalabs.qadr.BuildConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -39,10 +39,10 @@ import java.util.concurrent.TimeUnit
 /**
  * Capacitor bridge exposing Android native SMS automation, Notification Channel
  * shortcuts, Battery Optimization settings, Keystore auth sync, BiometricPrompt,
- * and deep links to the shared Fuloos React UI (`src/mobile/platformBridge.ts`).
+ * and deep links to the shared Qadr React UI (`src/mobile/platformBridge.ts`).
  */
 @CapacitorPlugin(
-    name = "FuloosSms",
+    name = "QadrSms",
     permissions = [
         Permission(
             alias = "sms",
@@ -57,9 +57,9 @@ import java.util.concurrent.TimeUnit
         ),
     ],
 )
-class FuloosSmsPlugin : Plugin() {
+class QadrSmsPlugin : Plugin() {
 
-    private val db: FuloosLocalDb by lazy { FuloosLocalDb.getInstance(context) }
+    private val db: QadrLocalDb by lazy { QadrLocalDb.getInstance(context) }
     private val authStore: SecureAuthStore by lazy { SecureAuthStore(context) }
 
     override fun load() {
@@ -215,7 +215,7 @@ class FuloosSmsPlugin : Plugin() {
             url.isNotBlank() && token.isNotBlank() && userId.isNotBlank()
         }
         if (valid) {
-            val ownerKey = FuloosLocalDb.ownerKeyFor(url, userId)
+            val ownerKey = QadrLocalDb.ownerKeyFor(url, userId)
             if (backend == SecureAuthStore.KIND_SUPABASE) {
                 authStore.saveSupabase(url, anonKey, storageKey, userId)
             } else {
@@ -303,13 +303,13 @@ class FuloosSmsPlugin : Plugin() {
     fun markHashesProcessed(call: PluginCall) {
         val ownerKey = resolveOwnerKey(call)
         val entriesArr = call.getArray("entries") ?: JSArray()
-        val list = mutableListOf<FuloosLocalDb.ProcessedEntry>()
+        val list = mutableListOf<QadrLocalDb.ProcessedEntry>()
         for (i in 0 until entriesArr.length()) {
             val obj = entriesArr.optJSONObject(i) ?: continue
             val hash = if (obj.isNull("smsHash")) "" else obj.optString("smsHash", "")
             if (hash.isBlank()) continue
             list.add(
-                FuloosLocalDb.ProcessedEntry(
+                QadrLocalDb.ProcessedEntry(
                     smsHash = hash,
                     androidSmsId = if (obj.isNull("androidSmsId")) null else obj.optString("androidSmsId", "").ifBlank { null },
                     accountId = if (obj.isNull("accountId")) null else obj.optString("accountId", "").ifBlank { null },
@@ -569,7 +569,7 @@ class FuloosSmsPlugin : Plugin() {
                     if (decisions != null) {
                         for (i in 0 until decisions.length()) {
                             val d = decisions.optJSONObject(i) ?: continue
-                            val sender = FuloosLocalDb.normalizeSender(d.optString("sender", "UNKNOWN"))
+                            val sender = QadrLocalDb.normalizeSender(d.optString("sender", "UNKNOWN"))
                                 .ifBlank { "UNKNOWN" }
                             val bucket = counts.getOrPut(sender) { IntArray(5) }
                             bucket[0]++
@@ -657,10 +657,10 @@ class FuloosSmsPlugin : Plugin() {
     }
 
     companion object {
-        private const val PERIODIC_CATCHUP_WORK = "fuloos_periodic_sms_catchup"
+        private const val PERIODIC_CATCHUP_WORK = "qadr_periodic_sms_catchup"
 
         @Volatile
-        private var activeInstance: WeakReference<FuloosSmsPlugin>? = null
+        private var activeInstance: WeakReference<QadrSmsPlugin>? = null
 
         @Volatile
         private var pendingDeepLink: JSObject? = null
@@ -727,7 +727,7 @@ class FuloosSmsPlugin : Plugin() {
         }
 
         private fun schedulePeriodicCatchUpIfNeeded(context: Context, ownerKey: String) {
-            val db = FuloosLocalDb.getInstance(context)
+            val db = QadrLocalDb.getInstance(context)
             val links = db.getLinksArray(ownerKey)
             val hasEnabled = (0 until links.length()).any { i ->
                 links.optJSONObject(i)?.optBoolean("enabled", true) == true
@@ -765,7 +765,7 @@ class FuloosSmsPlugin : Plugin() {
                     .setInputData(input)
                     .build()
                 WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(
-                    "fuloos_oneoff_$mode",
+                    "qadr_oneoff_$mode",
                     ExistingWorkPolicy.REPLACE,
                     request,
                 )

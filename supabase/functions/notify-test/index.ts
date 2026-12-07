@@ -1,9 +1,9 @@
 // Supabase Edge Function: notify-test
 // Sends a test notification email to the signed-in user. Port of the
-// `POST /api/fuloos/notify-test` route in pocketbase/pb_hooks/notifications.pb.js.
+// `POST /api/qadr/notify-test` route in pocketbase/pb_hooks/notifications.pb.js.
 //
 // Auth: user JWT (deploy with verify_jwt = true).
-// Rate limit: 3 per hour, 60s between sends (tracked in fuloos_notification_log).
+// Rate limit: 3 per hour, 60s between sends (tracked in qadr_notification_log).
 //
 // Secrets (set in the Supabase dashboard, Edge Functions > Secrets):
 //   SMTP_HOST, SMTP_PORT (default 465), SMTP_USER, SMTP_PASS,
@@ -79,7 +79,7 @@ Deno.serve(async (req: Request) => {
   const oneHourAgo = new Date(Date.now() - 3600 * 1000).toISOString();
   const oneMinAgoMs = Date.now() - 60 * 1000;
   const { data: recent } = await admin
-    .from("fuloos_notification_log")
+    .from("qadr_notification_log")
     .select("sent_at")
     .eq("user_id", user.id)
     .eq("channel", "email")
@@ -130,7 +130,7 @@ Deno.serve(async (req: Request) => {
   }
 
   const nowKey = String(Date.now());
-  await admin.from("fuloos_notification_log").insert({
+  await admin.from("qadr_notification_log").insert({
     user_id: user.id,
     dedup_key: `email:test:${nowKey}:${crypto.randomUUID().slice(0, 8)}`,
     channel: "email",

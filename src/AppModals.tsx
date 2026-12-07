@@ -11,7 +11,7 @@ import {
 } from "./client";
 import type { ImportTransaction } from "./csv";
 import { DataBackup } from "./DataBackup";
-import type { FuloosBackup, RestoreMode } from "./backup";
+import type { QadrBackup, RestoreMode } from "./backup";
 import { DeleteAccountDialog } from "./DeleteAccount";
 import { DeleteCategoriesDialog } from "./DeleteCategories";
 import { DeleteMoneyAccountDialog } from "./DeleteMoneyAccount";
@@ -296,7 +296,7 @@ export function AppModals({
   ) => Promise<void>;
   modal: EditorModalState;
   setModal: (v: EditorModalState) => void;
-  restoreBackup: (backup: FuloosBackup, mode: RestoreMode) => Promise<void>;
+  restoreBackup: (backup: QadrBackup, mode: RestoreMode) => Promise<void>;
   security?: ReactNode;
 }) {
   const [savedGroup, setSavedGroup] = useState<{ items: UnparsedSmsItem[]; link: SmsAccountLink } | null>(null);

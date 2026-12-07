@@ -16,9 +16,9 @@ export interface AppLockConfig {
 export const MAX_PIN_ATTEMPTS = 5;
 export const PBKDF2_ITERATIONS = 100_000;
 
-const LOCK_KEY_PREFIX = "fuloos.applock.v1.";
-const ATTEMPTS_KEY_PREFIX = "fuloos.applock.attempts.v1.";
-const IDLE_SIGNOUT_KEY_PREFIX = "fuloos.idle_signout.v1.";
+const LOCK_KEY_PREFIX = "qadr.applock.v1.";
+const ATTEMPTS_KEY_PREFIX = "qadr.applock.attempts.v1.";
+const IDLE_SIGNOUT_KEY_PREFIX = "qadr.idle_signout.v1.";
 
 function lockKey(userId: string): string {
   return `${LOCK_KEY_PREFIX}${userId}`;

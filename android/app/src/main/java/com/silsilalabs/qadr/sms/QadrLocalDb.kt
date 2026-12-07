@@ -1,4 +1,4 @@
-package dev.danishali.fuloos.sms
+package com.silsilalabs.qadr.sms
 
 import android.content.ContentValues
 import android.content.Context
@@ -16,7 +16,7 @@ import org.json.JSONObject
  * - Offline PocketBase write queue (`offline_queue`)
  * - Serialized rules/categories/ML context (`engine_cache`) for background headless evaluation
  */
-class FuloosLocalDb private constructor(context: Context) :
+class QadrLocalDb private constructor(context: Context) :
     SQLiteOpenHelper(context.applicationContext, DB_NAME, null, DB_VERSION) {
 
     data class ProcessedEntry(
@@ -840,7 +840,7 @@ class FuloosLocalDb private constructor(context: Context) :
     }
 
     companion object {
-        private const val DB_NAME = "fuloos_sms_local.db"
+        private const val DB_NAME = "qadr_sms_local.db"
         private const val DB_VERSION = 5
         private const val KEY_ACTIVE_OWNER = "active_owner_key"
         private const val KEY_SMS_LINKS = "sms_links"
@@ -848,11 +848,11 @@ class FuloosLocalDb private constructor(context: Context) :
         private const val DEFAULT_CATCHUP_WINDOW_MS = 1000L * 60 * 60 * 48 // 48 hours
 
         @Volatile
-        private var instance: FuloosLocalDb? = null
+        private var instance: QadrLocalDb? = null
 
-        fun getInstance(context: Context): FuloosLocalDb {
+        fun getInstance(context: Context): QadrLocalDb {
             return instance ?: synchronized(this) {
-                instance ?: FuloosLocalDb(context).also { instance = it }
+                instance ?: QadrLocalDb(context).also { instance = it }
             }
         }
 

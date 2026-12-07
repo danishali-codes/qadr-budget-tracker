@@ -39,7 +39,7 @@ for (const width of [320, 390]) {
     await page.addInitScript(
       (link) =>
         localStorage.setItem(
-          "fuloos.mobile.smsLinks.v1:demo",
+          "qadr.mobile.smsLinks.v1:demo",
           JSON.stringify([link]),
         ),
       link,
@@ -96,7 +96,7 @@ test("Android shell reviews a saved format without advancing the history waterma
   await page.addInitScript(
     (link) =>
       localStorage.setItem(
-        "fuloos.mobile.smsLinks.v1:demo",
+        "qadr.mobile.smsLinks.v1:demo",
         JSON.stringify([link]),
       ),
     link,
@@ -129,7 +129,7 @@ test("Android shell reviews a saved format without advancing the history waterma
     page.getByText(/Sent 2 transactions to your Triage Inbox/),
   ).toBeVisible();
   const stored = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem("fuloos.mobile.smsLinks.v1:demo")!),
+    JSON.parse(localStorage.getItem("qadr.mobile.smsLinks.v1:demo")!),
   );
   expect(stored[0].last_synced_at).toBe(0);
 });
@@ -145,7 +145,7 @@ test("teach a skipped group at 320px and retry a local dismissal after staging",
   const messages = bodies.map((body, i) => ({body, sender: "DIB", id: String(i), timestampMs: Date.UTC(2026,10,18,i)}));
   messages.push({...messages[0], id:"ready", body:"DIB Debit Card XX1234 was used for AED 12.50 at SAMPLE CAFE. Ref OTP-5555."});
   const local = messages.slice(0,3).map((m,i) => ({...m, id:i+10, sms_hash: computeSmsHash(m), received_at: new Date(m.timestampMs).toISOString()}));
-  await page.addInitScript(link => localStorage.setItem("fuloos.mobile.smsLinks.v1:demo",JSON.stringify([link])), link);
+  await page.addInitScript(link => localStorage.setItem("qadr.mobile.smsLinks.v1:demo",JSON.stringify([link])), link);
   await page.route("**/src/mobile/platformBridge.ts*", async route => {
     const response = await route.fetch();
     await route.fulfill({response, body: await response.text() + `

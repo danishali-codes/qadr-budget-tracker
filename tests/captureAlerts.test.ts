@@ -250,7 +250,7 @@ test("captureAlerts: pendingCapturedAlerts and webhook helpers", () => {
   );
 
   const url = buildCaptureWebhookUrl("https://pb.example.com/");
-  assert.equal(url, "https://pb.example.com/api/fuloos/inbound-email");
+  assert.equal(url, "https://pb.example.com/api/qadr/inbound-email");
   assert.equal(
     buildCaptureWebhookUrl("https://proj.supabase.co/", "supabase"),
     "https://proj.supabase.co/functions/v1/inbound-capture",

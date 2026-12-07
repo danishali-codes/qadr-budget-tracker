@@ -1,4 +1,4 @@
-package dev.danishali.fuloos.sms
+package com.silsilalabs.qadr.sms
 
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -81,7 +81,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
         }
 
         val pb = BackgroundSyncClient(context)
-        val db = FuloosLocalDb.getInstance(context)
+        val db = QadrLocalDb.getInstance(context)
         val result = pb.importCapturedAlertOrCreateTransaction(alertId, txJson)
 
         val acceptedWrite = result is BackgroundSyncClient.ApiResult.Success ||
@@ -92,7 +92,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
         if (acceptedWrite && smsHash.isNotEmpty()) {
             db.markProcessed(
                 listOf(
-                    FuloosLocalDb.ProcessedEntry(
+                    QadrLocalDb.ProcessedEntry(
                         smsHash = smsHash,
                         androidSmsId = null,
                         accountId = accountId.ifBlank { null },
@@ -117,7 +117,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
 
         SmsNotificationHelper.cancel(context, notifId)
         if (acceptedWrite) {
-            FuloosSmsPlugin.notifySmsProcessed(
+            QadrSmsPlugin.notifySmsProcessed(
                 action = "auto_add",
                 transactionId = txId,
                 alertId = alertId,
@@ -176,7 +176,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
 
         SmsNotificationHelper.cancel(context, notifId)
         if (accepted) {
-            FuloosSmsPlugin.notifySmsProcessed(
+            QadrSmsPlugin.notifySmsProcessed(
                 action = "auto_add",
                 transactionId = txId,
                 alertId = null,
@@ -211,7 +211,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
 
         SmsNotificationHelper.cancel(context, notifId)
         if (accepted) {
-            FuloosSmsPlugin.notifySmsProcessed(
+            QadrSmsPlugin.notifySmsProcessed(
                 action = "auto_add",
                 transactionId = txId,
                 alertId = null,
@@ -239,7 +239,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
         return if (rate.isFinite() && rate > 0.0) rate else 1.0
     }
 
-    private fun hasLearningConsent(db: FuloosLocalDb, ownerKey: String): Boolean {
+    private fun hasLearningConsent(db: QadrLocalDb, ownerKey: String): Boolean {
         val raw = db.getEngineContextJson(ownerKey) ?: return false
         return try {
             val ctx = JSONObject(raw)
@@ -265,7 +265,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
         var acceptedDelete = false
         if (txId.isNotBlank() || queuedWriteId > 0L) {
             val pb = BackgroundSyncClient(context)
-            val db = FuloosLocalDb.getInstance(context)
+            val db = QadrLocalDb.getInstance(context)
             val res = pb.cancelOrDeleteTransaction(txId, queuedWriteId)
             acceptedDelete = res is BackgroundSyncClient.ApiResult.Success ||
                 res is BackgroundSyncClient.ApiResult.QueuedOffline
@@ -276,7 +276,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
         }
         SmsNotificationHelper.cancel(context, notifId)
         if (acceptedDelete) {
-            FuloosSmsPlugin.notifySmsProcessed(
+            QadrSmsPlugin.notifySmsProcessed(
                 action = "auto_add",
                 transactionId = txId.ifBlank { null },
                 alertId = null,
@@ -288,10 +288,10 @@ class NotificationActionReceiver : BroadcastReceiver() {
     companion object {
         private const val TAG = "NotifActionReceiver"
 
-        const val ACTION_QUICK_CATEGORIZE = "dev.danishali.fuloos.ACTION_QUICK_CATEGORIZE"
-        const val ACTION_UNDO_TX = "dev.danishali.fuloos.ACTION_UNDO_TX"
-        const val ACTION_CONFIRM_FX_REPLY = "dev.danishali.fuloos.ACTION_CONFIRM_FX_REPLY"
-        const val ACTION_CONFIRM_FX_ESTIMATE = "dev.danishali.fuloos.ACTION_CONFIRM_FX_ESTIMATE"
+        const val ACTION_QUICK_CATEGORIZE = "com.silsilalabs.qadr.ACTION_QUICK_CATEGORIZE"
+        const val ACTION_UNDO_TX = "com.silsilalabs.qadr.ACTION_UNDO_TX"
+        const val ACTION_CONFIRM_FX_REPLY = "com.silsilalabs.qadr.ACTION_CONFIRM_FX_REPLY"
+        const val ACTION_CONFIRM_FX_ESTIMATE = "com.silsilalabs.qadr.ACTION_CONFIRM_FX_ESTIMATE"
 
         const val KEY_ACTUAL_AMOUNT_REPLY = "key_actual_amount_reply"
 

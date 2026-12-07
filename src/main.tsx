@@ -76,7 +76,7 @@ import { applyContributionAmount } from "./goals";
 import { useRecurringActions } from "./useRecurringActions";
 import { useDeletionActions } from "./useDeletionActions";
 import { useImportAndBulk } from "./useImportAndBulk";
-import { executeRestore, type FuloosBackup, type RestoreMode } from "./backup";
+import { executeRestore, type QadrBackup, type RestoreMode } from "./backup";
 import { Sidebar } from "./Sidebar";
 import { MobileNav } from "./MobileNav";
 import { AppModals } from "./AppModals";
@@ -597,7 +597,7 @@ function App() {
         let fallbackSettings = data.user_settings;
         if (!fallbackSettings) {
           try {
-            const raw = appStorage?.getItem("fuloos.user_settings");
+            const raw = appStorage?.getItem("qadr.user_settings");
             if (raw) {
               const parsed = JSON.parse(raw) as Partial<UserSettings>;
               fallbackSettings = { ...defaultUserSettings, ...parsed };
@@ -1287,7 +1287,7 @@ function App() {
       setBusy(false);
     }
   }
-  async function restoreBackup(backup: FuloosBackup, mode: RestoreMode) {
+  async function restoreBackup(backup: QadrBackup, mode: RestoreMode) {
     const { presets: existingPresets } = await presetStore.load();
     if (demo) {
       const { ledger: nextLedger } = await executeRestore({
@@ -1624,7 +1624,7 @@ function App() {
     };
     setLedger((l) => ({ ...l, user_settings: normalized }));
     try {
-      appStorage?.setItem("fuloos.user_settings", JSON.stringify(normalized));
+      appStorage?.setItem("qadr.user_settings", JSON.stringify(normalized));
     } catch {
       // Ignore storage quota errors.
     }

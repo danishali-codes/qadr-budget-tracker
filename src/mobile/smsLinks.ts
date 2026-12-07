@@ -67,7 +67,7 @@ export function extractCardLast4(
 }
 
 /**
- * Resolve which linked Fuloos account should receive an SMS from `sender` (with optional `cardLast4`).
+ * Resolve which linked Qadr account should receive an SMS from `sender` (with optional `cardLast4`).
  * Priority:
  *  1. Enabled link matching sender AND exact card_last4 (most specific — splits debit vs credit cards).
  *  2. Enabled link matching sender with no card_last4 filter (catch-all account for that bank).

@@ -78,7 +78,7 @@ export function triageMerchantKey(
 /**
  * Convert parsed backfill SMS decisions (`auto_add` + `needs_review`) into
  * privacy-safe `CapturedAlert` drafts (`raw_text: ""`) ready for bulk staging
- * in Supabase (`fuloos_captured_alerts`).
+ * in Supabase (`qadr_captured_alerts`).
  */
 export function buildAlertDraftsFromDecisions(
   decisions: ReadonlyArray<SmsDecision>,

@@ -81,7 +81,7 @@ export interface NativeSmsProcessedEvent {
   accountId?: string;
 }
 
-interface FuloosSmsPluginInterface {
+interface QadrSmsPluginInterface {
   getPermissionStatus(): Promise<SmsPermissionStatus>;
   requestSmsPermissions(): Promise<SmsPermissionStatus>;
   listSmsSenders(): Promise<{ senders: DiscoveredSmsSender[] }>;
@@ -183,9 +183,9 @@ interface FuloosSmsPluginInterface {
   ): Promise<PluginListenerHandle>;
 }
 
-const FuloosSmsNative = registerPlugin<FuloosSmsPluginInterface>("FuloosSms");
+const QadrSmsNative = registerPlugin<QadrSmsPluginInterface>("QadrSms");
 
-const WEB_LINKS_STORAGE_KEY = "fuloos.mobile.smsLinks.v1";
+const WEB_LINKS_STORAGE_KEY = "qadr.mobile.smsLinks.v1";
 
 /** Realistic UAE bank SMS samples used ONLY in demo mode on web so the linking & backfill workflow can be previewed end-to-end. */
 const DEMO_SAMPLE_SMS: RawNativeSms[] = [
@@ -359,7 +359,7 @@ export const platformBridge = {
       };
     }
     try {
-      return await FuloosSmsNative.getPermissionStatus();
+      return await QadrSmsNative.getPermissionStatus();
     } catch {
       return {
         readSms: false,
@@ -376,12 +376,12 @@ export const platformBridge = {
     if (!isNativePlatform() || getPlatform() !== "android") {
       return this.getPermissionStatus();
     }
-    return FuloosSmsNative.requestSmsPermissions();
+    return QadrSmsNative.requestSmsPermissions();
   },
 
   async listSmsSenders(demoFallback = false): Promise<DiscoveredSmsSender[]> {
     if (isNativePlatform() && getPlatform() === "android") {
-      const res = await FuloosSmsNative.listSmsSenders();
+      const res = await QadrSmsNative.listSmsSenders();
       return res.senders ?? [];
     }
     return demoFallback ? summarizeSampleSenders(DEMO_SAMPLE_SMS) : [];
@@ -397,7 +397,7 @@ export const platformBridge = {
     } = {},
   ): Promise<{ messages: RawNativeSms[]; total: number; hasMore: boolean }> {
     if (isNativePlatform() && getPlatform() === "android") {
-      return FuloosSmsNative.readHistoricalSms({
+      return QadrSmsNative.readHistoricalSms({
         senders,
         sinceTimestampMs: options.sinceTimestampMs ?? 0,
         limit: options.limit ?? 500,
@@ -423,7 +423,7 @@ export const platformBridge = {
       ownerKey !== "demo"
     ) {
       try {
-        const res = await FuloosSmsNative.getLinks({ ownerKey });
+        const res = await QadrSmsNative.getLinks({ ownerKey });
         return res.links ?? [];
       } catch {
         return readLocalLinks(ownerKey);
@@ -439,7 +439,7 @@ export const platformBridge = {
       getPlatform() === "android" &&
       ownerKey !== "demo"
     ) {
-      await FuloosSmsNative.saveLinks({ links, ownerKey });
+      await QadrSmsNative.saveLinks({ links, ownerKey });
     }
   },
 
@@ -449,7 +449,7 @@ export const platformBridge = {
   ): Promise<void> {
     if (!isNativePlatform() || getPlatform() !== "android") return;
     try {
-      await FuloosSmsNative.syncEngineContext({
+      await QadrSmsNative.syncEngineContext({
         contextJson: JSON.stringify(ctx),
         ownerKey,
       });
@@ -461,7 +461,7 @@ export const platformBridge = {
   async syncAuthSession(registration: NativeAuthRegistration): Promise<void> {
     if (!isNativePlatform() || getPlatform() !== "android") return;
     try {
-      await FuloosSmsNative.syncAuthSession(registration);
+      await QadrSmsNative.syncAuthSession(registration);
     } catch {
       /* ignore */
     }
@@ -473,22 +473,22 @@ export const platformBridge = {
   },
 
   async authStorageGetItem(key: string): Promise<string | null> {
-    const res = await FuloosSmsNative.authStorageGetItem({ key });
+    const res = await QadrSmsNative.authStorageGetItem({ key });
     return res.value ?? null;
   },
 
   async authStorageSetItem(key: string, value: string): Promise<void> {
-    await FuloosSmsNative.authStorageSetItem({ key, value });
+    await QadrSmsNative.authStorageSetItem({ key, value });
   },
 
   async authStorageRemoveItem(key: string): Promise<void> {
-    await FuloosSmsNative.authStorageRemoveItem({ key });
+    await QadrSmsNative.authStorageRemoveItem({ key });
   },
 
   async getPendingAuthCallback(): Promise<string | null> {
     if (!isNativePlatform() || getPlatform() !== "android") return null;
     try {
-      const res = await FuloosSmsNative.getPendingAuthCallback();
+      const res = await QadrSmsNative.getPendingAuthCallback();
       return res.url ?? null;
     } catch {
       return null;
@@ -499,12 +499,12 @@ export const platformBridge = {
     handler: (url: string) => void,
   ): Promise<PluginListenerHandle | null> {
     if (!isNativePlatform() || getPlatform() !== "android") return null;
-    return FuloosSmsNative.addListener("authCallback", (ev) => handler(ev.url));
+    return QadrSmsNative.addListener("authCallback", (ev) => handler(ev.url));
   },
 
   async openExternalUrl(url: string): Promise<void> {
     if (isNativePlatform() && getPlatform() === "android") {
-      await FuloosSmsNative.openExternalUrl({ url });
+      await QadrSmsNative.openExternalUrl({ url });
       return;
     }
     if (typeof window !== "undefined") {
@@ -515,7 +515,7 @@ export const platformBridge = {
   async clearAuthSession(): Promise<void> {
     if (!isNativePlatform() || getPlatform() !== "android") return;
     try {
-      await FuloosSmsNative.clearAuthSession();
+      await QadrSmsNative.clearAuthSession();
     } catch {
       /* ignore */
     }
@@ -523,7 +523,7 @@ export const platformBridge = {
 
   async getHandledSmsHashes(ownerKey?: string): Promise<string[]> {
     if (!isNativePlatform() || getPlatform() !== "android") return [];
-    return (await FuloosSmsNative.getHandledSmsHashes({ ownerKey })).hashes;
+    return (await QadrSmsNative.getHandledSmsHashes({ ownerKey })).hashes;
   },
 
   async markHashesProcessed(
@@ -540,7 +540,7 @@ export const platformBridge = {
       return;
     }
     try {
-      await FuloosSmsNative.markHashesProcessed({ entries, ownerKey });
+      await QadrSmsNative.markHashesProcessed({ entries, ownerKey });
     } catch {
       /* ignore */
     }
@@ -549,7 +549,7 @@ export const platformBridge = {
   async triggerCatchUpSync(): Promise<boolean> {
     if (!isNativePlatform() || getPlatform() !== "android") return false;
     try {
-      const res = await FuloosSmsNative.triggerCatchUpSync();
+      const res = await QadrSmsNative.triggerCatchUpSync();
       return Boolean(res.enqueued);
     } catch {
       return false;
@@ -558,18 +558,18 @@ export const platformBridge = {
 
   async openNotificationSettings(channelId?: string): Promise<void> {
     if (!isNativePlatform() || getPlatform() !== "android") return;
-    await FuloosSmsNative.openNotificationSettings({ channelId });
+    await QadrSmsNative.openNotificationSettings({ channelId });
   },
 
   async openBatteryOptimizationSettings(): Promise<void> {
     if (!isNativePlatform() || getPlatform() !== "android") return;
-    await FuloosSmsNative.openBatteryOptimizationSettings();
+    await QadrSmsNative.openBatteryOptimizationSettings();
   },
 
   async isBiometricAvailable(): Promise<boolean> {
     if (!isNativePlatform()) return false;
     try {
-      const res = await FuloosSmsNative.isBiometricAvailable();
+      const res = await QadrSmsNative.isBiometricAvailable();
       return Boolean(res.available);
     } catch {
       return false;
@@ -582,7 +582,7 @@ export const platformBridge = {
   ): Promise<boolean> {
     if (!isNativePlatform()) return false;
     try {
-      const res = await FuloosSmsNative.authenticateBiometric({
+      const res = await QadrSmsNative.authenticateBiometric({
         title,
         subtitle,
       });
@@ -595,7 +595,7 @@ export const platformBridge = {
   async getPendingDeepLink(): Promise<NativeDeepLinkEvent | null> {
     if (!isNativePlatform() || getPlatform() !== "android") return null;
     try {
-      const res = await FuloosSmsNative.getPendingDeepLink();
+      const res = await QadrSmsNative.getPendingDeepLink();
       return res.event ?? null;
     } catch {
       return null;
@@ -606,7 +606,7 @@ export const platformBridge = {
     handler: (event: NativeDeepLinkEvent) => void,
   ): Promise<PluginListenerHandle | null> {
     if (!isNativePlatform() || getPlatform() !== "android") return null;
-    return FuloosSmsNative.addListener("deepLink", handler);
+    return QadrSmsNative.addListener("deepLink", handler);
   },
 
   async getUnparsedSms(
@@ -615,14 +615,14 @@ export const platformBridge = {
   ): Promise<UnparsedSmsItem[]> {
     if (isNativePlatform() && getPlatform() === "android") {
       try {
-        const res = await FuloosSmsNative.getUnparsedSms({ ownerKey });
+        const res = await QadrSmsNative.getUnparsedSms({ ownerKey });
         return res.items ?? [];
       } catch {
         return [];
       }
     }
     if (!demoFallback) return [];
-    const dismissedRaw = window.localStorage.getItem("fuloos.demo.dismissedUnparsed");
+    const dismissedRaw = window.localStorage.getItem("qadr.demo.dismissedUnparsed");
     const dismissed = new Set<number>(
       dismissedRaw ? (JSON.parse(dismissedRaw) as number[]) : [],
     );
@@ -670,7 +670,7 @@ export const platformBridge = {
     if (!items.length) return 0;
     if (isNativePlatform() && getPlatform() === "android") {
       try {
-        const res = await FuloosSmsNative.insertUnparsedSmsBatch({
+        const res = await QadrSmsNative.insertUnparsedSmsBatch({
           ownerKey,
           items,
         });
@@ -685,7 +685,7 @@ export const platformBridge = {
   async finishTaughtSms(hash: string, demoId: number | undefined, ownerKey: string, demo: boolean): Promise<boolean> {
     if (demo) return demoId === undefined || this.dismissUnparsedSms(demoId, ownerKey, true);
     if (isNativePlatform() && getPlatform() === "android") {
-      return (await FuloosSmsNative.dismissUnparsedSms({ id: 0, smsHash: hash, ownerKey })).ok;
+      return (await QadrSmsNative.dismissUnparsedSms({ id: 0, smsHash: hash, ownerKey })).ok;
     }
     return true;
   },
@@ -697,7 +697,7 @@ export const platformBridge = {
   ): Promise<boolean> {
     if (isNativePlatform() && getPlatform() === "android") {
       try {
-        const res = await FuloosSmsNative.dismissUnparsedSms({ id, ownerKey });
+        const res = await QadrSmsNative.dismissUnparsedSms({ id, ownerKey });
         return Boolean(res.ok);
       } catch {
         return false;
@@ -705,7 +705,7 @@ export const platformBridge = {
     }
     if (!demoFallback) return false;
     try {
-      const key = "fuloos.demo.dismissedUnparsed";
+      const key = "qadr.demo.dismissedUnparsed";
       const prev = JSON.parse(window.localStorage.getItem(key) || "[]") as number[];
       if (!prev.includes(id)) prev.push(id);
       window.localStorage.setItem(key, JSON.stringify(prev));
@@ -721,7 +721,7 @@ export const platformBridge = {
   ): Promise<{ supported: boolean; senders: InboxDryRunSenderStats[] }> {
     if (isNativePlatform() && getPlatform() === "android") {
       try {
-        return await FuloosSmsNative.runInboxDryRun({ ownerKey });
+        return await QadrSmsNative.runInboxDryRun({ ownerKey });
       } catch {
         return { supported: false, senders: [] };
       }
@@ -740,7 +740,7 @@ export const platformBridge = {
   async getLearnedTemplates(ownerKey?: string): Promise<LearnedTemplate[]> {
     if (isNativePlatform() && getPlatform() === "android") {
       try {
-        const res = await FuloosSmsNative.getLearnedTemplates({ ownerKey });
+        const res = await QadrSmsNative.getLearnedTemplates({ ownerKey });
         return Array.isArray(res.templates) ? res.templates : [];
       } catch {
         return [];
@@ -755,7 +755,7 @@ export const platformBridge = {
   ): Promise<boolean> {
     if (isNativePlatform() && getPlatform() === "android") {
       try {
-        const res = await FuloosSmsNative.saveLearnedTemplate({
+        const res = await QadrSmsNative.saveLearnedTemplate({
           template,
           ownerKey,
         });
@@ -774,7 +774,7 @@ export const platformBridge = {
   ): Promise<boolean> {
     if (isNativePlatform() && getPlatform() === "android") {
       try {
-        const res = await FuloosSmsNative.deleteLearnedTemplate({
+        const res = await QadrSmsNative.deleteLearnedTemplate({
           id,
           ownerKey,
         });
@@ -789,7 +789,7 @@ export const platformBridge = {
   async recordTemplateHit(id: string, ownerKey?: string): Promise<void> {
     if (isNativePlatform() && getPlatform() === "android") {
       try {
-        await FuloosSmsNative.recordTemplateHit({ id, ownerKey });
+        await QadrSmsNative.recordTemplateHit({ id, ownerKey });
       } catch {
         /* ignore */
       }
@@ -802,6 +802,6 @@ export const platformBridge = {
     handler: (event: NativeSmsProcessedEvent) => void,
   ): Promise<PluginListenerHandle | null> {
     if (!isNativePlatform() || getPlatform() !== "android") return null;
-    return FuloosSmsNative.addListener("smsProcessed", handler);
+    return QadrSmsNative.addListener("smsProcessed", handler);
   },
 };

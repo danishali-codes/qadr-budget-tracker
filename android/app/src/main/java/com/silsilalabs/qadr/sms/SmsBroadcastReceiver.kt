@@ -1,4 +1,4 @@
-package dev.danishali.fuloos.sms
+package com.silsilalabs.qadr.sms
 
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -9,13 +9,13 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
-import dev.danishali.fuloos.BuildConfig
+import com.silsilalabs.qadr.BuildConfig
 
 /**
  * Lightweight broadcast receiver registered ONLY in the `direct` flavor manifest.
  *
  * Reassembles multi-part SMS PDUs per sender, performs a fast (<5ms) sender check
- * against FuloosLocalDb enabled links, and immediately hands off matching messages
+ * against QadrLocalDb enabled links, and immediately hands off matching messages
  * to an expedited WorkManager job (`SmsProcessWorker`).
  */
 class SmsBroadcastReceiver : BroadcastReceiver() {
@@ -42,7 +42,7 @@ class SmsBroadcastReceiver : BroadcastReceiver() {
         }
 
         if (groupedBodies.isEmpty()) return
-        val db = FuloosLocalDb.getInstance(context)
+        val db = QadrLocalDb.getInstance(context)
         val workManager = WorkManager.getInstance(context.applicationContext)
 
         for ((sender, bodyBuilder) in groupedBodies) {
@@ -61,7 +61,7 @@ class SmsBroadcastReceiver : BroadcastReceiver() {
                 .build()
 
             workManager.enqueueUniqueWork(
-                "fuloos_sms_${sender.hashCode()}_$timestampMs",
+                "qadr_sms_${sender.hashCode()}_$timestampMs",
                 ExistingWorkPolicy.KEEP,
                 request,
             )

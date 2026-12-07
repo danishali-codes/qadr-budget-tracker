@@ -26,7 +26,7 @@ export function UserAvatar({
 
   return (
     <span
-      className={`fuloos-user-avatar ${className}`.trim()}
+      className={`qadr-user-avatar ${className}`.trim()}
       style={{
         width: size,
         height: size,

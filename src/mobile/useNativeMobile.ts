@@ -19,7 +19,7 @@ import {
  *  - Registers the signed-in account with the Android background SMS workers
  *    (PocketBase token, or the Supabase project whose session they share via the Keystore)
  *  - Syncs serialized SMS engine context (links, categories, rules, ML examples, base model, existing ledger keys) for offline background processing
- *  - Syncs Android StatusBar color with Fuloos light/dark theme
+ *  - Syncs Android StatusBar color with Qadr light/dark theme
  *  - Handles hardware Back button and deep links from Android notifications
  *  - Refreshes ledger on resume or when background SMS processing adds a transaction
  */

@@ -1,3 +1,7 @@
+-- Test fixture: the old incremental SMS-triage migration, kept so the
+-- supabase-sms CI job can run against the small table stubs in
+-- sms-transactions.sql. The real schema now lives in the baseline migration.
+
 -- Resumable Phone-to-Desktop SMS Import Inbox, Wording-Only Learned Templates Sync,
 -- and Opt-In End-to-End Encrypted Unparsed SMS Clusters.
 -- Safe, idempotent migration. Apply via `supabase db push` or SQL Editor.

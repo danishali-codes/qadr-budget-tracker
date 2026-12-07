@@ -152,17 +152,17 @@ test("groupUncategorisedTransactionsByMerchant groups only non-transfer uncatego
   assert.equal(groups[1].count, 1);
 });
 
-test("20261201000000_sms_triage_and_e2e_sync.sql enforces sms_hash idempotency and owner-only RLS", () => {
+test("Supabase baseline enforces sms_hash idempotency and owner-only RLS", () => {
   const sql = readFileSync(
     new URL(
-      "../supabase/migrations/20261201000000_sms_triage_and_e2e_sync.sql",
+      "../supabase/migrations/20261207000000_baseline.sql",
       import.meta.url,
     ),
     "utf8",
   );
   assert.match(sql, /idx_fuloos_captured_alerts_user_sms_hash/i);
-  assert.match(sql, /create table if not exists public\.fuloos_learned_templates/i);
-  assert.match(sql, /create table if not exists public\.fuloos_encrypted_sms_clusters/i);
+  assert.match(sql, /create table public\.fuloos_learned_templates/i);
+  assert.match(sql, /create table public\.fuloos_encrypted_sms_clusters/i);
   assert.match(sql, /fuloos_learned_templates enable row level security/i);
   assert.match(sql, /fuloos_encrypted_sms_clusters enable row level security/i);
   assert.match(sql, /auth\.uid\(\)\s*=\s*user_id/i);

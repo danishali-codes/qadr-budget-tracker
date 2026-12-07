@@ -1,0 +1,16 @@
+# Minimal Supabase CLI config: only what deploys need.
+# `supabase functions deploy` reads these per-function settings.
+project_id = "qadr"
+
+[functions.fx-rate]
+verify_jwt = true
+
+[functions.notify-test]
+verify_jwt = true
+
+[functions.push-test]
+verify_jwt = true
+
+# Authenticated by the user's capture token instead of a Supabase JWT.
+[functions.inbound-capture]
+verify_jwt = false

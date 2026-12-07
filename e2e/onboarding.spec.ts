@@ -75,13 +75,15 @@ test.describe("Onboarding walkthrough, recommended categories, and Help", () => 
     await expect(page.locator('[data-tour="nav-budgets"]')).toBeVisible();
     await expect(page.locator(".tour-spotlight-ring")).toBeVisible();
 
-    // Verify spotlight actually wraps nav-budgets
-    const targetBox = await page.locator('[data-tour="nav-budgets"]').boundingBox();
-    const ringBox = await page.locator(".tour-spotlight-ring").boundingBox();
-    expect(targetBox).not.toBeNull();
-    expect(ringBox).not.toBeNull();
-    expect(ringBox!.x).toBeLessThanOrEqual(targetBox!.x + 2);
-    expect(ringBox!.y).toBeLessThanOrEqual(targetBox!.y + 2);
+    // Verify spotlight actually wraps nav-budgets (wait for 200ms ring transition to settle)
+    await expect
+      .poll(async () => {
+        const targetBox = await page.locator('[data-tour="nav-budgets"]').boundingBox();
+        const ringBox = await page.locator(".tour-spotlight-ring").boundingBox();
+        if (!targetBox || !ringBox) return false;
+        return ringBox.x <= targetBox.x + 2 && ringBox.y <= targetBox.y + 2;
+      })
+      .toBe(true);
 
     // 7. Pause and reload -> resumes at the exact same step
     await dialog.getByRole("button", { name: "Walkthrough options" }).click();

@@ -575,7 +575,7 @@ export function TransactionsPanel({
 
   return (
     <section className="panel">
-      <div className="filters">
+      <div className="filters" data-tour="tx-search-filters">
         {estimatedCount > 0 && onOpenConfirmAmounts && (
           <button
             type="button"
@@ -586,39 +586,44 @@ export function TransactionsPanel({
             ≈ {tr("fx.confirmAmounts")} ({estimatedCount})
           </button>
         )}
-        <button
-          className="secondary"
-          disabled={busy || loading || !ledger.accounts.length}
-          onClick={onImport}
+        <div
+          data-tour="tx-import-actions"
+          style={{ display: "inline-flex", gap: "8px", flexWrap: "wrap" }}
         >
-          {" "}
-          {uiText("Import CSV")}{" "}
-        </button>
-        <button
-          className="secondary"
-          disabled={busy || loading || !ledger.accounts.length}
-          onClick={onImportSms}
-        >
-          {tr("tx.importSms")}
-        </button>
-        {onOpenCaptureAlerts && (
           <button
-            type="button"
             className="secondary"
-            disabled={busy || loading}
-            onClick={onOpenCaptureAlerts}
+            disabled={busy || loading || !ledger.accounts.length}
+            onClick={onImport}
           >
-            {tr("settings.capturedAlerts")}
-            {pendingAlertCount > 0 ? ` (${pendingAlertCount})` : ""}
+            {" "}
+            {uiText("Import CSV")}{" "}
           </button>
-        )}
-        <button
-          className="secondary"
-          disabled={busy || loading || !ledger.accounts.length}
-          onClick={onImportPdf}
-        >
-          {tr("tx.importPdf")}
-        </button>
+          <button
+            className="secondary"
+            disabled={busy || loading || !ledger.accounts.length}
+            onClick={onImportSms}
+          >
+            {tr("tx.importSms")}
+          </button>
+          {onOpenCaptureAlerts && (
+            <button
+              type="button"
+              className="secondary"
+              disabled={busy || loading}
+              onClick={onOpenCaptureAlerts}
+            >
+              {tr("settings.capturedAlerts")}
+              {pendingAlertCount > 0 ? ` (${pendingAlertCount})` : ""}
+            </button>
+          )}
+          <button
+            className="secondary"
+            disabled={busy || loading || !ledger.accounts.length}
+            onClick={onImportPdf}
+          >
+            {tr("tx.importPdf")}
+          </button>
+        </div>
         <button
           type="button"
           className="secondary"

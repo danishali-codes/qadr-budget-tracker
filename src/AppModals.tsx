@@ -1,4 +1,5 @@
 import { Suspense, lazy, useState, useEffect, type ReactNode } from "react";
+import type { ChapterId } from "./onboarding/onboardingState";
 import { planAccountDeletion } from "./accountDeletion";
 import { BulkEdit } from "./BulkEdit";
 import { BudgetEditorModal, type BudgetDraft } from "./BudgetsView";
@@ -157,6 +158,10 @@ export function AppModals({
   deleteRule,
   restoreBackup,
   security,
+  onOpenHelp,
+  onOpenHelpArticle,
+  onRestartWalkthrough,
+  onStartChapter,
 }: {
   demo: boolean;
   session: Session | null;
@@ -298,6 +303,10 @@ export function AppModals({
   setModal: (v: EditorModalState) => void;
   restoreBackup: (backup: QadrBackup, mode: RestoreMode) => Promise<void>;
   security?: ReactNode;
+  onOpenHelp?: () => void;
+  onOpenHelpArticle?: (articleId: string) => void;
+  onRestartWalkthrough?: () => void;
+  onStartChapter?: (chapterId: ChapterId) => void;
 }) {
   const [savedGroup, setSavedGroup] = useState<{ items: UnparsedSmsItem[]; link: SmsAccountLink } | null>(null);
   useEffect(() => { if (!smsAutoCaptureOpen) setSavedGroup(null); }, [smsAutoCaptureOpen]);
@@ -327,6 +336,38 @@ export function AppModals({
               : undefined
           }
           onRunInboxDryRun={onRunInboxDryRun}
+          onOpenHelp={
+            onOpenHelp
+              ? () => {
+                  setSettingsOpen(false);
+                  onOpenHelp();
+                }
+              : undefined
+          }
+          onOpenHelpArticle={
+            onOpenHelpArticle
+              ? (articleId) => {
+                  setSettingsOpen(false);
+                  onOpenHelpArticle(articleId);
+                }
+              : undefined
+          }
+          onRestartWalkthrough={
+            onRestartWalkthrough
+              ? () => {
+                  setSettingsOpen(false);
+                  onRestartWalkthrough();
+                }
+              : undefined
+          }
+          onStartChapter={
+            onStartChapter
+              ? (chapterId) => {
+                  setSettingsOpen(false);
+                  onStartChapter(chapterId);
+                }
+              : undefined
+          }
           pendingAlertCount={pendingAlertCount}
           unparsedSmsCount={unparsedSmsItems.length}
           linkedSmsCount={smsLinks.length}
@@ -561,6 +602,7 @@ export function AppModals({
             onCreateCategory={async (value) => {
               await save("categories", value);
             }}
+            onOpenHelpArticle={onOpenHelpArticle}
           />
         </Suspense>
       )}
@@ -647,6 +689,7 @@ export function AppModals({
             onTeach={setTeachSmsTarget}
             onUnparsedAdded={onUnparsedAdded}
             onOpenCaptureAlerts={() => setCaptureAlertsOpen(true)}
+            onOpenHelpArticle={onOpenHelpArticle}
             onClose={() => { setSavedGroup(null); setSmsAutoCaptureOpen(false); }}
           />
         </Suspense>

@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import {
   ArrowDownLeft,
   ArrowRight,
@@ -51,6 +51,7 @@ export function OverviewPage({
   busy,
   estimatedCount = 0,
   webInboxCount = 0,
+  topBanner,
   onOpenConfirmAmounts,
   onNavigate,
   onSelectAccount,
@@ -73,6 +74,7 @@ export function OverviewPage({
   busy: boolean;
   estimatedCount?: number;
   webInboxCount?: number;
+  topBanner?: ReactNode;
   onOpenConfirmAmounts?: (txId?: string) => void;
   onNavigate: (
     page:
@@ -157,6 +159,7 @@ export function OverviewPage({
 
   return (
     <>
+      {topBanner}
       {estimatedCount > 0 && onOpenConfirmAmounts && (
         <div
           className="notice"
@@ -186,7 +189,7 @@ export function OverviewPage({
           </button>
         </div>
       )}
-      <div className="web-home-first">
+      <div className="web-home-first" data-tour="overview-summary">
         <section className="web-spending-card" aria-labelledby="web-spending-title">
           <div>
             <h2 id="web-spending-title">{t("web.totalSpent")}</h2>

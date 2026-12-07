@@ -219,5 +219,72 @@ export function useImportAndBulk({
     }
   }
 
-  return { bulkUpdate, importTransactions, createCategories };
+  async function createCategoriesQueued(
+    rows: Omit<Category, "id">[],
+    label?: string,
+  ): Promise<Category[]> {
+    if (!rows.length) return [];
+    if (rows.some((row) => !row.name.trim() || row.name.length > 80)) {
+      throw new Error("Category names must contain 1–80 characters.");
+    }
+    const taskLabel =
+      label ??
+      `Add ${rows.length} ${rows.length === 1 ? "category" : "categories"}`;
+    if (demo) {
+      return new Promise<Category[]>((resolve, reject) => {
+        queue.enqueue({
+          label: taskLabel,
+          total: rows.length,
+          run: async (ctx) => {
+            try {
+              const created: Category[] = rows.map((row) => ({
+                ...row,
+                id: demoId(),
+              }));
+              mergeRecords("categories", created);
+              ctx.progress(created.length);
+              resolve(created);
+            } catch (e) {
+              reject(e);
+              throw e;
+            }
+          },
+        });
+      });
+    }
+    if (!backend || !session) throw new Error("Please sign in.");
+    const api = backend;
+    const stillOwner = ownerGuard();
+    return new Promise<Category[]>((resolve, reject) => {
+      queue.enqueue({
+        label: taskLabel,
+        total: rows.length,
+        run: async (ctx) => {
+          try {
+            checkOwner(stillOwner);
+            const created: Category[] = [];
+            await api.createMany(
+              "categories",
+              rows,
+              (saved, records) => {
+                if (!stillOwner()) return;
+                created.push(...records);
+                mergeRecords("categories", records);
+                ctx.progress(saved);
+              },
+              stillOwner,
+            );
+            ctx.progress(rows.length);
+            resolve(created);
+          } catch (e) {
+            if (stillOwner()) await load();
+            reject(e);
+            throw e;
+          }
+        },
+      });
+    });
+  }
+
+  return { bulkUpdate, importTransactions, createCategories, createCategoriesQueued };
 }

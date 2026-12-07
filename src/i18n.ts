@@ -1,5 +1,7 @@
 import { ARABIC_UI } from "./arabicUi.ts";
 import { formatCurrency } from "./currency.ts";
+import { helpAr, helpEn } from "./help/helpI18n.ts";
+import { onboardingAr, onboardingEn } from "./onboarding/onboardingI18n.ts";
 import {
   createContext,
   createElement,
@@ -300,6 +302,8 @@ const en = {
   "lang.switchLabel": "Switch language",
   "lang.shortEn": "EN",
   "lang.shortAr": "العربية",
+  ...onboardingEn,
+  ...helpEn,
 } as const;
 
 export type TranslationKey = keyof typeof en;
@@ -576,6 +580,8 @@ const ar: Record<TranslationKey, string> = {
   "lang.switchLabel": "تبديل اللغة",
   "lang.shortEn": "EN",
   "lang.shortAr": "العربية",
+  ...onboardingAr,
+  ...helpAr,
 };
 
 export const MESSAGES: Record<Locale, Record<TranslationKey, string>> = {

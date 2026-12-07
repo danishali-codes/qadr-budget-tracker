@@ -122,6 +122,7 @@ import {
   type Account,
   type Budget,
   type GoalContribution,
+  type HouseholdRole,
   type Ledger,
   type SavingsGoal,
   type Transaction,
@@ -144,7 +145,29 @@ import {
   transactionCategoryAmountsInReporting,
 } from "./multiCurrency";
 import { validateRule } from "./rules";
-import { demoLedger } from "./demo";
+import { demoLedger, emptyDemoLedger } from "./demo";
+import { HelpPage } from "./HelpPage";
+import { ContextualHelpSheet } from "./help/ContextualHelp";
+import { parseHelpDeepLink } from "./help/articles";
+import { RecommendedCategoriesModal } from "./RecommendedCategoriesChooser";
+import { userRoleInHousehold } from "./household";
+import { TourConsumer, TourProvider } from "./onboarding/TourEngine";
+import {
+  EXISTING_USER_BANNER_TIP,
+  ExistingUserTourBanner,
+  OnboardingPauseChip,
+  PAUSE_CHIP_DISMISSED_TIP,
+  SkippedEmptyAccountsCard,
+} from "./onboarding/OnboardingPrompts";
+import {
+  createInitialOnboardingState,
+  hasDemoNewOnboardingParam,
+  initializeOnboardingForUser,
+  isTipDismissed,
+  loadLocalOnboarding,
+  saveLocalOnboarding,
+  type OnboardingState,
+} from "./onboarding/onboardingState";
 import "./style.css";
 import {
   isPeriodSpan,
@@ -178,11 +201,24 @@ function App() {
     return !isPublicWebEntry(window.location, installed);
   });
   const { t } = useLocale();
+  const initialHelpArticle = useMemo(() => {
+    const id = parseHelpDeepLink(window.location.search);
+    if (id) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("help");
+      window.history.replaceState({}, "", url.pathname + url.search + url.hash);
+    }
+    return id;
+  }, []);
+  const demoNewOnboarding = useMemo(
+    () => hasDemoNewOnboardingParam(window.location.search),
+    [],
+  );
   const [session, setSession] = useState<Session | null>(null),
     [checking, setChecking] = useState(!!backend),
     [demo, setDemo] = useState(false),
     [ledger, setLedger] = useState<Ledger>(emptyLedger),
-    [page, setPage] = useState("Overview"),
+    [page, setPage] = useState(() => (initialHelpArticle ? "Help" : "Overview")),
     [modal, setModal] = useState<Modal>(null),
     [importOpen, setImportOpen] = useState(false),
     [deleteOpen, setDeleteOpen] = useState(false),
@@ -196,6 +232,23 @@ function App() {
     [view, setView] = useState("month"),
     [rangeFrom, setRangeFrom] = useState(today().slice(0, 7)),
     [hidden, setHidden] = useState(false);
+  const [helpDeepLinkArticle, setHelpDeepLinkArticle] = useState<string | null>(
+    initialHelpArticle,
+  );
+  const [contextHelpArticleId, setContextHelpArticleId] = useState<
+    string | null
+  >(null);
+  const [recommendedCatOpen, setRecommendedCatOpen] = useState(false);
+  const [householdRole, setHouseholdRole] = useState<HouseholdRole | null>(
+    null,
+  );
+  const [onboardingState, setOnboardingState] = useState<OnboardingState>(() =>
+    createInitialOnboardingState(),
+  );
+  const [onboardingReady, setOnboardingReady] = useState(false);
+  const [existingUserBannerPending, setExistingUserBannerPending] =
+    useState(false);
+  const tourBackRef = useRef<(() => boolean) | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(
     () =>
       new URLSearchParams(window.location.search).get("settings") ===
@@ -584,13 +637,17 @@ function App() {
     if (!backend || !session) return;
     const current = ++generation.current;
     setLoading(true);
+    setOnboardingReady(false);
     setError("");
     try {
-      const [data, alertsRes] = await Promise.all([
+      const [data, alertsRes, hhRes] = await Promise.all([
         backend.load(),
         backend
           .loadCapturedAlerts()
           .catch(() => ({ alerts: [], supported: false })),
+        typeof backend.loadHouseholds === "function"
+          ? backend.loadHouseholds().catch(() => null)
+          : Promise.resolve(null),
       ]);
       if (current === generation.current) {
         savedTx.current.clear();
@@ -606,11 +663,48 @@ function App() {
             // Ignore corrupt local preference.
           }
         }
+        // Determine if this user is restricted to a household viewer role.
+        let resolvedRole: HouseholdRole | null = null;
+        if (hhRes && hhRes.supported && hhRes.households.length > 0) {
+          const roles = hhRes.households
+            .map((h) =>
+              userRoleInHousehold(hhRes.members, h.id, session.user.id, h.owner_id),
+            )
+            .filter((r): r is HouseholdRole => r !== null);
+          if (roles.includes("owner")) resolvedRole = "owner";
+          else if (roles.includes("editor")) resolvedRole = "editor";
+          else if (roles.includes("viewer")) resolvedRole = "viewer";
+        }
+        setHouseholdRole(resolvedRole);
+
+        const localOnboarding = loadLocalOnboarding(appStorage, session.user.id);
+        const init = initializeOnboardingForUser({
+          stored: fallbackSettings?.onboarding ?? localOnboarding,
+          accountsCount: data.accounts.length,
+          transactionsCount: data.transactions.length,
+        });
+        setOnboardingState(init.state);
+        saveLocalOnboarding(appStorage, session.user.id, init.state);
+        setExistingUserBannerPending(
+          init.autoCompletedExistingUser &&
+            !isTipDismissed(init.state, EXISTING_USER_BANNER_TIP),
+        );
+
+        const mergedSettings: UserSettings = {
+          ...defaultUserSettings,
+          ...(fallbackSettings ?? {}),
+          onboarding: init.state,
+        };
         setLedger({
           ...data,
-          ...(fallbackSettings ? { user_settings: fallbackSettings } : {}),
+          user_settings: mergedSettings,
           captured_alerts: alertsRes.alerts,
         });
+        setOnboardingReady(true);
+
+        if (init.autoCompletedExistingUser && backend?.saveUserSettings) {
+          void backend.saveUserSettings(mergedSettings).catch(() => {});
+        }
       }
     } catch (e) {
       if (current === generation.current) setError(errorMessage(e));
@@ -640,11 +734,49 @@ function App() {
   }, [session?.user.id, demo]);
   function startDemo() {
     setDemo(true);
-    setLedger(demoLedger());
+    setHouseholdRole(null);
+    setExistingUserBannerPending(false);
+    if (demoNewOnboarding) {
+      const saved =
+        loadLocalOnboarding(appStorage, "demo-new") ??
+        createInitialOnboardingState();
+      const empty = emptyDemoLedger();
+      setOnboardingState(saved);
+      setLedger({
+        ...empty,
+        user_settings: {
+          ...defaultUserSettings,
+          ...(empty.user_settings ?? {}),
+          onboarding: saved,
+        },
+      });
+      try {
+        window.sessionStorage?.setItem("qadr.demo_onboarding_active", "1");
+      } catch {
+        // Ignore storage errors.
+      }
+    } else {
+      const sample = demoLedger();
+      setOnboardingState(
+        sample.user_settings?.onboarding ?? createInitialOnboardingState(),
+      );
+      setLedger(sample);
+    }
+    setOnboardingReady(true);
     mobileHistory.current = [];
-    setPage("Overview");
+    setPage(helpDeepLinkArticle ? "Help" : "Overview");
     setError("");
   }
+  useEffect(() => {
+    if (!demoNewOnboarding || checking || session || demo) return;
+    try {
+      if (window.sessionStorage?.getItem("qadr.demo_onboarding_active") === "1") {
+        startDemo();
+      }
+    } catch {
+      // Ignore storage errors.
+    }
+  }, [demoNewOnboarding, checking, session, demo]);
   async function save(
     table: "accounts" | "categories" | "transactions",
     value: Record<string, unknown>,
@@ -1372,8 +1504,12 @@ function App() {
     generation,
     demoId,
   });
-  const { bulkUpdate, importTransactions, createCategories } = useImportAndBulk(
-    {
+  const {
+    bulkUpdate,
+    importTransactions,
+    createCategories,
+    createCategoriesQueued,
+  } = useImportAndBulk({
       demo,
       session,
       queue,
@@ -1635,6 +1771,29 @@ function App() {
       } catch {
         // Non-fatal if migration not yet applied; local preference remains active.
       }
+    }
+  }
+
+  const onboardingOwnerKey = demo
+    ? demoNewOnboarding
+      ? "demo-new"
+      : "demo"
+    : (session?.user.id ?? "");
+
+  function persistOnboardingState(next: OnboardingState) {
+    setOnboardingState(next);
+    if (onboardingOwnerKey) {
+      saveLocalOnboarding(appStorage, onboardingOwnerKey, next);
+    }
+    if (isTipDismissed(next, EXISTING_USER_BANNER_TIP)) {
+      setExistingUserBannerPending(false);
+    }
+    const base = ledgerRef.current.user_settings ?? defaultUserSettings;
+    const merged: UserSettings = { ...base, onboarding: next };
+    if (demo) {
+      setLedger((l) => ({ ...l, user_settings: merged }));
+    } else if (session) {
+      void handleSaveUserSettings(merged);
     }
   }
 
@@ -2178,6 +2337,7 @@ function App() {
   }
 
   function backOnMobile() {
+    if (tourBackRef.current?.()) return true;
     const previous = mobileHistory.current.pop();
     if (previous) {
       setPage(previous);
@@ -2227,7 +2387,9 @@ function App() {
       netWorthModal ||
       netWorthValuationTarget ||
       recurringModal ||
-      confirmOcc,
+      confirmOcc ||
+      recommendedCatOpen ||
+      contextHelpArticleId,
   );
 
   useNativeMobile({
@@ -2241,7 +2403,9 @@ function App() {
     page,
     hasOpenModal,
     onCloseTopModal: () => {
-      if (confirmAmountsOpen) setConfirmAmountsOpen(false);
+      if (contextHelpArticleId) setContextHelpArticleId(null);
+      else if (recommendedCatOpen) setRecommendedCatOpen(false);
+      else if (confirmAmountsOpen) setConfirmAmountsOpen(false);
       else if (teachSmsTarget) { setTeachSmsTarget(null); setActiveEncryptedClusterId(null); }
       else if (unparsedSmsOpen) setUnparsedSmsOpen(false);
       else if (quickAdd) setQuickAdd(null);
@@ -2433,12 +2597,69 @@ function App() {
           onDeleteCategories={setCategoriesToDelete}
           onOpenModal={setModal}
           onOpenRules={() => setRulesOpen(true)}
+          onOpenRecommendedCategories={() => setRecommendedCatOpen(true)}
         />
       )}
     </>
   );
 
-  const sharedModals = (
+  const ledgerOwner = demo ? "demo" : (session?.user.id ?? "anonymous");
+
+  const renderHelpPage = (tour: {
+    resumeWalkthrough: () => void;
+    restartWalkthrough: () => void;
+    startChapter: (ch: import("./onboarding/onboardingState").ChapterId) => void;
+    startShortTour: (id: import("./onboarding/tourTypes").ShortTourId) => void;
+  }) =>
+    page === "Help" ? (
+      <HelpPage
+        onboardingState={onboardingState}
+        initialArticleId={helpDeepLinkArticle}
+        onClearInitialArticle={() => setHelpDeepLinkArticle(null)}
+        onContinueWalkthrough={tour.resumeWalkthrough}
+        onRestartWalkthrough={tour.restartWalkthrough}
+        onStartChapter={tour.startChapter}
+        onStartShortTour={tour.startShortTour}
+        onOpenRecommendedCategories={() => setRecommendedCatOpen(true)}
+      />
+    ) : null;
+
+  const renderHomePrompts = (tour: {
+    resumeWalkthrough: () => void;
+    startWalkthrough: () => void;
+    dismissTip: (id: string) => void;
+  }) => (
+    <>
+      <ExistingUserTourBanner
+        visible={
+          existingUserBannerPending &&
+          !isTipDismissed(onboardingState, EXISTING_USER_BANNER_TIP)
+        }
+        onOpenHelp={() => {
+          tour.dismissTip(EXISTING_USER_BANNER_TIP);
+          navigatePage("Help");
+        }}
+        onDismiss={() => tour.dismissTip(EXISTING_USER_BANNER_TIP)}
+      />
+      <OnboardingPauseChip
+        state={onboardingState}
+        onResume={tour.resumeWalkthrough}
+        onDismiss={() => tour.dismissTip(PAUSE_CHIP_DISMISSED_TIP)}
+      />
+      <SkippedEmptyAccountsCard
+        state={onboardingState}
+        accountsCount={ledger.accounts.length}
+        onAddAccount={() => setModal({ kind: "account" })}
+        onStartWalkthrough={tour.startWalkthrough}
+      />
+    </>
+  );
+
+  const renderSharedModals = (tour: {
+    restartWalkthrough: () => void;
+    startChapter: (ch: import("./onboarding/onboardingState").ChapterId) => void;
+    startShortTour: (id: import("./onboarding/tourTypes").ShortTourId) => void;
+  }) => (
     <>
       <QueueDock queue={queue} />
       <AppModals
@@ -2454,6 +2675,10 @@ function App() {
         settingsOpen={settingsOpen}
         setSettingsOpen={setSettingsOpen}
         onSaveUserSettings={handleSaveUserSettings}
+        onOpenHelp={() => navigatePage("Help")}
+        onOpenHelpArticle={(id) => setContextHelpArticleId(id)}
+        onRestartWalkthrough={tour.restartWalkthrough}
+        onStartChapter={tour.startChapter}
         confirmAmountsOpen={confirmAmountsOpen}
         confirmAmountsTxId={confirmAmountsTxId}
         setConfirmAmountsOpen={setConfirmAmountsOpen}
@@ -2599,146 +2824,210 @@ function App() {
           onSave={updateNetWorthValuation}
         />
       )}
+      {recommendedCatOpen && (
+        <RecommendedCategoriesModal
+          existingCategories={ledger.categories}
+          owner={ledgerOwner}
+          busy={busy}
+          onCreateCategories={createCategoriesQueued}
+          onClose={() => setRecommendedCatOpen(false)}
+        />
+      )}
+      <ContextualHelpSheet
+        articleId={contextHelpArticleId}
+        onClose={() => setContextHelpArticleId(null)}
+        onOpenFullHelp={(id) => {
+          setHelpDeepLinkArticle(id);
+          navigatePage("Help");
+        }}
+        onSelectArticle={(id) => setContextHelpArticleId(id)}
+        onStartShortTour={tour.startShortTour}
+        onOpenRecommendedCategories={() => setRecommendedCatOpen(true)}
+      />
     </>
   );
 
-  if (apkMobile) {
-    return (
-      <>
-        <MobileAppShell
-          page={page}
-          ledger={ledger}
-          session={session}
-          userProfile={userProfile}
-          demo={demo}
-          online={online}
-          month={month}
-          net={net}
-          summary={summary}
-          monthly={monthly}
-          spending={spending}
-          hidden={hidden}
-          busy={busy}
-          error={error}
-          search={search}
-          kindFilter={kindFilter}
-          accountFilter={accountFilter}
-          lockConfig={lockConfig}
-          smsLinks={smsLinks}
-          learningStore={learningStore}
-          quickAdd={quickAdd}
-          editingQuickTx={mobileEditQuickTx}
-          selectedTx={mobileSelectedTx}
-          onSelectTx={setMobileSelectedTx}
-          onNavigate={navigatePage}
-          onBack={backOnMobile}
-          onToggleHidden={() => setHidden((v) => !v)}
-          onChangeMonth={(next) => {
-            setView("month");
-            setMonth(next);
-          }}
-          onSearch={setSearch}
-          onKindFilter={setKindFilter}
-          onAccountFilter={setAccountFilter}
-          onOpenQuickAdd={(draft) => {
-            setMobileEditQuickTx(null);
-            setQuickAdd(draft ?? {});
-          }}
-          onCloseQuickAdd={() => {
-            setQuickAdd(null);
-            setMobileEditQuickTx(null);
-          }}
-          onQuickEditTx={(tx) => {
-            setQuickAdd(null);
-            setMobileEditQuickTx(tx);
-          }}
-          onOpenFullTxEditor={(tx) =>
-            setModal({ kind: "transaction", item: tx })
-          }
-          onDeleteTx={(tx) => void remove("transactions", tx.id)}
-          onSaveTransaction={save}
-          onSaveProfile={saveUserProfile}
-          onAddAccount={() => setModal({ kind: "account" })}
-          onEditAccount={(acc) => setModal({ kind: "account", item: acc })}
-          onDeleteAccount={setAccountToDelete}
-          onAddBudget={(categoryId) =>
-            setBudgetModal({
-              draft: {
-                start_month: month,
-                ...(categoryId ? { category_id: categoryId } : {}),
-              },
-            })
-          }
-          onEditBudget={(item) => setBudgetModal({ item })}
-          onOpenSmsAutoCapture={(accountId) => openSmsAutoCapture(accountId)}
-          onSmsLinkAction={(action) => openSmsAutoCapture(undefined, action)}
-          onSmsLinksChange={handleSmsLinksChange}
-          unparsedSmsCount={unparsedSmsItems.length}
-          onOpenUnparsedSms={() => {
-            void refreshUnparsedSms();
-            setUnparsedSmsOpen(true);
-          }}
-          estimatedCount={estimatedList.length}
-          onOpenConfirmAmounts={openConfirmAmounts}
-          onImportCapturedAlert={importCapturedAlert}
-          onDismissCapturedAlert={dismissCapturedAlert}
-          onAddCapturedAlert={addCapturedAlert}
-          onOpenRules={() => setRulesOpen(true)}
-          onOpenImport={() => setImportOpen(true)}
-          onOpenSettings={() => setSettingsOpen(true)}
-          onSignOut={() => {
-            if (demo) {
-              setDemo(false);
-              setLedger(emptyLedger);
-            } else {
-              backend?.signOut();
-            }
-          }}
-          onRetry={() => void load()}
-          onPrimarySubpageAction={() => {
-            if (page === "Recurring") setRecurringModal({ open: true });
-            else if (page === "Goals") setGoalModal({ open: true });
-            else if (page === "Net Worth") setNetWorthModal({ open: true });
-            else if (page === "Categories") setModal({ kind: "category" });
-          }}
-          secondaryContent={secondaryPages}
-        />
-        {sharedModals}
-      </>
-    );
-  }
+  const clearDemoSessionFlag = () => {
+    try {
+      window.sessionStorage?.removeItem("qadr.demo_onboarding_active");
+    } catch {
+      // Ignore storage errors.
+    }
+  };
 
   return (
-    <div className="shell web-workspace">
-      <Sidebar
-        page={page}
-        demo={demo}
-        session={session}
-        userProfile={userProfile}
-        inboxCount={pendingCapturedAlerts(ledger.captured_alerts).length}
-        onNavigate={navigatePage}
-        onOpenSettings={() => setSettingsOpen(true)}
-        onSignOutDemo={(empty) => {
-          setDemo(false);
-          setLedger(empty);
-        }}
-      />
-      <MobileNav
-        page={page}
-        demo={demo}
-        session={session}
-        pendingAlertCount={pendingCapturedAlerts(ledger.captured_alerts).length}
-        linkedSmsCount={smsLinks.length}
-        onNavigate={navigatePage}
-        onOpenSettings={() => setSettingsOpen(true)}
-        onOpenRules={() => setRulesOpen(true)}
-        onOpenCaptureAlerts={() => setCaptureAlertsOpen(true)}
-        onOpenSmsAutoCapture={() => openSmsAutoCapture()}
-        onSignOutDemo={(empty) => {
-          setDemo(false);
-          setLedger(empty);
-        }}
-      />
+    <TourProvider
+      state={onboardingState}
+      onPersistState={persistOnboardingState}
+      ledger={ledger}
+      page={page}
+      apkMobile={apkMobile}
+      demo={demo}
+      demoNewSwitch={demoNewOnboarding}
+      locked={locked}
+      loading={loading || !onboardingReady}
+      householdRole={householdRole}
+      owner={onboardingOwnerKey || ledgerOwner}
+      busy={busy}
+      hasExternalModalOpen={hasOpenModal}
+      navigatePage={navigatePage}
+      onSaveUserSettings={handleSaveUserSettings}
+      onSaveAccount={(value) => save("accounts", value)}
+      onCreateCategoriesQueued={createCategoriesQueued}
+      onSaveBudget={(draft) => saveBudget(draft)}
+      onOpenSmsAutoCapture={(accountId) => openSmsAutoCapture(accountId)}
+      onOpenQuickAdd={() => setQuickAdd({})}
+      backHandlerRef={tourBackRef}
+    >
+      <TourConsumer>
+        {(tour) =>
+          apkMobile ? (
+            <>
+              <MobileAppShell
+                page={page}
+                ledger={ledger}
+                session={session}
+                userProfile={userProfile}
+                demo={demo}
+                online={online}
+                month={month}
+                net={net}
+                summary={summary}
+                monthly={monthly}
+                spending={spending}
+                hidden={hidden}
+                busy={busy}
+                error={error}
+                search={search}
+                kindFilter={kindFilter}
+                accountFilter={accountFilter}
+                lockConfig={lockConfig}
+                smsLinks={smsLinks}
+                learningStore={learningStore}
+                quickAdd={quickAdd}
+                editingQuickTx={mobileEditQuickTx}
+                selectedTx={mobileSelectedTx}
+                onSelectTx={setMobileSelectedTx}
+                onNavigate={navigatePage}
+                onBack={backOnMobile}
+                onToggleHidden={() => setHidden((v) => !v)}
+                onChangeMonth={(next) => {
+                  setView("month");
+                  setMonth(next);
+                }}
+                onSearch={setSearch}
+                onKindFilter={setKindFilter}
+                onAccountFilter={setAccountFilter}
+                onOpenQuickAdd={(draft) => {
+                  setMobileEditQuickTx(null);
+                  setQuickAdd(draft ?? {});
+                }}
+                onCloseQuickAdd={() => {
+                  setQuickAdd(null);
+                  setMobileEditQuickTx(null);
+                }}
+                onQuickEditTx={(tx) => {
+                  setQuickAdd(null);
+                  setMobileEditQuickTx(tx);
+                }}
+                onOpenFullTxEditor={(tx) =>
+                  setModal({ kind: "transaction", item: tx })
+                }
+                onDeleteTx={(tx) => void remove("transactions", tx.id)}
+                onSaveTransaction={save}
+                onSaveProfile={saveUserProfile}
+                onAddAccount={() => setModal({ kind: "account" })}
+                onEditAccount={(acc) => setModal({ kind: "account", item: acc })}
+                onDeleteAccount={setAccountToDelete}
+                onAddBudget={(categoryId) =>
+                  setBudgetModal({
+                    draft: {
+                      start_month: month,
+                      ...(categoryId ? { category_id: categoryId } : {}),
+                    },
+                  })
+                }
+                onEditBudget={(item) => setBudgetModal({ item })}
+                onOpenSmsAutoCapture={(accountId) => openSmsAutoCapture(accountId)}
+                onSmsLinkAction={(action) => openSmsAutoCapture(undefined, action)}
+                onSmsLinksChange={handleSmsLinksChange}
+                unparsedSmsCount={unparsedSmsItems.length}
+                onOpenUnparsedSms={() => {
+                  void refreshUnparsedSms();
+                  setUnparsedSmsOpen(true);
+                }}
+                estimatedCount={estimatedList.length}
+                onOpenConfirmAmounts={openConfirmAmounts}
+                onImportCapturedAlert={importCapturedAlert}
+                onDismissCapturedAlert={dismissCapturedAlert}
+                onAddCapturedAlert={addCapturedAlert}
+                onOpenRules={() => setRulesOpen(true)}
+                onOpenImport={() => setImportOpen(true)}
+                onOpenSettings={() => setSettingsOpen(true)}
+                onSignOut={() => {
+                  if (demo) {
+                    clearDemoSessionFlag();
+                    setDemo(false);
+                    setLedger(emptyLedger);
+                  } else {
+                    backend?.signOut();
+                  }
+                }}
+                onRetry={() => void load()}
+                onPrimarySubpageAction={() => {
+                  if (page === "Recurring") setRecurringModal({ open: true });
+                  else if (page === "Goals") setGoalModal({ open: true });
+                  else if (page === "Net Worth") setNetWorthModal({ open: true });
+                  else if (page === "Categories") setModal({ kind: "category" });
+                }}
+                homeTopBanner={renderHomePrompts(tour)}
+                onboardingState={onboardingState}
+                onContinueWalkthrough={tour.resumeWalkthrough}
+                onRestartWalkthrough={tour.restartWalkthrough}
+                onStartChapter={tour.startChapter}
+                onOpenHelpArticle={(id) => setContextHelpArticleId(id)}
+                secondaryContent={
+                  <>
+                    {secondaryPages}
+                    {renderHelpPage(tour)}
+                  </>
+                }
+              />
+              {renderSharedModals(tour)}
+            </>
+          ) : (
+            <div className="shell web-workspace">
+              <Sidebar
+                page={page}
+                demo={demo}
+                session={session}
+                userProfile={userProfile}
+                inboxCount={pendingCapturedAlerts(ledger.captured_alerts).length}
+                onNavigate={navigatePage}
+                onOpenSettings={() => setSettingsOpen(true)}
+                onSignOutDemo={(empty) => {
+                  clearDemoSessionFlag();
+                  setDemo(false);
+                  setLedger(empty);
+                }}
+              />
+              <MobileNav
+                page={page}
+                demo={demo}
+                session={session}
+                pendingAlertCount={pendingCapturedAlerts(ledger.captured_alerts).length}
+                linkedSmsCount={smsLinks.length}
+                onNavigate={navigatePage}
+                onOpenSettings={() => setSettingsOpen(true)}
+                onOpenRules={() => setRulesOpen(true)}
+                onOpenCaptureAlerts={() => setCaptureAlertsOpen(true)}
+                onOpenSmsAutoCapture={() => openSmsAutoCapture()}
+                onSignOutDemo={(empty) => {
+                  clearDemoSessionFlag();
+                  setDemo(false);
+                  setLedger(empty);
+                }}
+              />
       <main>
         <AppTopbar
           page={page}
@@ -2842,6 +3131,7 @@ function App() {
               busy={busy}
               estimatedCount={estimatedList.length}
               webInboxCount={pendingCapturedAlerts(ledger.captured_alerts).length}
+              topBanner={renderHomePrompts(tour)}
               onOpenConfirmAmounts={openConfirmAmounts}
               onNavigate={setPage}
               onSelectAccount={setAccountFilter}
@@ -2880,10 +3170,12 @@ function App() {
                 onAdd={(draft) => setBudgetModal({ draft })}
                 onEdit={(item) => setBudgetModal({ item })}
                 onDelete={(item) => void remove("budgets", item.id)}
+                onOpenHelpArticle={(id) => setContextHelpArticleId(id)}
               />
             </Suspense>
           )}
           {secondaryPages}
+          {renderHelpPage(tour)}
           {page === "Inbox" && (
             <TriageInboxPage
               ledger={ledger}
@@ -2907,6 +3199,7 @@ function App() {
               onUploadEncryptedClusters={handleUploadEncryptedClusters}
               onDeleteEncryptedCluster={handleDeleteEncryptedCluster}
               onOpenSmsAutoCapture={() => openSmsAutoCapture()}
+              onOpenHelpArticle={(id) => setContextHelpArticleId(id)}
             />
           )}
           {page === "Accounts" && (
@@ -2974,7 +3267,7 @@ function App() {
           </footer>
         </div>
       </main>
-      {sharedModals}
+      {renderSharedModals(tour)}
       <QuickAddFab disabled={busy} onClick={() => setQuickAdd({})} />
       {quickAdd && (
         <QuickAddModal
@@ -2989,6 +3282,10 @@ function App() {
         />
       )}
     </div>
+          )
+        }
+      </TourConsumer>
+    </TourProvider>
   );
 }
 createRoot(document.getElementById("root")!).render(

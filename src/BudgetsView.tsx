@@ -27,6 +27,7 @@ import {
   type Category,
   type Ledger,
 } from "./domain";
+import { HelpContextButton } from "./help/ContextualHelp";
 
 export type BudgetDraft = Omit<Budget, "id">;
 
@@ -126,6 +127,7 @@ export function BudgetsPage({
   onAdd,
   onEdit,
   onDelete,
+  onOpenHelpArticle,
 }: {
   ledger: Ledger;
   month: string;
@@ -135,6 +137,7 @@ export function BudgetsPage({
   onAdd: (draft?: Partial<BudgetDraft>) => void;
   onEdit: (budget: Budget) => void;
   onDelete: (budget: Budget) => void;
+  onOpenHelpArticle?: (articleId: string) => void;
 }) {
   const repCurr = reportingCurrency(ledger);
   const report = useMemo(
@@ -183,8 +186,15 @@ export function BudgetsPage({
           {(report.estimatedCount ?? 0) > 0 &&
             ` · includes ${report.estimatedCount} estimated ${report.estimatedCount === 1 ? "amount" : "amounts"}`}
         </span>
+        {onOpenHelpArticle && (
+          <HelpContextButton
+            articleId="budgets-vs-actual"
+            topicLabel={uiText("Budgets")}
+            onOpenHelpArticle={onOpenHelpArticle}
+          />
+        )}
       </div>
-      <section className="stats">
+      <section className="stats" data-tour="budgets-summary">
         <article className="stat net">
           <div className="stat-label">
             {" "}

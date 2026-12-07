@@ -32,6 +32,7 @@ import { normalizeSplits, normalizeTags } from "./enrichment.ts";
 import type { NetWorthItem, NetWorthSnapshot } from "./netWorth.ts";
 import type { UserProfile } from "./userProfile.ts";
 import type { LearnedTemplate } from "./sms/types.ts";
+import { parseOnboardingState } from "./onboarding/onboardingState.ts";
 
 export type BackendKind = "pocketbase" | "supabase";
 export type MfaMethod = "email_otp" | "totp";
@@ -946,6 +947,7 @@ export function normalizeRecord<K extends Table>(
         ? s.confirm_foreign_mode
         : "always";
     const threshold = Number(s.confirm_foreign_threshold);
+    const onboarding = parseOnboardingState(s.onboarding);
     return {
       id: String(s.id ?? ""),
       reporting_currency: normalizeCurrencyCode(
@@ -956,6 +958,7 @@ export function normalizeRecord<K extends Table>(
         Number.isFinite(threshold) && threshold >= 0
           ? Math.trunc(threshold)
           : defaultUserSettings.confirm_foreign_threshold,
+      ...(onboarding ? { onboarding } : {}),
     } as RecordTypes[K];
   }
   if (table === "net_worth_items") {

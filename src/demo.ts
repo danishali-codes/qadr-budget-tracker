@@ -1,5 +1,38 @@
-import { shiftMonth, today, type Ledger } from "./domain.ts";
+import {
+  defaultUserSettings,
+  emptyLedger,
+  shiftMonth,
+  today,
+  type Ledger,
+} from "./domain.ts";
+import {
+  ALL_CHAPTER_IDS,
+  createInitialOnboardingState,
+  ONBOARDING_VERSION,
+} from "./onboarding/onboardingState.ts";
 import { addDays } from "./recurring.ts";
+
+export function emptyDemoLedger(): Ledger {
+  return {
+    ...emptyLedger,
+    accounts: [],
+    categories: [],
+    transactions: [],
+    budgets: [],
+    recurring: [],
+    recurring_occurrences: [],
+    goals: [],
+    goal_contributions: [],
+    rules: [],
+    captured_alerts: [],
+    net_worth_items: [],
+    net_worth_snapshots: [],
+    user_settings: {
+      ...defaultUserSettings,
+      onboarding: createInitialOnboardingState(),
+    },
+  };
+}
 
 export function demoLedger(): Ledger {
   const date = today();
@@ -748,5 +781,16 @@ export function demoLedger(): Ledger {
         notes: "Current balance",
       },
     ],
+    user_settings: {
+      ...defaultUserSettings,
+      onboarding: {
+        version: ONBOARDING_VERSION,
+        status: "completed",
+        current_step: null,
+        completed_chapters: [...ALL_CHAPTER_IDS],
+        dismissed_tips: [],
+        updated_at: new Date().toISOString(),
+      },
+    },
   };
 }

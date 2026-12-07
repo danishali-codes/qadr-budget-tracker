@@ -1576,15 +1576,40 @@ export class SupabaseBackend implements QadrBackend {
 
   async saveUserSettings(settings: UserSettings): Promise<UserSettings> {
     if (!this.session) throw new Error("Please sign in.");
-    const body = {
-      reporting_currency: settings.reporting_currency.trim().toUpperCase() || "AED",
+    const baseBody: Record<string, unknown> = {
+      reporting_currency:
+        settings.reporting_currency.trim().toUpperCase() || "AED",
       confirm_foreign_mode: settings.confirm_foreign_mode,
       confirm_foreign_threshold: Math.max(
         0,
         Math.trunc(Number(settings.confirm_foreign_threshold) || 0),
       ),
     };
-    return this.save("user_settings", body, settings.id || undefined);
+    const body =
+      settings.onboarding !== undefined
+        ? { ...baseBody, onboarding: settings.onboarding }
+        : baseBody;
+    try {
+      return await this.save("user_settings", body, settings.id || undefined);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message.toLowerCase() : "";
+      if (
+        settings.onboarding !== undefined &&
+        (msg.includes("onboarding") ||
+          msg.includes("column") ||
+          msg.includes("schema cache") ||
+          msg.includes("pgrst204") ||
+          msg.includes("42703"))
+      ) {
+        const saved = await this.save(
+          "user_settings",
+          baseBody,
+          settings.id || undefined,
+        );
+        return { ...saved, onboarding: settings.onboarding };
+      }
+      throw e;
+    }
   }
 
   async loadUserProfile(): Promise<UserProfile | null> {

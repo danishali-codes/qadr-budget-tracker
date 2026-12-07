@@ -66,6 +66,7 @@ import {
   type StagedMerchantGroup,
   type UncategorisedMerchantGroup,
 } from "./triageInbox";
+import { HelpContextButton } from "./help/ContextualHelp";
 
 type TriageTab = "staged" | "uncategorised" | "unparsed";
 
@@ -88,6 +89,7 @@ export function TriageInboxPage({
   onUploadEncryptedClusters,
   onDeleteEncryptedCluster,
   onOpenSmsAutoCapture,
+  onOpenHelpArticle,
 }: {
   ledger: Ledger;
   owner: string;
@@ -125,6 +127,7 @@ export function TriageInboxPage({
   ) => Promise<void>;
   onDeleteEncryptedCluster?: (id: string) => Promise<void>;
   onOpenSmsAutoCapture?: () => void;
+  onOpenHelpArticle?: (articleId: string) => void;
 }) {
   const [tab, setTab] = useState<TriageTab>("staged");
   const [viewMode, setViewMode] = useState<"grouped" | "individual">("grouped");
@@ -852,7 +855,7 @@ export function TriageInboxPage({
             )}
           </span>
         </div>
-        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
           {onOpenSmsAutoCapture && (
             <button
               type="button"
@@ -862,11 +865,19 @@ export function TriageInboxPage({
               {uiText("Scan / Link SMS")}
             </button>
           )}
+          {onOpenHelpArticle && (
+            <HelpContextButton
+              articleId="inbox-triage"
+              topicLabel={uiText("Inbox")}
+              onOpenHelpArticle={onOpenHelpArticle}
+            />
+          )}
         </div>
       </div>
 
       {/* Tabs */}
       <div
+        data-tour="inbox-tabs"
         style={{
           display: "flex",
           gap: "8px",

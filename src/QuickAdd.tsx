@@ -590,6 +590,7 @@ export function QuickAddFab({
     <button
       type="button"
       className="quick-add-fab"
+      data-tour="quick-add"
       aria-label={uiText("Quick add transaction")}
       title={uiText("Quick add transaction (N)")}
       disabled={disabled}

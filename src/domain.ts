@@ -8,6 +8,7 @@ import {
 } from "./currency.ts";
 import { validateSplits, validateTags } from "./enrichment.ts";
 import type { NetWorthItem, NetWorthSnapshot } from "./netWorth.ts";
+import type { OnboardingState } from "./onboarding/onboardingState.ts";
 
 export type { FxSource, FxStatus } from "./currency.ts";
 
@@ -31,6 +32,8 @@ export interface UserSettings {
   confirm_foreign_mode: ConfirmForeignMode;
   /** Threshold in minor units of reporting_currency when confirm_foreign_mode === "above_threshold". */
   confirm_foreign_threshold: number;
+  /** Guided walkthrough state, persisted per user when the onboarding migration is applied. */
+  onboarding?: OnboardingState | null;
 }
 export const defaultUserSettings: UserSettings = {
   reporting_currency: DEFAULT_CURRENCY,

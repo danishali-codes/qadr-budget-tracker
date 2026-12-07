@@ -1,5 +1,5 @@
-import { translateText as uiText } from "./i18n";
-import { Pencil, Plus, Tags, Trash2, Wand2 } from "lucide-react";
+import { translateText as uiText, useLocale } from "./i18n";
+import { Pencil, Plus, Sparkles, Tags, Trash2, Wand2 } from "lucide-react";
 import { plural, type Ledger } from "./domain";
 import type { EditorModalState } from "./EditorModal";
 import { Empty } from "./TransactionList";
@@ -15,6 +15,7 @@ export function CategoriesPage({
   onDeleteCategories,
   onOpenModal,
   onOpenRules,
+  onOpenRecommendedCategories,
 }: {
   ledger: Ledger;
   density: "compact" | "relaxed";
@@ -26,10 +27,12 @@ export function CategoriesPage({
   onDeleteCategories: (ids: string[]) => void;
   onOpenModal: (modal: EditorModalState) => void;
   onOpenRules?: () => void;
+  onOpenRecommendedCategories?: () => void;
 }) {
+  const { t } = useLocale();
   return (
     <>
-      {onOpenRules && (
+      {(onOpenRules || onOpenRecommendedCategories) && (
         <div className="panel bulk-toolbar category-toolbar">
           <span className="muted small">
             {" "}
@@ -37,15 +40,31 @@ export function CategoriesPage({
               "Automate categorization & tagging with deterministic rules.",
             )}{" "}
           </span>
-          <button
-            type="button"
-            className="secondary"
-            disabled={busy}
-            onClick={onOpenRules}
-          >
-            <Wand2 size={15} /> {uiText("Manage rules (")}
-            {ledger.rules?.length ?? 0})
-          </button>
+          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+            {onOpenRecommendedCategories && (
+              <button
+                type="button"
+                className="secondary"
+                data-tour="categories-recommended"
+                disabled={busy}
+                onClick={onOpenRecommendedCategories}
+              >
+                <Sparkles size={15} /> {t("recCat.button")}
+              </button>
+            )}
+            {onOpenRules && (
+              <button
+                type="button"
+                className="secondary"
+                data-tour="categories-rules"
+                disabled={busy}
+                onClick={onOpenRules}
+              >
+                <Wand2 size={15} /> {uiText("Manage rules (")}
+                {ledger.rules?.length ?? 0})
+              </button>
+            )}
+          </div>
         </div>
       )}
       {ledger.categories.length > 0 && (

@@ -647,12 +647,12 @@ class FuloosSmsPlugin : Plugin() {
         @JvmStatic
         fun handleIntent(intent: Intent?) {
             val data = intent?.data ?: return
-            if (data.scheme != "fuloos") return
+            if (data.scheme != "qadr") return
             val host = data.host.orEmpty().lowercase()
             val firstSegment = data.pathSegments.firstOrNull().orEmpty()
 
             if (host == "auth-callback") {
-                // Supabase OAuth / email redirect (fuloos://auth-callback?code=...).
+                // Supabase OAuth / email redirect (qadr://auth-callback?code=...).
                 val url = data.toString()
                 val plugin = activeInstance?.get()
                 if (plugin != null) {

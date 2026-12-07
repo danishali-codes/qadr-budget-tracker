@@ -147,7 +147,7 @@ export interface SessionStorageLike {
 export const SUPABASE_AUTH_STORAGE_KEY = "fuloos-supabase-auth";
 
 /** Deep link the Android app registers for OAuth and email redirects. */
-export const NATIVE_AUTH_REDIRECT = "fuloos://auth-callback";
+export const NATIVE_AUTH_REDIRECT = "qadr://auth-callback";
 
 export interface SupabaseBackendOptions {
   redirectTo?: string;
@@ -451,7 +451,7 @@ export class SupabaseBackend implements FuloosBackend {
 
   /**
    * Finishes an OAuth or email-link redirect that reopened the app through
-   * `fuloos://auth-callback` (PKCE code, or an error from the provider).
+   * `qadr://auth-callback` (PKCE code, or an error from the provider).
    */
   async completeAuthRedirect(url: string): Promise<Session | null> {
     if (this.handledRedirects.has(url)) return this.session;

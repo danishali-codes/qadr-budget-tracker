@@ -168,7 +168,7 @@ object SmsNotificationHelper {
         }
         val body = subtitleParts.joinToString(" · ").ifEmpty { "Synced to Qadr" }
 
-        val deepLinkUri = if (transactionId.isNotBlank()) "fuloos://tx/$transactionId" else "fuloos://overview"
+        val deepLinkUri = if (transactionId.isNotBlank()) "qadr://tx/$transactionId" else "qadr://overview"
         val openIntent = buildDeepLinkPendingIntent(
             context = context,
             uri = deepLinkUri,
@@ -241,7 +241,7 @@ object SmsNotificationHelper {
             "$origStr at $merchant. What did your account actually pay in $accCode?"
         }
 
-        val deepLinkUri = if (transactionId.isNotBlank()) "fuloos://tx/$transactionId" else "fuloos://overview"
+        val deepLinkUri = if (transactionId.isNotBlank()) "qadr://tx/$transactionId" else "qadr://overview"
         val openIntent = buildDeepLinkPendingIntent(
             context = context,
             uri = deepLinkUri,
@@ -364,9 +364,9 @@ object SmsNotificationHelper {
         val body = subtitleParts.joinToString(" · ")
 
         val deepLinkUri = if (!alertId.isNullOrBlank()) {
-            "fuloos://review/$alertId"
+            "qadr://review/$alertId"
         } else {
-            "fuloos://review"
+            "qadr://review"
         }
         val openIntent = buildDeepLinkPendingIntent(
             context = context,

@@ -47,6 +47,13 @@
   padding-top: 8px;
   border-top: 1px solid var(--line);
 }
+.recurring-safe-note-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sl-space-2) var(--sl-space-4);
+}
 .recurring-safe-note {
   font-size: 12px;
   color: var(--muted);

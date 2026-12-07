@@ -265,7 +265,7 @@ export function DashboardRecurring({
               </p>
               <button
                 type="button"
-                className="text-link-button small"
+                className="text-button"
                 onClick={() => onOpenRecurring("insights")}
               >
                 {" "}

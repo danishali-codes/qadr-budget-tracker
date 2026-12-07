@@ -765,7 +765,7 @@ export function TransactionsPanel({
       {rows.length && density === "relaxed" ? (
         relaxedView
       ) : rows.length ? (
-        <div className="tx-table-wrap">
+        <div className="panel-bleed tx-table-wrap">
           <table className={`tx-table ${showAccount ? "with-account" : ""}`}>
             <thead>
               <tr>

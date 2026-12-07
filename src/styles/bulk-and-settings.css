@@ -419,7 +419,7 @@ button.compact-name:hover b {
   }
   .compact-row.accounts {
     grid-template-columns: minmax(0, 1fr) auto auto;
-    padding: 8px 10px 8px 14px;
+    padding: 8px 14px;
     row-gap: 2px;
   }
   .compact-row.accounts > span.muted {
@@ -427,7 +427,7 @@ button.compact-name:hover b {
   }
   .compact-row.categories {
     grid-template-columns: minmax(0, 1fr) auto auto;
-    padding: 8px 10px 8px 14px;
+    padding: 8px 14px;
   }
   .compact-row.categories > .compact-text {
     display: none;

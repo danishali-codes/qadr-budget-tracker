@@ -354,7 +354,7 @@ export function NetWorthPage({
         </article>
       </section>
 
-      <section className="panel">
+      <section className="panel card">
         <div className="nw-chart-head">
           <div>
             <h2>{uiText("Net Worth trend")}</h2>
@@ -457,7 +457,7 @@ export function NetWorthPage({
             const history = snapshotsByItem.get(item.id) ?? [];
             const isExpanded = expandedId === item.id;
             return (
-              <article key={item.id} className="panel nw-card">
+              <article key={item.id} className="panel card nw-card">
                 <div className="nw-card-head">
                   <div className="nw-title-wrap">
                     <span
@@ -610,7 +610,7 @@ export function NetWorthPage({
               {uiText("Manage accounts")} <ArrowRight size={15} />
             </button>
           </div>
-          <div className="nw-accounts-list">
+          <div className="panel-body nw-accounts-list">
             {ledger.accounts.map((acc) => {
               const bal = balance(acc, ledger.transactions);
               return (

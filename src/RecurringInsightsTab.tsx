@@ -24,7 +24,7 @@ export function RecurringInsightsTab({
           </div>
         </div>
 
-        <div className="horizon-cards-row">
+        <div className="panel-body horizon-cards-row">
           {([30, 60, 90] as const).map((h) => {
             const hz = forecast.horizons[h];
             return (
@@ -98,7 +98,7 @@ export function RecurringInsightsTab({
           </div>
         </div>
 
-        <div className="projected-table-wrap">
+        <div className="panel-bleed projected-table-wrap">
           <table className="projected-table">
             <thead>
               <tr>
@@ -130,7 +130,7 @@ export function RecurringInsightsTab({
                   <td>
                     <b
                       className={
-                        ap.horizons[30].projectedBalance < 0 ? "red-text" : ""
+                        ap.horizons[30].projectedBalance < 0 ? "terracotta-text" : ""
                       }
                     >
                       {concealed(ap.horizons[30].projectedBalance)}
@@ -145,7 +145,7 @@ export function RecurringInsightsTab({
                   <td>
                     <b
                       className={
-                        ap.horizons[60].projectedBalance < 0 ? "red-text" : ""
+                        ap.horizons[60].projectedBalance < 0 ? "terracotta-text" : ""
                       }
                     >
                       {concealed(ap.horizons[60].projectedBalance)}
@@ -154,7 +154,7 @@ export function RecurringInsightsTab({
                   <td>
                     <b
                       className={
-                        ap.horizons[90].projectedBalance < 0 ? "red-text" : ""
+                        ap.horizons[90].projectedBalance < 0 ? "terracotta-text" : ""
                       }
                     >
                       {concealed(ap.horizons[90].projectedBalance)}
@@ -179,7 +179,7 @@ export function RecurringInsightsTab({
           </div>
         </div>
 
-        <div className="commitments-breakdown-row">
+        <div className="panel-body commitments-breakdown-row">
           <div className="commitment-stat-box">
             <span className="muted">{uiText("Fixed expenses / mo")}</span>
             <strong>

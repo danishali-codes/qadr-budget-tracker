@@ -1,4 +1,5 @@
 import {
+  computeImpliedRate,
   DEFAULT_CURRENCY,
   normalizeCurrencyCode,
   parseCurrencyMinor,
@@ -13,16 +14,35 @@ import {
   type Transaction,
 } from "./domain.ts";
 
-export type QuickAddKind = "expense" | "income";
+export type QuickAddKind = "expense" | "income" | "transfer";
 
 export interface QuickAddDraft {
   type: QuickAddKind;
   amount: string;
   currency?: string;
   accountId: string;
+  /** Transfers only: the receiving account. */
+  toAccountId?: string;
+  /** Transfers only: what the receiving account got, in its own currency, when it differs. */
+  toAmount?: string;
   categoryId: string;
   payee: string;
   date: string;
+}
+
+/** The first account that is not `fromId`, for a transfer's default destination. */
+export function pickTransferDestination(
+  accounts: readonly Account[],
+  fromId: string,
+  preferred?: string | null,
+): string {
+  if (
+    preferred &&
+    preferred !== fromId &&
+    accounts.some((a) => a.id === preferred)
+  )
+    return preferred;
+  return accounts.find((a) => a.id !== fromId)?.id ?? "";
 }
 
 export const LAST_ACCOUNT_KEY = "qadr_quick_add_account";
@@ -98,9 +118,14 @@ function extractAmountAndCurrency(
       currency: normalizeCurrencyCode(isoFirst[1]),
     };
   }
-  const dhsFirst = text.match(/(?:Dhs\.?|د\.إ)\s*([0-9][0-9,]*(?:\.\d{1,2})?)/i);
+  const dhsFirst = text.match(
+    /(?:Dhs\.?|د\.إ)\s*([0-9][0-9,]*(?:\.\d{1,2})?)/i,
+  );
   if (dhsFirst) {
-    return { amount: dhsFirst[1].replace(/,/g, ""), currency: DEFAULT_CURRENCY };
+    return {
+      amount: dhsFirst[1].replace(/,/g, ""),
+      currency: DEFAULT_CURRENCY,
+    };
   }
 
   const currencyAfter = text.match(
@@ -146,8 +171,14 @@ function extractPayee(text: string, title?: string): string {
 
   // Strip currency/amount/date tokens to leave a readable merchant phrase.
   const cleaned = text
-    .replace(/(?:AED|USD|EUR|GBP|SAR|Dhs\.?|د\.إ)\s*[0-9][0-9,]*(?:\.\d{1,3})?/gi, " ")
-    .replace(/\b[0-9][0-9,]*(?:\.\d{1,3})?\s*(?:AED|USD|EUR|GBP|SAR|Dhs\.?)\b/gi, " ")
+    .replace(
+      /(?:AED|USD|EUR|GBP|SAR|Dhs\.?|د\.إ)\s*[0-9][0-9,]*(?:\.\d{1,3})?/gi,
+      " ",
+    )
+    .replace(
+      /\b[0-9][0-9,]*(?:\.\d{1,3})?\s*(?:AED|USD|EUR|GBP|SAR|Dhs\.?)\b/gi,
+      " ",
+    )
     .replace(/\b\d{4}-\d{2}-\d{2}\b/g, " ")
     .replace(/\b\d{2}[/-]\d{2}[/-]\d{4}\b/g, " ")
     .replace(/\b[0-9][0-9,]*(?:\.\d{1,3})?\b/g, " ")
@@ -165,7 +196,10 @@ export function parseSharedTransactionText(
   title?: string,
   defaultDate: string = today(),
 ): Partial<QuickAddDraft> {
-  const rawText = [title, text].filter((s) => s && s.trim()).join(" ").trim();
+  const rawText = [title, text]
+    .filter((s) => s && s.trim())
+    .join(" ")
+    .trim();
   if (!rawText) return {};
 
   const isIncome =
@@ -215,7 +249,11 @@ export function parseQuickAddUrl(
 
   const draft: Partial<QuickAddDraft> = { ...shared };
   const typeParam = params.get("type");
-  if (typeParam === "expense" || typeParam === "income") {
+  if (
+    typeParam === "expense" ||
+    typeParam === "income" ||
+    typeParam === "transfer"
+  ) {
     draft.type = typeParam;
   }
   const amountParam = params.get("amount")?.trim();
@@ -251,6 +289,42 @@ export function buildQuickAddTransaction(
   const accCurr = accountCurrency(acc);
   const amount = parseCurrencyMinor(amountText, accCurr);
   if (amount <= 0) throw new Error("Enter an amount greater than zero.");
+
+  if (draft.type === "transfer") {
+    const to = ledger.accounts.find((a) => a.id === draft.toAccountId);
+    if (!to || to.id === draft.accountId)
+      throw new Error("Choose two different accounts.");
+    const toCurr = accountCurrency(to);
+    let toAmount: number | undefined;
+    let fxRate = 1;
+    if (toCurr !== accCurr) {
+      const toText = (draft.toAmount ?? "").trim();
+      if (!toText) throw new Error(`Enter the amount received in ${toCurr}.`);
+      toAmount = parseCurrencyMinor(toText, toCurr);
+      if (toAmount <= 0)
+        throw new Error("Receiving amount must be greater than zero.");
+      fxRate = computeImpliedRate(amount, accCurr, toAmount, toCurr) || 1;
+    }
+    const transfer: Omit<Transaction, "id"> = {
+      type: "transfer",
+      amount,
+      ...(toAmount !== undefined ? { to_amount: toAmount } : {}),
+      original_amount: amount,
+      original_currency: accCurr,
+      fx_rate: fxRate,
+      fx_rate_date: draft.date,
+      fx_source: toAmount !== undefined ? "user_confirmed" : "same_currency",
+      fx_status: "exact",
+      account_id: draft.accountId,
+      to_account_id: to.id,
+      category_id: null,
+      date: draft.date,
+      payee: draft.payee.trim().slice(0, 120),
+      notes: "",
+    };
+    validateTransaction(transfer, ledger);
+    return transfer;
+  }
 
   const record: Omit<Transaction, "id"> = {
     type: draft.type,

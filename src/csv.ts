@@ -438,6 +438,14 @@ export function guessCsvColumns(
   const used = new Set<number>();
   const found: Partial<Record<MappedColumn, number>> = {};
   const fields = Object.keys(COLUMN_NAMES) as MappedColumn[];
+  // A header that is exactly some field's name ("Value Date") is never a
+  // prefix match for another field ("Value" for amount).
+  const known = new Set(
+    names.flatMap((n, idx) =>
+      fields.some((f) => COLUMN_NAMES[f].includes(n)) ? [idx] : [],
+    ),
+  );
+  let amountExact = false;
   for (const exact of [true, false]) {
     for (const field of fields) {
       if (found[field] !== undefined) continue;
@@ -448,15 +456,20 @@ export function guessCsvColumns(
             !!n &&
             (exact
               ? n === candidate
-              : candidate.length > 2 && n.startsWith(candidate + " ")),
+              : !known.has(idx) && candidate.length > 2 && n.startsWith(candidate + " ")),
         );
         if (i >= 0) {
           found[field] = i;
+          if (field === "amount") amountExact = exact;
           used.add(i);
           break;
         }
       }
     }
+  }
+  // A debit and credit pair wins over an amount column found only by prefix.
+  if (found.debit !== undefined && found.credit !== undefined && !amountExact) {
+    delete found.amount;
   }
   const out: Partial<Pick<CsvOptions, MappedColumn | "split">> = { ...found };
   if (found.amount === undefined && found.debit !== undefined && found.credit !== undefined) {

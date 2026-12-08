@@ -61,3 +61,28 @@ test("a name that only starts with a field still matches", () => {
     amount: 1,
   });
 });
+
+test("a value date column is not taken as the amount", () => {
+  assert.deepEqual(
+    guessCsvColumns(["Date", "Value Date", "Description", "Debit", "Credit"]),
+    {
+      date: 0,
+      payee: 2,
+      debit: 3,
+      credit: 4,
+      split: true,
+    },
+  );
+});
+
+test("debit and credit win over an amount found only by prefix", () => {
+  assert.deepEqual(
+    guessCsvColumns(["Date", "Amount note", "Debit", "Credit"]),
+    {
+      date: 0,
+      debit: 2,
+      credit: 3,
+      split: true,
+    },
+  );
+});

@@ -1208,4 +1208,39 @@ export const ARABIC_UI: Record<string, string> = {
   "Why:": "السبب:",
   "Notes:": "ملاحظات:",
   "another account": "حساب آخر",
+  "Invite code generated. It works for 7 days.":
+    "تم إنشاء رمز الدعوة. يعمل لمدة 7 أيام.",
+  "Leave household?": "مغادرة المجموعة العائلية؟",
+  "You're the only member, so the household will be deleted. Accounts and budgets you shared become private again.":
+    "أنت العضو الوحيد، لذلك سيتم حذف المجموعة العائلية. تعود الحسابات والميزانيات التي شاركتها خاصة بك.",
+  "The household stays for everyone else. Accounts and budgets you shared become private again, and you lose access to the rest.":
+    "تبقى المجموعة العائلية لبقية الأعضاء. تعود الحسابات والميزانيات التي شاركتها خاصة بك، وتفقد الوصول إلى الباقي.",
+  "Left household": "غادرت المجموعة العائلية",
+  "Delete household?": "حذف المجموعة العائلية؟",
+  "This removes the household for every member. Shared accounts and budgets go back to the people who shared them.":
+    "سيؤدي هذا إلى حذف المجموعة العائلية لجميع الأعضاء. تعود الحسابات والميزانيات المشتركة إلى من شاركها.",
+  "Deleted household": "تم حذف المجموعة العائلية",
+  "Make someone else an owner first.": "اجعل شخصاً آخر مالكاً أولاً.",
+  "Role updated.": "تم تحديث الدور.",
+  "Choose who takes over as owner": "اختر من سيتولى الملكية",
+  "You're the only owner. The household, its members and everything shared by others stay. Accounts and budgets you shared become private again.":
+    "أنت المالك الوحيد. تبقى المجموعة العائلية وأعضاؤها وكل ما شاركه الآخرون. تعود الحسابات والميزانيات التي شاركتها خاصة بك.",
+  "New owner": "المالك الجديد",
+  "Make owner and leave": "تعيينه مالكاً والمغادرة",
+  "Role for": "دور",
+  Owner: "مالك",
+  Editor: "محرر",
+  Viewer: "مشاهد",
+  "Owner (full control)": "مالك (تحكم كامل)",
+  "Their email (optional)": "بريده الإلكتروني (اختياري)",
+  "Only this email can use the invite": "يمكن لهذا البريد فقط استخدام الدعوة",
+  You: "أنت",
+  you: "أنت",
+  Member: "عضو",
+  For: "لـ",
+  Expired: "منتهية",
+  "Expires in 1 day": "تنتهي خلال يوم واحد",
+  "Expires in": "تنتهي خلال",
+  "Changing roles needs the latest server update (household roles migration).":
+    "يتطلب تغيير الأدوار آخر تحديث للخادم.",
 };

@@ -154,7 +154,8 @@ export type HouseholdMemberStatus = "active" | "pending";
 export interface Household {
   id: string;
   name: string;
-  owner_id: string;
+  /** Who created the household. Grants nothing: roles live on the members. */
+  owner_id: string | null;
 }
 export interface HouseholdMember {
   id: string;
@@ -164,6 +165,10 @@ export interface HouseholdMember {
   status: HouseholdMemberStatus;
   invite_code?: string;
   member_email?: string;
+  invited_by?: string | null;
+  invite_expires_at?: string | null;
+  invite_email?: string | null;
+  joined_at?: string | null;
 }
 export type GoalKind = "savings" | "sinking_fund";
 export type GoalStatus = "active" | "completed" | "paused";

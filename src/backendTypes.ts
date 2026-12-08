@@ -12,6 +12,7 @@ import {
   type GoalContribution,
   type Household,
   type HouseholdMember,
+  type HouseholdRole,
   type Ledger,
   type NotificationPreferences,
   type RecurringOccurrenceRecord,
@@ -402,14 +403,24 @@ export interface QadrBackend {
   }>;
   createHouseholdInvite(
     householdId: string,
-    role?: "editor" | "viewer",
+    role?: HouseholdRole,
+    inviteEmail?: string,
   ): Promise<HouseholdMember>;
   joinHouseholdByCode(inviteCode: string): Promise<{
     household: Household;
     member: HouseholdMember;
   }>;
-  leaveHousehold(householdId: string): Promise<void>;
+  /** Leave; the last owner names a successor when other members remain. */
+  leaveHousehold(
+    householdId: string,
+    successorMemberId?: string,
+  ): Promise<void>;
   removeHouseholdMember(memberId: string): Promise<void>;
+  /** Change a member's role (owners only). Not every server supports it. */
+  setHouseholdMemberRole?(
+    memberId: string,
+    role: HouseholdRole,
+  ): Promise<HouseholdMember>;
   shareAccountWithHousehold(
     accountId: string,
     householdId: string | null,
@@ -756,6 +767,12 @@ export function normalizeRecord<K extends Table>(
       status: m.status === "pending" ? "pending" : "active",
       invite_code: m.invite_code || undefined,
       member_email: m.member_email || undefined,
+      ...(m.invited_by ? { invited_by: m.invited_by } : {}),
+      ...(m.invite_expires_at
+        ? { invite_expires_at: m.invite_expires_at }
+        : {}),
+      ...(m.invite_email ? { invite_email: m.invite_email } : {}),
+      ...(m.joined_at ? { joined_at: m.joined_at } : {}),
     } as RecordTypes[K];
   }
   if (table === "goals") {

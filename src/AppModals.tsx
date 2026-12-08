@@ -436,8 +436,12 @@ export function AppModals({
               }
               onCreateInvite={
                 !demo && backend
-                  ? (householdId, role) =>
-                      backend!.createHouseholdInvite(householdId, role)
+                  ? (householdId, role, inviteEmail) =>
+                      backend!.createHouseholdInvite(
+                        householdId,
+                        role,
+                        inviteEmail,
+                      )
                   : undefined
               }
               onJoinHousehold={
@@ -447,7 +451,19 @@ export function AppModals({
               }
               onLeaveHousehold={
                 !demo && backend
-                  ? (householdId) => backend!.leaveHousehold(householdId)
+                  ? (householdId, successorMemberId) =>
+                      backend!.leaveHousehold(householdId, successorMemberId)
+                  : undefined
+              }
+              onDeleteHousehold={
+                !demo && backend
+                  ? (householdId) => backend!.remove("households", householdId)
+                  : undefined
+              }
+              onSetMemberRole={
+                !demo && backend?.setHouseholdMemberRole
+                  ? (memberId, role) =>
+                      backend!.setHouseholdMemberRole!(memberId, role)
                   : undefined
               }
               onRemoveMember={

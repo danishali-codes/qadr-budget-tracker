@@ -18,6 +18,7 @@ import {
   type GoalContribution,
   type Household,
   type HouseholdMember,
+  type HouseholdRole,
   type Ledger,
   type NotificationPreferences,
   type RecurringOccurrenceRecord,
@@ -2183,11 +2184,13 @@ export class SupabaseBackend implements QadrBackend {
 
   async createHouseholdInvite(
     householdId: string,
-    role: "editor" | "viewer" = "editor",
+    role: HouseholdRole = "editor",
+    inviteEmail?: string,
   ): Promise<HouseholdMember> {
     const member = await this.rpc<HouseholdMember>("qadr_household_invite", {
       household_id: householdId,
       role,
+      ...(inviteEmail ? { invite_email: inviteEmail } : {}),
     });
     return normalizeRecord("household_members", member);
   }
@@ -2208,8 +2211,21 @@ export class SupabaseBackend implements QadrBackend {
     };
   }
 
-  async leaveHousehold(householdId: string): Promise<void> {
+  async leaveHousehold(
+    householdId: string,
+    successorMemberId?: string,
+  ): Promise<void> {
     if (!this.session) throw new Error("Please sign in.");
+    try {
+      await this.rpc("qadr_household_leave", {
+        household_id: householdId,
+        successor_member_id: successorMemberId ?? null,
+      });
+      return;
+    } catch (e) {
+      if (!(e instanceof MissingCollectionError)) throw e;
+    }
+    // Server without the household roles migration: the old behaviour.
     const { households, members, supported } = await this.loadHouseholds();
     if (!supported) return;
     const household = households.find((h) => h.id === householdId);
@@ -2228,7 +2244,36 @@ export class SupabaseBackend implements QadrBackend {
 
   async removeHouseholdMember(memberId: string): Promise<void> {
     if (!this.session) throw new Error("Please sign in.");
+    try {
+      await this.rpc("qadr_household_remove_member", { member_id: memberId });
+      return;
+    } catch (e) {
+      if (!(e instanceof MissingCollectionError)) throw e;
+    }
     return this.remove("household_members", memberId);
+  }
+
+  async setHouseholdMemberRole(
+    memberId: string,
+    role: HouseholdRole,
+  ): Promise<HouseholdMember> {
+    try {
+      const member = await this.rpc<HouseholdMember>(
+        "qadr_household_set_role",
+        {
+          member_id: memberId,
+          role,
+        },
+      );
+      return normalizeRecord("household_members", member);
+    } catch (e) {
+      if (e instanceof MissingCollectionError) {
+        throw new Error(
+          "Changing roles needs the latest server update (household roles migration).",
+        );
+      }
+      throw e;
+    }
   }
 
   async shareAccountWithHousehold(

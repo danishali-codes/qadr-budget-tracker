@@ -917,3 +917,106 @@ test("SupabaseBackend.getSession surfaces web OAuth callback errors and cleans U
     }
   }
 });
+
+test("SupabaseBackend household roles: leave with successor, set role, remove, old-server fallback", async () => {
+  const calls: string[] = [];
+  let leaveRpcInstalled = true;
+  const f = createFixture((url, init, body) => {
+    if (url.pathname === "/auth/v1/token") return json(makeAuthPayload());
+    if (url.pathname === "/rest/v1/rpc/qadr_household_leave") {
+      calls.push(`leave:${JSON.stringify(body)}`);
+      if (!leaveRpcInstalled) {
+        return json(
+          {
+            code: "PGRST202",
+            message:
+              "Could not find the function public.qadr_household_leave in the schema cache",
+          },
+          404,
+        );
+      }
+      return json({ deleted: false });
+    }
+    if (url.pathname === "/rest/v1/rpc/qadr_household_set_role") {
+      assert.deepEqual(body, { member_id: "mem2", role: "owner" });
+      return json({
+        id: "mem2",
+        household_id: "hh1",
+        user_id: "22222222-2222-4222-8222-222222222222",
+        role: "owner",
+        status: "active",
+        joined_at: "2026-12-01T10:00:00Z",
+      });
+    }
+    if (url.pathname === "/rest/v1/rpc/qadr_household_remove_member") {
+      calls.push(`remove:${JSON.stringify(body)}`);
+      return new Response(null, { status: 204 });
+    }
+    if (url.pathname === "/rest/v1/rpc/qadr_household_invite") {
+      assert.deepEqual(body, {
+        household_id: "hh1",
+        role: "owner",
+        invite_email: "partner@example.test",
+      });
+      return json({
+        id: "mem3",
+        household_id: "hh1",
+        user_id: null,
+        role: "owner",
+        status: "pending",
+        invite_code: "WXYZ2345",
+        invite_expires_at: "2026-12-15T10:00:00Z",
+        invite_email: "partner@example.test",
+      });
+    }
+    if (url.pathname === "/rest/v1/qadr_households") {
+      calls.push("households:get");
+      return json([{ id: "hh1", name: "Home", owner_id: "someone-else" }]);
+    }
+    if (url.pathname === "/rest/v1/qadr_household_members") {
+      if ((init.method ?? "GET") === "DELETE") {
+        calls.push(`members:delete:${url.search}`);
+        return new Response(null, { status: 204 });
+      }
+      return json([
+        {
+          id: "mem1",
+          household_id: "hh1",
+          user_id: "11111111-1111-4111-8111-111111111111",
+          role: "editor",
+          status: "active",
+        },
+      ]);
+    }
+    throw new Error(`Unhandled ${init.method ?? "GET"} ${url.pathname}`);
+  });
+  await f.backend.signIn("danish@example.test", "secret123");
+
+  await f.backend.leaveHousehold("hh1", "mem2");
+  assert.deepEqual(
+    calls.shift(),
+    'leave:{"household_id":"hh1","successor_member_id":"mem2"}',
+  );
+
+  const promoted = await f.backend.setHouseholdMemberRole("mem2", "owner");
+  assert.equal(promoted.role, "owner");
+  assert.equal(promoted.joined_at, "2026-12-01T10:00:00Z");
+
+  await f.backend.removeHouseholdMember("mem9");
+  assert.deepEqual(calls.shift(), 'remove:{"member_id":"mem9"}');
+
+  const invite = await f.backend.createHouseholdInvite(
+    "hh1",
+    "owner",
+    "partner@example.test",
+  );
+  assert.equal(invite.invite_email, "partner@example.test");
+  assert.equal(invite.invite_expires_at, "2026-12-15T10:00:00Z");
+
+  // A server without the roles migration falls back to deleting the membership row.
+  leaveRpcInstalled = false;
+  await f.backend.leaveHousehold("hh1");
+  assert.ok(
+    calls.some((c) => c.startsWith("members:delete:") && c.includes("mem1")),
+  );
+});

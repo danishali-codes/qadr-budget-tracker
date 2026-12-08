@@ -11,6 +11,7 @@ import {
   type GoalContribution,
   type Household,
   type HouseholdMember,
+  type HouseholdRole,
   type Ledger,
   type NotificationPreferences,
   type RecurringOccurrenceRecord,
@@ -1350,9 +1351,15 @@ export class PocketBaseBackend implements QadrBackend {
   }
   async createHouseholdInvite(
     householdId: string,
-    role: "editor" | "viewer" = "editor",
+    role: HouseholdRole = "editor",
+    inviteEmail?: string,
   ): Promise<HouseholdMember> {
     if (!this.session) throw new Error("Please sign in.");
+    if (role === "owner" || inviteEmail) {
+      throw new Error(
+        "Owner invites and email-locked invites need the Supabase backend.",
+      );
+    }
     const member = await this.request<HouseholdMember>(
       "/api/qadr/households/invite",
       {
@@ -1381,7 +1388,10 @@ export class PocketBaseBackend implements QadrBackend {
       member: this.normalize("household_members", result.member),
     };
   }
-  async leaveHousehold(householdId: string): Promise<void> {
+  async leaveHousehold(
+    householdId: string,
+    _successorMemberId?: string,
+  ): Promise<void> {
     if (!this.session) throw new Error("Please sign in.");
     const { households, members, supported } = await this.loadHouseholds();
     if (!supported) return;

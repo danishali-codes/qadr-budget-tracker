@@ -1300,6 +1300,7 @@ export const ARABIC_UI: Record<string, string> = {
   "Private to you. You can share it with a household later.": "خاص بك. يمكنك مشاركته مع مجموعة عائلية لاحقاً.",
   "This account belongs to the household. It stays with the household if you leave.": "هذا الحساب ملك للمجموعة العائلية. يبقى معها إذا غادرت.",
   "Household": "عائلي",
+  "Settings & Backup": "الإعدادات والنسخ الاحتياطي",
   "Household account": "حساب عائلي",
   "Shared by a member": "شاركه عضو",
   "Give to household": "منحه للمجموعة العائلية",

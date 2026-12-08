@@ -36,6 +36,7 @@ const SECONDARY_PAGES = new Set([
   "Reports",
   "Categories",
   "Help",
+  "Household",
 ]);
 
 export function MobileAppShell({
@@ -392,7 +393,7 @@ export function MobileAppShell({
                 {uiText(page)}
               </h1>
             </div>
-            {page !== "Reports" && page !== "Help" && (
+            {page !== "Reports" && page !== "Help" && page !== "Household" && (
               <button
                 type="button"
                 className="m-pill-btn is-brand"

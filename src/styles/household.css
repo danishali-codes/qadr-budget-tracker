@@ -314,8 +314,10 @@
 }
 
 /* Household pages: the page title already names the part shown. */
-.household-page .household-section-label {
-  display: none;
+@media (min-width: 781px) {
+  .household-page .household-section-label {
+    display: none;
+  }
 }
 
 .household-page .household-settings {

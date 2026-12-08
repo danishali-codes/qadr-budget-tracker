@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { backend, type Session } from "./client";
 import type { Ledger } from "./domain";
 import { HouseholdSettings, type HouseholdSection } from "./HouseholdSettings";
@@ -15,6 +16,26 @@ export function householdSectionFor(
   page: string,
 ): HouseholdSection | undefined {
   return HOUSEHOLD_PAGES.find((p) => p.name === page)?.section;
+}
+
+// Below this width the sidebar is hidden (styles/mobile.css), so the one
+// Household entry in the mobile menu has to show every part.
+const NARROW = "(max-width: 780px)";
+
+function useNarrow() {
+  const [narrow, setNarrow] = useState(
+    () =>
+      typeof window !== "undefined" && !!window.matchMedia?.(NARROW).matches,
+  );
+  useEffect(() => {
+    const media = window.matchMedia?.(NARROW);
+    if (!media) return;
+    const update = () => setNarrow(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+  return narrow;
 }
 
 export function HouseholdPage({
@@ -37,11 +58,12 @@ export function HouseholdPage({
   load: () => Promise<void>;
   onOpenBudgets?: (householdId: string) => void;
 }) {
+  const narrow = useNarrow();
   return (
     <section className="panel household-page">
       <div className="panel-body">
         <HouseholdSettings
-          section={section}
+          section={narrow ? undefined : section}
           onOpenBudgets={onOpenBudgets}
           demo={demo}
           userId={session?.user.id}

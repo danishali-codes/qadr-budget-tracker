@@ -437,6 +437,27 @@ test.describe("Review regression browser flows", () => {
       dialog.getByText("Saved notification preferences in demo memory."),
     ).toBeVisible();
   });
+  test("phone-sized web shows every household part on one page", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await enterDemo(page);
+    await page.getByRole("button", { name: "More", exact: true }).click();
+    await page.getByRole("button", { name: "Household", exact: true }).click();
+    const main = page.locator("main");
+    await main
+      .getByLabel("New household name", { exact: true })
+      .fill("Phone web home");
+    await main
+      .getByRole("button", { name: "Create household", exact: true })
+      .click();
+    await expect(
+      main.getByRole("button", { name: "Generate invite code", exact: true }),
+    ).toBeVisible();
+    await expect(
+      main.getByText("Shared categories", { exact: true }),
+    ).toBeVisible();
+  });
   test("household invites expire and the last member can leave", async ({
     page,
   }) => {

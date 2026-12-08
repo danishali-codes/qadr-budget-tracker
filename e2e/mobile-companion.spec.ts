@@ -56,3 +56,17 @@ for (const [width, theme] of [[320, "light"], [390, "dark"]] as const) {
     await expect(record).toBeFocused();
   });
 }
+
+test("native More opens the whole household page", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto("http://127.0.0.1:4184/?apk=1");
+  await page.getByRole("button", { name: /explore the demo/i }).click();
+  const nav = page.getByRole("navigation", { name: "Primary navigation" });
+  await nav.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("button", { name: "Household", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Household", exact: true })).toBeVisible();
+  await page.getByLabel("New household name", { exact: true }).fill("Phone home");
+  await page.getByRole("button", { name: "Create household", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Generate invite code", exact: true })).toBeVisible();
+  await expect(page.getByText("Shared categories", { exact: true })).toBeVisible();
+});

@@ -1,3 +1,4 @@
+import { AccountOptions } from "./AccountOptions";
 import { translateText as uiText } from "./i18n";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -979,14 +980,14 @@ export function Editor({
                     setUserEditedAccountAmount(false);
                   }}
                 >
-                  {ledger.accounts.map((a) => {
+                  <AccountOptions accounts={ledger.accounts} render={(a) => {
                     const c = accountCurrency(a);
                     return (
                       <option value={a.id} key={a.id}>
                         {a.name} ({c})
                       </option>
                     );
-                  })}
+                  }} />
                 </select>
               </label>
               {kind === "transfer" ? (
@@ -1004,11 +1005,11 @@ export function Editor({
                     <option value="" disabled>
                       {uiText("Choose account")}
                     </option>
-                    {ledger.accounts.map((a) => (
+                    <AccountOptions accounts={ledger.accounts} render={(a) => (
                       <option value={a.id} key={a.id}>
                         {a.name} ({accountCurrency(a)})
                       </option>
-                    ))}
+                    )} />
                   </select>
                 </label>
               ) : (

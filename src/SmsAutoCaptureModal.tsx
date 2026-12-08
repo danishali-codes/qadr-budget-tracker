@@ -1,3 +1,4 @@
+import { AccountOptions } from "./AccountOptions";
 import type { TeachSmsTarget } from "./TeachSmsModal";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -1249,12 +1250,12 @@ export function SmsAutoCaptureModal({
                 value={accountId}
                 onChange={(e) => setAccountId(e.target.value)}
               >
-                {ledger.accounts.map((a) => (
+                <AccountOptions accounts={ledger.accounts} render={(a) => (
                   <option key={a.id} value={a.id}>
                     {a.emoji ? `${a.emoji} ` : ""}
                     {a.name}
                   </option>
-                ))}
+                )} />
               </select>
             </label>
 

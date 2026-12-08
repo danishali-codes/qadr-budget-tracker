@@ -1,3 +1,4 @@
+import { AccountOptions } from "./AccountOptions";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Check,
@@ -282,7 +283,7 @@ export function TeachSmsModal({
           Linked account
           <select value={chosenId} onChange={e => setChosenId(e.target.value)} disabled={saving}>
             <option value="">Select an account</option>
-            {accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+            <AccountOptions accounts={accounts} />
           </select>
         </label>}
         {/* Active role selector tabs */}

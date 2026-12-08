@@ -1,3 +1,4 @@
+import { AccountOptions } from "./AccountOptions";
 import { translateText as uiText } from "./i18n";
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -617,15 +618,18 @@ export function QuickAddModal({
                   setUserEditedAccountAmount(false);
                 }}
               >
-                {ledger.accounts.map((a) => {
-                  const c = accountCurrency(a);
-                  return (
-                    <option key={a.id} value={a.id}>
-                      {a.emoji ? `${a.emoji} ` : ""}
-                      {a.name} ({c})
-                    </option>
-                  );
-                })}
+                <AccountOptions
+                  accounts={ledger.accounts}
+                  render={(a) => {
+                    const c = accountCurrency(a);
+                    return (
+                      <option key={a.id} value={a.id}>
+                        {a.emoji ? `${a.emoji} ` : ""}
+                        {a.name} ({c})
+                      </option>
+                    );
+                  }}
+                />
               </select>
             </label>
             {isTransfer ? (
@@ -639,14 +643,15 @@ export function QuickAddModal({
                     setUserEditedToAmount(false);
                   }}
                 >
-                  {ledger.accounts
-                    .filter((a) => a.id !== accountId)
-                    .map((a) => (
+                  <AccountOptions
+                    accounts={ledger.accounts.filter((a) => a.id !== accountId)}
+                    render={(a) => (
                       <option key={a.id} value={a.id}>
                         {a.emoji ? `${a.emoji} ` : ""}
                         {a.name} ({accountCurrency(a)})
                       </option>
-                    ))}
+                    )}
+                  />
                 </select>
               </label>
             ) : (

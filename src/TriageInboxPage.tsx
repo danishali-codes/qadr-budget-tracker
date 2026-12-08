@@ -1,3 +1,4 @@
+import { AccountOptions } from "./AccountOptions";
 import { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeftRight,
@@ -1005,11 +1006,11 @@ export function TriageInboxPage({
                     style={{ width: "auto", minWidth: "150px" }}
                   >
                     <option value="">{uiText("All accounts")}</option>
-                    {ledger.accounts.map((a) => (
+                    <AccountOptions accounts={ledger.accounts} render={(a) => (
                       <option key={a.id} value={a.id}>
                         {a.name}
                       </option>
-                    ))}
+                    )} />
                   </select>
                   <div style={{ display: "inline-flex", gap: "4px" }}>
                     <button
@@ -1307,11 +1308,11 @@ export function TriageInboxPage({
                                   }
                                   style={{ width: "auto", minWidth: "150px" }}
                                 >
-                                  {ledger.accounts.map((a) => (
+                                  <AccountOptions accounts={ledger.accounts} render={(a) => (
                                     <option key={a.id} value={a.id}>
                                       {uiText("From:")} {a.name}
                                     </option>
-                                  ))}
+                                  )} />
                                 </select>
                                 <span
                                   className="muted"
@@ -1335,11 +1336,11 @@ export function TriageInboxPage({
                                   }
                                   style={{ width: "auto", minWidth: "150px" }}
                                 >
-                                  {ledger.accounts.map((a) => (
+                                  <AccountOptions accounts={ledger.accounts} render={(a) => (
                                     <option key={a.id} value={a.id}>
                                       {uiText("To:")} {a.name}
                                     </option>
-                                  ))}
+                                  )} />
                                 </select>
                               </div>
                             ) : effectiveType === "expense" ? (
@@ -1606,11 +1607,11 @@ export function TriageInboxPage({
                   style={{ width: "auto", minWidth: "150px" }}
                 >
                   <option value="">{uiText("All accounts")}</option>
-                  {ledger.accounts.map((a) => (
+                  <AccountOptions accounts={ledger.accounts} render={(a) => (
                     <option key={a.id} value={a.id}>
                       {a.name}
                     </option>
-                  ))}
+                  )} />
                 </select>
               </div>
 
@@ -1765,11 +1766,11 @@ export function TriageInboxPage({
                                 }
                                 style={{ width: "auto", minWidth: "150px" }}
                               >
-                                {ledger.accounts.map((a) => (
+                                <AccountOptions accounts={ledger.accounts} render={(a) => (
                                   <option key={a.id} value={a.id}>
                                     {uiText("From:")} {a.name}
                                   </option>
-                                ))}
+                                )} />
                               </select>
                               <span className="muted" style={{ fontWeight: 700 }}>
                                 →
@@ -1789,11 +1790,11 @@ export function TriageInboxPage({
                                 }
                                 style={{ width: "auto", minWidth: "150px" }}
                               >
-                                {ledger.accounts.map((a) => (
+                                <AccountOptions accounts={ledger.accounts} render={(a) => (
                                   <option key={a.id} value={a.id}>
                                     {uiText("To:")} {a.name}
                                   </option>
-                                ))}
+                                )} />
                               </select>
                             </div>
                           ) : (

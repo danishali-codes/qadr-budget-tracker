@@ -1,3 +1,4 @@
+import { AccountOptions } from "./AccountOptions";
 import { translateText as uiText } from "./i18n";
 import {
   accountCurrency,
@@ -421,14 +422,13 @@ export function CsvReviewSection({
                         }
                       >
                         <option value="">{uiText("Income / expense")}</option>
-                        {ledger.accounts
-                          .filter((a) => a.id !== options.account)
-                          .map((a) => (
+                        <AccountOptions accounts={ledger.accounts
+                          .filter((a) => a.id !== options.account)} render={(a) => (
                             <option key={a.id} value={a.id}>
                               {" "}
                               {uiText("Transfer ·")} {a.name}
                             </option>
-                          ))}
+                          )} />
                       </select>
                       {r.transaction?.type === "transfer" && (
                         <small>

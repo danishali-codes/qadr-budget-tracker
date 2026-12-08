@@ -69,6 +69,7 @@ function dayLabel(date: string) {
 
 export function TransactionsPanel({
   ledger,
+  visibleTransactions,
   from,
   to,
   hidden,
@@ -96,6 +97,8 @@ export function TransactionsPanel({
   onCategorize,
 }: {
   ledger: Ledger;
+  /** Only list these (balances still come from the whole ledger). */
+  visibleTransactions?: ReadonlySet<Transaction>;
   from?: string;
   to?: string;
   hidden: boolean;
@@ -152,10 +155,14 @@ export function TransactionsPanel({
 
   const ledgerTags = useMemo(() => collectLedgerTags(ledger), [ledger]);
   const account = ledger.accounts.find((a) => a.id === accountFilter);
-  const register = useMemo(
-    () => buildRegister(ledger, account?.id ?? "", { reportingCurrency: repCurr }),
-    [ledger, account?.id, repCurr],
-  );
+  const register = useMemo(() => {
+    const all = buildRegister(ledger, account?.id ?? "", {
+      reportingCurrency: repCurr,
+    });
+    return visibleTransactions
+      ? all.filter((e) => visibleTransactions.has(e.tx))
+      : all;
+  }, [ledger, account?.id, repCurr, visibleTransactions]);
   const rows = useMemo(
     () =>
       sortRegister(

@@ -1753,7 +1753,8 @@ function App() {
       (scopeUserId
         ? appStorage?.getItem(`${SCOPE_STORAGE_KEY}.${scopeUserId}`)
         : null),
-    demo ? [] : scopeHouseholds,
+    // The mobile shell has no switch yet, so it always shows everything.
+    demo || apkMobile ? [] : scopeHouseholds,
   );
   const changeScope = (next: LedgerScope) => {
     setScopeChoice(next);
@@ -1769,23 +1770,24 @@ function App() {
     () => scopeLedger(ledger, scope, scopeUserId),
     [ledger, scope, scopeUserId],
   );
-  const listLedger = useMemo(
+  // Transactions touching an in-scope account (null: no filter). Lists use it
+  // as a row filter so running balances still come from the full ledger.
+  const scopedRows = useMemo(
     () =>
       scope === "all"
-        ? ledger
-        : {
-            ...ledger,
-            transactions: transactionsInScope(ledger, scope, scopeUserId),
-          },
+        ? null
+        : new Set(transactionsInScope(ledger, scope, scopeUserId)),
     [ledger, scope, scopeUserId],
+  );
+  const scopedMonthly = useMemo(
+    () => (scopedRows ? monthly.filter((t) => scopedRows.has(t)) : monthly),
+    [scopedRows, monthly],
   );
   // Overview's account list: only the accounts in scope, with full histories.
   const overviewLedger = useMemo(
     () =>
-      scope === "all"
-        ? ledger
-        : { ...listLedger, accounts: scopedLedger.accounts },
-    [ledger, listLedger, scopedLedger, scope],
+      scope === "all" ? ledger : { ...ledger, accounts: scopedLedger.accounts },
+    [ledger, scopedLedger, scope],
   );
   // Off-budget accounts keep their history but stay out of every stat.
   const statsLedger = useMemo(() => budgetLedger(scopedLedger), [scopedLedger]);
@@ -1942,6 +1944,13 @@ function App() {
       ).total,
     [statsLedger, repCurr, fxRevision],
   );
+  // Accounts lists every account, so its total ignores the scope switch.
+  const allNet = useMemo(() => {
+    if (scope === "all") return net;
+    const all = budgetLedger(ledger);
+    return totalNetBalanceInReporting(all.accounts, all.transactions, repCurr)
+      .total;
+  }, [scope, net, ledger, repCurr, fxRevision]);
   const concealed = (v: number, currency?: string) =>
     hidden ? "••••••" : money(v, currency ?? repCurr);
   const balanceNote = (a: Account, short = false) =>
@@ -3156,7 +3165,7 @@ function App() {
             rangeFrom={rangeFrom}
             span={span}
             activeMonths={activeMonths}
-            scopes={demo ? [] : scopeHouseholds}
+            scopes={demo || apkMobile ? [] : scopeHouseholds}
             scope={scope}
             onScopeChange={changeScope}
             onExitDemo={() => {
@@ -3230,7 +3239,7 @@ function App() {
               setHidden={setHidden}
               concealed={concealed}
               spending={spending}
-              monthly={monthly}
+              monthly={scopedMonthly}
               month={month}
               busy={busy}
               estimatedCount={estimatedList.length}
@@ -3309,7 +3318,7 @@ function App() {
           {page === "Accounts" && (
             <AccountsPage
               ledger={ledger}
-              net={net}
+              net={allNet}
               density={density}
               busy={busy}
               concealed={concealed}
@@ -3329,7 +3338,8 @@ function App() {
           )}
           {page === "Transactions" && (
             <TransactionsPanel
-              ledger={listLedger}
+              ledger={ledger}
+              visibleTransactions={scopedRows ?? undefined}
               from={
                 view === "all" ? undefined : start.toISOString().slice(0, 10)
               }

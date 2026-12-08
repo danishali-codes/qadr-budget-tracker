@@ -340,3 +340,130 @@ export function previewCsv(
     }
   });
 }
+
+type MappedColumn =
+  | "date"
+  | "payee"
+  | "notes"
+  | "category"
+  | "amount"
+  | "debit"
+  | "credit"
+  | "currency";
+
+/** Header names each field answers to, most specific first (already normalised). */
+const COLUMN_NAMES: Record<MappedColumn, string[]> = {
+  date: [
+    "date",
+    "transaction date",
+    "posting date",
+    "posted date",
+    "post date",
+    "booking date",
+    "value date",
+    "trans date",
+    "txn date",
+    "تاريخ",
+    "التاريخ",
+  ],
+  payee: [
+    "payee",
+    "merchant",
+    "description",
+    "transaction description",
+    "details",
+    "transaction details",
+    "narrative",
+    "narration",
+    "name",
+    "beneficiary",
+    "counterparty",
+    "الوصف",
+    "التفاصيل",
+  ],
+  notes: ["notes", "note", "memo", "remarks", "comment", "comments", "reference", "ملاحظات"],
+  category: ["category", "category name", "الفئة"],
+  amount: [
+    "amount",
+    "transaction amount",
+    "amount aed",
+    "value",
+    "net amount",
+    "المبلغ",
+  ],
+  debit: [
+    "debit",
+    "debits",
+    "debit amount",
+    "withdrawal",
+    "withdrawals",
+    "money out",
+    "paid out",
+    "outflow",
+    "dr",
+    "مدين",
+  ],
+  credit: [
+    "credit",
+    "credits",
+    "credit amount",
+    "deposit",
+    "deposits",
+    "money in",
+    "paid in",
+    "inflow",
+    "cr",
+    "دائن",
+  ],
+  currency: ["currency", "ccy", "currency code", "العملة"],
+};
+
+const normaliseHeader = (h: string) =>
+  h
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+
+/**
+ * Picks the columns whose header names match a field (for example "Date",
+ * "Payee", "Amount", or "Debit" and "Credit"). Exact names win over names that
+ * only start with one ("Amount (AED)"). Each column is used once. Returns only
+ * the fields it found, plus `split` when there are separate debit and credit
+ * columns and no amount column.
+ */
+export function guessCsvColumns(
+  headers: readonly string[],
+): Partial<Pick<CsvOptions, MappedColumn | "split">> {
+  const names = headers.map(normaliseHeader);
+  const used = new Set<number>();
+  const found: Partial<Record<MappedColumn, number>> = {};
+  const fields = Object.keys(COLUMN_NAMES) as MappedColumn[];
+  for (const exact of [true, false]) {
+    for (const field of fields) {
+      if (found[field] !== undefined) continue;
+      for (const candidate of COLUMN_NAMES[field]) {
+        const i = names.findIndex(
+          (n, idx) =>
+            !used.has(idx) &&
+            !!n &&
+            (exact
+              ? n === candidate
+              : candidate.length > 2 && n.startsWith(candidate + " ")),
+        );
+        if (i >= 0) {
+          found[field] = i;
+          used.add(i);
+          break;
+        }
+      }
+    }
+  }
+  const out: Partial<Pick<CsvOptions, MappedColumn | "split">> = { ...found };
+  if (found.amount === undefined && found.debit !== undefined && found.credit !== undefined) {
+    out.split = true;
+  } else {
+    delete out.debit;
+    delete out.credit;
+  }
+  return out;
+}

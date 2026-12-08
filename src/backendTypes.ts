@@ -429,6 +429,8 @@ export interface QadrBackend {
     budgetId: string,
     householdId: string | null,
   ): Promise<Budget>;
+  /** Turn a shared-in account into one the household owns. */
+  giveAccountToHousehold?(accountId: string): Promise<Account>;
   loadUserSettings?(): Promise<{
     settings: UserSettings;
     supported: boolean;
@@ -560,6 +562,11 @@ export function normalizeRecord<K extends Table>(
     }
     if (acc.off_budget === true) acc.off_budget = true;
     else delete acc.off_budget;
+    if (acc.household_owned === true && acc.household_id) {
+      acc.household_owned = true;
+    } else {
+      delete acc.household_owned;
+    }
     if (acc.currency && acc.currency.trim()) {
       acc.currency = acc.currency.trim().toUpperCase();
     } else {

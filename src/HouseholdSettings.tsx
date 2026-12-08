@@ -52,6 +52,7 @@ export function HouseholdSettings({
   onSetMemberRole,
   onRemoveMember,
   onToggleAccountShare,
+  onGiveAccountToHousehold,
   onToggleBudgetShare,
   onToggleCategoryShare,
   onReloadLedger,
@@ -95,6 +96,7 @@ export function HouseholdSettings({
     accountId: string,
     householdId: string | null,
   ) => Promise<void>;
+  onGiveAccountToHousehold?: (accountId: string) => Promise<void>;
   onToggleBudgetShare?: (
     budgetId: string,
     householdId: string | null,
@@ -484,6 +486,29 @@ export function HouseholdSettings({
     }
   }
 
+  async function giveAccount(account: Account, household: Household) {
+    if (!onGiveAccountToHousehold) return;
+    setError("");
+    setStatus("");
+    const ok = await confirmDialog({
+      title: uiText("Give this account to the household?"),
+      message: uiText(
+        "The household will own it: it stays with the household if you leave, and only an owner can give it back to you.",
+      ),
+      confirmLabel: uiText("Give to household"),
+    });
+    if (!ok) return;
+    try {
+      setWorking(true);
+      await onGiveAccountToHousehold(account.id);
+      setStatus(`${account.name} → ${household.name}`);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setWorking(false);
+    }
+  }
+
   async function toggleBudget(budget: Budget, householdId: string) {
     if (!onToggleBudgetShare) return;
     setError("");
@@ -817,6 +842,30 @@ export function HouseholdSettings({
                       )
                       .map((a) => {
                         const isShared = a.household_id === hh.id;
+                        const label = (
+                          <span>
+                            {a.emoji ? `${a.emoji} ` : ""}
+                            {a.name}
+                          </span>
+                        );
+                        // Household-owned, or shared by someone else: not ours to toggle.
+                        const notMine =
+                          a.household_owned ||
+                          (!demo && a.user_id && a.user_id !== effectiveUserId);
+                        if (isShared && notMine) {
+                          return (
+                            <div className="household-share-item" key={a.id}>
+                              {label}
+                              <span className="shared-badge">
+                                {uiText(
+                                  a.household_owned
+                                    ? "Household account"
+                                    : "Shared by a member",
+                                )}
+                              </span>
+                            </div>
+                          );
+                        }
                         return (
                           <div className="household-share-item" key={a.id}>
                             <label>
@@ -826,11 +875,18 @@ export function HouseholdSettings({
                                 disabled={disabled}
                                 onChange={() => toggleAccount(a, hh.id)}
                               />
-                              <span>
-                                {a.emoji ? `${a.emoji} ` : ""}
-                                {a.name}
-                              </span>
+                              {label}
                             </label>
+                            {isShared && onGiveAccountToHousehold && (
+                              <button
+                                type="button"
+                                className="text-button"
+                                disabled={disabled}
+                                onClick={() => giveAccount(a, hh)}
+                              >
+                                {uiText("Give to household")}
+                              </button>
+                            )}
                             {isShared && (
                               <span className="shared-badge">
                                 {uiText("Shared")}

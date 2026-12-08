@@ -57,6 +57,10 @@ export interface Account {
   household_id?: string | null;
   /** Off-budget (tracking) account: left out of net worth and stats. */
   off_budget?: boolean;
+  /** Owned by the household (not by the member who created it). */
+  household_owned?: boolean;
+  /** Who holds the account (the creator, for a household-owned one). */
+  user_id?: string;
 }
 export interface Category {
   id: string;

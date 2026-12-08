@@ -70,6 +70,7 @@ const SmsAutoCaptureModal = lazy(() =>
 );
 
 export function AppModals({
+  accountHomes,
   demo,
   session,
   ledger,
@@ -163,6 +164,7 @@ export function AppModals({
   onRestartWalkthrough,
   onStartChapter,
 }: {
+  accountHomes?: { id: string; name: string }[];
   demo: boolean;
   session: Session | null;
   ledger: Ledger;
@@ -501,6 +503,24 @@ export function AppModals({
                 await backend.shareAccountWithHousehold(accountId, householdId);
                 await load();
               }}
+              onGiveAccountToHousehold={
+                demo
+                  ? async (accountId) =>
+                      setLedger({
+                        ...ledger,
+                        accounts: ledger.accounts.map((a) =>
+                          a.id === accountId
+                            ? { ...a, household_owned: true }
+                            : a,
+                        ),
+                      })
+                  : backend?.giveAccountToHousehold
+                    ? async (accountId) => {
+                        await backend!.giveAccountToHousehold!(accountId);
+                        await load();
+                      }
+                    : undefined
+              }
               onToggleBudgetShare={async (budgetId, householdId) => {
                 if (demo) {
                   setLedger({
@@ -755,6 +775,7 @@ export function AppModals({
       {modal && (
         <Editor
           modal={modal}
+          accountHomes={accountHomes}
           ledger={ledger}
           busy={busy}
           demo={demo}

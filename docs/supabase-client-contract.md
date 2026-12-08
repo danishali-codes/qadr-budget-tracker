@@ -53,9 +53,9 @@ Each table also needs `user_id uuid not null references auth.users on delete cas
 
 | Table | Fields |
 | --- | --- |
-| `qadr_accounts` | `id`: string, `name`: string, `type`: AccountType, `opening_balance`: number, `opening_date`: string, `color`: string, `emoji?`: string, `currency`: string (not null, default `'AED'`, `^[A-Z]{3}$`), `credit_limit?`: number, `statement_day?`: number, `payment_due_day?`: number, `apr_bps?`: number, `minimum_payment?`: number, `household_id?`: string, `household_owned?`: boolean (household owns it; needs `household_id`) |
-| `qadr_categories` | `id`: string, `household_id?`: string, `user_id?`: string, `name`: string, `description`: string, `color`: string, `emoji?`: string |
-| `qadr_transactions` | `id`: string, `type`: Kind, `amount`: number (account currency minor units), `to_amount?`: number (destination account currency minor units for cross-currency transfers), `account_id`: string, `to_account_id`: string, `category_id`: string, `date`: string, `payee`: string, `notes`: string, `tags?`: string[], `splits?`: TransactionSplit[], `receipt?`: string, `original_amount`: number (merchant-charged minor units), `original_currency`: string (ISO 4217 uppercase), `fx_rate?`: numeric(20,10), `fx_rate_date?`: date, `fx_source?`: `"same_currency" \| "bank_sms" \| "api_estimate" \| "user_confirmed" \| "statement_match" \| "manual_rate"`, `fx_status`: `"exact" \| "estimated"` (default `'exact'`) |
+| `qadr_accounts` | `id`: string, `name`: string, `type`: AccountType, `opening_balance`: number, `opening_date`: string, `color`: string, `emoji?`: string, `currency`: string (not null, default `'AED'`, `^[A-Z]{3}$`), `credit_limit?`: number, `statement_day?`: number, `payment_due_day?`: number, `apr_bps?`: number, `minimum_payment?`: number, `household_id?`: string, `household_owned?`: boolean (household owns it; needs `household_id`), `share_name_with_household?`: boolean (show its name on shared expenses) |
+| `qadr_categories` | `id`: string, `household_id?`: string, `user_id?`: string, `name`: string, `description`: string, `color`: string, `emoji?`: string, `share_mode?`: `"never" \| "ask" \| "always"`, `share_household_id?`: string, `share_percent?`: number (1-100), `share_account_ids?`: string[] |
+| `qadr_transactions` | `id`: string, `type`: Kind, `amount`: number (account currency minor units), `to_amount?`: number (destination account currency minor units for cross-currency transfers), `account_id`: string, `to_account_id`: string, `category_id`: string, `date`: string, `payee`: string, `notes`: string, `tags?`: string[], `splits?`: TransactionSplit[], `receipt?`: string, `original_amount`: number (merchant-charged minor units), `original_currency`: string (ISO 4217 uppercase), `fx_rate?`: numeric(20,10), `fx_rate_date?`: date, `fx_source?`: `"same_currency" \| "bank_sms" \| "api_estimate" \| "user_confirmed" \| "statement_match" \| "manual_rate"`, `fx_status`: `"exact" \| "estimated"` (default `'exact'`), `share_household_id?`: string, `share_amount?`: number (the shared part; only sent when set or cleared), `share_opt_out?`: boolean (true when "Just me" was picked on an expense in an "always share" category) |
 | `qadr_recurring` | `id`: string, `name`: string, `type`: RecurringKind, `amount`: number, `currency?`: string (ISO 4217, defaults to account currency), `amount_type`: RecurringAmountType, `account_id`: string, `category_id`: string, `frequency`: RecurringFrequency, `start_date`: string, `end_date`: string, `status`: RecurringStatus, `notes`: string |
 | `qadr_recurring_occurrences` | `id`: string, `recurring_id`: string, `occurrence_date`: string, `transaction_id`: string, `match_source?`: OccurrenceMatchSource, `match_reason?`: string |
 | `qadr_recurring_prefs` | `id`: string, `auto_detect`: AutoDetectSetting, `auto_match`: AutoMatchSetting, `dismissed_keys`: string[] |
@@ -91,6 +91,15 @@ and must become triggers or RPC logic:
 - `balance_as_of` on accounts;
 - idempotency for the `operation_key` RPCs (PocketBase uses `qadr_operations`).
 
+Shared expenses (read-only for the client; written by triggers and `qadr_household_settle`):
+
+| Table | Fields |
+| --- | --- |
+| `qadr_household_expenses` | `id`, `household_id`, `paid_by`, `transaction_id`, `date`, `payee`, `amount` (shared part), `currency`, `category_id` (household categories only), `note`, `paid_from_account_id?`, `paid_from_label?`, `status` (`open`/`void`) |
+| `qadr_household_settlements` | `id`, `household_id`, `created_by`, `from_user` (null: the household paid), `to_user`, `for_account_id?`, `amount`, `currency`, `date`, `transaction_id?`, `note`; the creator can delete it |
+
+`qadr_households` also has `currency`, `settle_mode` (`reimburse`/`split`) and `split` (weights by user id).
+
 ## RPCs (`/rest/v1/rpc/...`)
 
 | Function | Arguments | Returns |
@@ -103,6 +112,7 @@ and must become triggers or RPC logic:
 | `qadr_share_account` | `account_id`, `household_id` | account (not for household-owned accounts) |
 | `qadr_account_give_to_household` | `account_id` | account (`household_owned: true`; only the person who shared it) |
 | `qadr_account_return_to_member` | `account_id`, `member_id` | account (household owners only) |
+| `qadr_household_settle` | `household_id`, `amount`, `to_user?`, `from_user?`, `for_account_id?`, `from_account_id?`, `to_account_id?`, `settle_date?`, `note?`, `currency?` | settlement (owners and editors; with both accounts it also records the transfer) |
 | `qadr_share_budget` | `budget_id`, `household_id` | budget |
 | `qadr_contribute_goal` | `goal_id`, `payload` | `{ goal, contribution, transaction }` |
 | `qadr_remove_goal_contribution` | `contribution_id` | goal |

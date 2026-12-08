@@ -1,5 +1,7 @@
 import { translateText as uiText } from "./i18n";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import type { SettleHouseholdInput } from "./backendTypes";
+import { SharedExpensesPanel } from "./SharedExpensesPanel";
 import { confirmDialog } from "./dialogStore";
 import {
   Check,
@@ -16,8 +18,11 @@ import {
   type Budget,
   type Category,
   type Household,
+  type HouseholdExpense,
   type HouseholdMember,
   type HouseholdRole,
+  type HouseholdSettleMode,
+  type HouseholdSettlement,
 } from "./domain";
 import {
   HOUSEHOLD_ROLE_LABELS,
@@ -56,6 +61,10 @@ export function HouseholdSettings({
   onToggleBudgetShare,
   onToggleCategoryShare,
   onReloadLedger,
+  onLoadSharedExpenses,
+  onSettle,
+  onDeleteSettlement,
+  onSetSettleMode,
 }: {
   demo: boolean;
   userId?: string;
@@ -106,6 +115,17 @@ export function HouseholdSettings({
     householdId: string | null,
   ) => Promise<void>;
   onReloadLedger?: () => Promise<void>;
+  onLoadSharedExpenses?: () => Promise<{
+    expenses: HouseholdExpense[];
+    settlements: HouseholdSettlement[];
+    supported: boolean;
+  }>;
+  onSettle?: (input: SettleHouseholdInput) => Promise<void>;
+  onDeleteSettlement?: (id: string) => Promise<void>;
+  onSetSettleMode?: (
+    householdId: string,
+    mode: HouseholdSettleMode,
+  ) => Promise<Household>;
 }) {
   const effectiveUserId = demo ? "demo-user" : (userId ?? "");
   const effectiveEmail = demo ? "demo@qadr.local" : (userEmail ?? "");
@@ -155,6 +175,23 @@ export function HouseholdSettings({
       active = false;
     };
   }, [demo, onLoadHouseholds]);
+
+  const [shared, setShared] = useState<{
+    expenses: HouseholdExpense[];
+    settlements: HouseholdSettlement[];
+  } | null>(null);
+  const refreshShared = useCallback(async () => {
+    if (demo || !onLoadSharedExpenses) return;
+    try {
+      const res = await onLoadSharedExpenses();
+      setShared(res.supported ? res : null);
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  }, [demo, onLoadSharedExpenses]);
+  useEffect(() => {
+    void refreshShared();
+  }, [refreshShared]);
 
   const disabled = Boolean(busy || loading || working || !supported);
   const categoryById = new Map(categories.map((c) => [c.id, c]));
@@ -828,6 +865,65 @@ export function HouseholdSettings({
                     <UserPlus size={14} /> {uiText("Generate invite code")}{" "}
                   </button>
                 </div>
+              )}
+
+              {shared && (
+                <SharedExpensesPanel
+                  household={hh}
+                  members={activeMembers}
+                  userId={effectiveUserId}
+                  accounts={accounts}
+                  categories={categories}
+                  expenses={shared.expenses}
+                  settlements={shared.settlements}
+                  canEdit={canShare}
+                  isOwner={isOwner}
+                  disabled={disabled}
+                  memberLabel={(uid) => {
+                    const m = activeMembers.find((x) => x.user_id === uid);
+                    return m ? memberLabel(m) : uiText("A former member");
+                  }}
+                  onSettle={
+                    onSettle
+                      ? async (input) => {
+                          await onSettle(input);
+                          await refreshShared();
+                          await onReloadLedger?.();
+                        }
+                      : undefined
+                  }
+                  onDeleteSettlement={
+                    onDeleteSettlement
+                      ? async (id) => {
+                          setError("");
+                          try {
+                            await onDeleteSettlement(id);
+                            await refreshShared();
+                            await onReloadLedger?.();
+                          } catch (e) {
+                            setError(errorMessage(e));
+                          }
+                        }
+                      : undefined
+                  }
+                  onSetSettleMode={
+                    onSetSettleMode
+                      ? async (mode) => {
+                          setError("");
+                          try {
+                            const updated = await onSetSettleMode(hh.id, mode);
+                            setHouseholds((list) =>
+                              list.map((h) =>
+                                h.id === hh.id ? { ...h, ...updated } : h,
+                              ),
+                            );
+                          } catch (e) {
+                            setError(errorMessage(e));
+                          }
+                        }
+                      : undefined
+                  }
+                />
               )}
 
               {canShare && accounts.length > 0 && (

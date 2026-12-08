@@ -61,7 +61,10 @@ export interface Account {
   household_owned?: boolean;
   /** Who holds the account (the creator, for a household-owned one). */
   user_id?: string;
+  /** Show this account's name on the expenses it shares with a household. */
+  share_name_with_household?: boolean;
 }
+export type CategoryShareMode = "never" | "ask" | "always";
 export interface Category {
   id: string;
   household_id?: string | null;
@@ -70,6 +73,12 @@ export interface Category {
   description: string;
   color: string;
   emoji?: string;
+  /** Share spending in this category with a household automatically. */
+  share_mode?: CategoryShareMode;
+  share_household_id?: string | null;
+  share_percent?: number;
+  /** Only on these accounts (empty: any of your own accounts). */
+  share_account_ids?: string[];
 }
 export interface TransactionSplit {
   category_id: string | null;
@@ -120,6 +129,12 @@ export interface Transaction {
   fx_source?: FxSource;
   /** Whether the account-currency `amount` is exact or an estimate awaiting confirmation. */
   fx_status?: FxStatus;
+  /** Household this expense is partly or fully shared with. */
+  share_household_id?: string | null;
+  /** The shared part, in the account's minor units (defaults to the whole amount). */
+  share_amount?: number | null;
+  /** Set when "Just me" was picked on an expense in an "always share" category. */
+  share_opt_out?: boolean;
 }
 export interface RecurringSchedule {
   id: string;
@@ -160,6 +175,46 @@ export interface Household {
   name: string;
   /** Who created the household. Grants nothing: roles live on the members. */
   owner_id: string | null;
+  /** Main currency for shared expenses. */
+  currency?: string;
+  /** reimburse: the household pays members back; split: members pay each other. */
+  settle_mode?: HouseholdSettleMode;
+  /** Split weights by user id; empty means equal shares. */
+  split?: Record<string, number>;
+}
+export type HouseholdSettleMode = "reimburse" | "split";
+/** What the household sees of a member's shared expense. */
+export interface HouseholdExpense {
+  id: string;
+  household_id: string;
+  paid_by: string | null;
+  transaction_id: string | null;
+  date: string;
+  payee: string;
+  /** The shared part, in minor units of `currency`. */
+  amount: number;
+  currency: string;
+  category_id: string | null;
+  note: string;
+  /** Set only when the paying account's name is shared. */
+  paid_from_account_id: string | null;
+  paid_from_label: string | null;
+  status: "open" | "void";
+}
+export interface HouseholdSettlement {
+  id: string;
+  household_id: string;
+  created_by: string | null;
+  /** null: the household paid (reimburse mode). */
+  from_user: string | null;
+  to_user: string | null;
+  /** The paying account this settles, when settled per account. */
+  for_account_id: string | null;
+  amount: number;
+  currency: string;
+  date: string;
+  transaction_id: string | null;
+  note: string;
 }
 export interface HouseholdMember {
   id: string;

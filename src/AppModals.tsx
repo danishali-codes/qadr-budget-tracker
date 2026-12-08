@@ -538,6 +538,28 @@ export function AppModals({
                 await load();
               }}
               onReloadLedger={!demo && backend ? load : undefined}
+              onLoadSharedExpenses={
+                !demo && backend?.loadSharedExpenses
+                  ? () => backend!.loadSharedExpenses!()
+                  : undefined
+              }
+              onSettle={
+                !demo && backend?.settleHousehold
+                  ? async (input) => {
+                      await backend!.settleHousehold!(input);
+                    }
+                  : undefined
+              }
+              onDeleteSettlement={
+                !demo && backend?.deleteHouseholdSettlement
+                  ? (id) => backend!.deleteHouseholdSettlement!(id)
+                  : undefined
+              }
+              onSetSettleMode={
+                !demo && backend?.setHouseholdSettleMode
+                  ? (id, mode) => backend!.setHouseholdSettleMode!(id, mode)
+                  : undefined
+              }
             />
           }
           dataBackup={
@@ -776,6 +798,7 @@ export function AppModals({
         <Editor
           modal={modal}
           accountHomes={accountHomes}
+          userId={demo ? undefined : session?.user.id}
           ledger={ledger}
           busy={busy}
           demo={demo}

@@ -56,6 +56,12 @@ import {
 } from "./enrichment";
 import { fxRateService } from "./fxRates";
 import { applyRules } from "./rules";
+import {
+  categoryShareFor,
+  initialSharePart,
+  shareFields,
+  type SharePart,
+} from "./sharedExpenses";
 import { TagInput } from "./TagInput";
 
 export const ACCOUNT_TYPES: Record<AccountType, string> = {
@@ -90,6 +96,7 @@ interface SplitDraftRow {
 export function Editor({
   modal,
   accountHomes = [],
+  userId,
   ledger,
   busy,
   demo = false,
@@ -101,6 +108,8 @@ export function Editor({
   modal: NonNullable<EditorModalState>;
   /** Households the person can add accounts to (owner or editor). */
   accountHomes?: { id: string; name: string }[];
+  /** Signed-in user, to tell your own accounts from other members'. */
+  userId?: string;
   ledger: Ledger;
   busy: boolean;
   demo?: boolean;
@@ -121,6 +130,19 @@ export function Editor({
     accItem?.type ?? "current",
   );
   const [offBudget, setOffBudget] = useState(accItem?.off_budget === true);
+  const catItem = modal.kind === "category" ? modal.item : undefined;
+  const [catShareHome, setCatShareHome] = useState(() =>
+    catItem?.share_mode === "always" ? (catItem.share_household_id ?? "") : "",
+  );
+  const [catSharePercent, setCatSharePercent] = useState(() =>
+    String(catItem?.share_percent ?? 100),
+  );
+  const [catShareAccounts, setCatShareAccounts] = useState<string[]>(
+    () => catItem?.share_account_ids ?? [],
+  );
+  const [shareName, setShareName] = useState(
+    accItem?.share_name_with_household === true,
+  );
   // New accounts only: "" = mine, otherwise the household that will own it.
   const [accountHome, setAccountHome] = useState("");
   const [accountFormCurrency, setAccountFormCurrency] = useState<string>(() =>
@@ -190,6 +212,62 @@ export function Editor({
   const [categoryId, setCategoryId] = useState(
     txItem?.type !== "transfer" ? (txItem?.category_id ?? "") : "",
   );
+  // Sharing with a household: "" = not shared.
+  const [shareHousehold, setShareHousehold] = useState(
+    () => txItem?.share_household_id ?? "",
+  );
+  const [sharePart, setSharePart] = useState<SharePart>(() =>
+    initialSharePart(txItem),
+  );
+  const [shareText, setShareText] = useState(() =>
+    txItem?.share_amount
+      ? formatCurrencyInput(txItem.share_amount, accCurr)
+      : "",
+  );
+  // Percentage behind an automatic custom share; cleared once it is typed by hand.
+  const [shareAutoPercent, setShareAutoPercent] = useState<number | null>(null);
+  const shareHomes = accountHomes.filter(
+    (h) =>
+      selectedAccount &&
+      !selectedAccount.household_owned &&
+      (!selectedAccount.user_id || !userId || selectedAccount.user_id === userId) &&
+      selectedAccount.household_id !== h.id,
+  );
+  // A new expense in an "always share" category starts out shared.
+  useEffect(() => {
+    if (txItem || kind !== "expense") return;
+    const cat = ledger.categories.find((c) => c.id === categoryId);
+    const auto = categoryShareFor(cat, accountId);
+    if (auto && shareHomes.some((h) => h.id === auto.householdId)) {
+      setShareHousehold(auto.householdId);
+      setSharePart(auto.percent === 50 ? "half" : auto.percent === 100 ? "all" : "custom");
+      setShareAutoPercent(
+        auto.percent !== 50 && auto.percent !== 100 ? auto.percent : null,
+      );
+      if (auto.percent !== 50 && auto.percent !== 100) {
+        const total = amountText.trim()
+          ? parseCurrencyMinorSafe(amountText, accCurr)
+          : 0;
+        setShareText(
+          total ? formatCurrencyInput(Math.round((total * auto.percent) / 100), accCurr) : "",
+        );
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [categoryId, accountId]);
+  // Keep an automatic custom share in step with the amount.
+  useEffect(() => {
+    if (shareAutoPercent === null || sharePart !== "custom") return;
+    const total = amountText.trim()
+      ? parseCurrencyMinorSafe(amountText, accCurr)
+      : 0;
+    setShareText(
+      total
+        ? formatCurrencyInput(Math.round((total * shareAutoPercent) / 100), accCurr)
+        : "",
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [amountText, accCurr]);
   const [payee, setPayee] = useState(txItem?.payee ?? "");
   const [notes, setNotes] = useState(txItem?.notes ?? "");
   const [tags, setTags] = useState<string[]>(txItem?.tags ?? []);
@@ -457,6 +535,33 @@ export function Editor({
     }
   }
 
+  // Only sent when sharing is on or was on, so older servers keep working.
+  function categoryShareFields(): Record<string, unknown> {
+    const home = accountHomes.some((h) => h.id === catShareHome)
+      ? catShareHome
+      : "";
+    if (!home) {
+      return catItem?.share_mode && catItem.share_mode !== "never"
+        ? { share_mode: "never", share_household_id: null }
+        : {};
+    }
+    const pct = Math.trunc(Number(catSharePercent));
+    if (!Number.isFinite(pct) || pct < 1 || pct > 100)
+      throw new Error("Share between 1% and 100%.");
+    return {
+      share_mode: "always",
+      share_household_id: home,
+      share_percent: pct,
+      share_account_ids: catShareAccounts.filter((id) =>
+        personalAccounts.some((a) => a.id === id),
+      ),
+    };
+  }
+  // Your own accounts (not household-owned, not another member's).
+  const personalAccounts = ledger.accounts.filter(
+    (a) => !a.household_owned && (!a.user_id || !userId || a.user_id === userId),
+  );
+
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError("");
@@ -538,6 +643,9 @@ export function Editor({
           ...(offBudget || accItem?.off_budget === true
             ? { off_budget: offBudget }
             : {}),
+          ...(shareName || accItem?.share_name_with_household === true
+            ? { share_name_with_household: shareName }
+            : {}),
           ...(!item && accountHome
             ? { household_id: accountHome, household_owned: true }
             : {}),
@@ -550,6 +658,7 @@ export function Editor({
           description: s("description"),
           color: s("color"),
           emoji: s("emoji"),
+          ...categoryShareFields(),
         };
         if (!value.name) throw new Error("Enter a category name.");
         await save("categories", value, item?.id);
@@ -655,6 +764,23 @@ export function Editor({
           notes: notes.trim(),
           tags,
           splits: activeSplits,
+          ...shareFields(
+            kind === "expense" && shareHomes.some((h) => h.id === shareHousehold)
+              ? shareHousehold
+              : "",
+            sharePart,
+            txAmount,
+            () => parseCurrencyMinor(shareText, srcCurr),
+            Boolean(txItem?.share_household_id),
+            kind === "expense" &&
+              Boolean(
+                categoryShareFor(
+                  ledger.categories.find((c) => c.id === categoryId),
+                  chosenAccountId,
+                ),
+              ),
+            Boolean(txItem?.share_opt_out),
+          ),
         };
         validateTransaction(
           { ...(value as Omit<Transaction, "id">), id: item?.id },
@@ -1064,6 +1190,74 @@ export function Editor({
                 }
               />
             </label>
+            {kind === "expense" && shareHomes.length > 0 && (
+              <div className="field-block">
+                <span className="field-label">{uiText("Share with household")}</span>
+                <div
+                  className="segmented full"
+                  role="group"
+                  aria-label={uiText("Share with household")}
+                >
+                  <button
+                    type="button"
+                    aria-pressed={!shareHousehold}
+                    className={`segmented-btn ${!shareHousehold ? "active" : ""}`}
+                    onClick={() => setShareHousehold("")}
+                  >
+                    {uiText("Just me")}
+                  </button>
+                  {shareHomes.map((h) => (
+                    <button
+                      key={h.id}
+                      type="button"
+                      aria-pressed={shareHousehold === h.id}
+                      className={`segmented-btn ${shareHousehold === h.id ? "active" : ""}`}
+                      onClick={() => setShareHousehold(h.id)}
+                    >
+                      {h.name}
+                    </button>
+                  ))}
+                </div>
+                {shareHousehold && (
+                  <div className="share-part-row">
+                    <div
+                      className="segmented"
+                      role="group"
+                      aria-label={uiText("How much")}
+                    >
+                      {(["all", "half", "custom"] as const).map((part) => (
+                        <button
+                          key={part}
+                          type="button"
+                          aria-pressed={sharePart === part}
+                          className={`segmented-btn ${sharePart === part ? "active" : ""}`}
+                          onClick={() => setSharePart(part)}
+                        >
+                          {uiText(part === "all" ? "All" : part === "half" ? "Half" : "Custom")}
+                        </button>
+                      ))}
+                    </div>
+                    {sharePart === "custom" && (
+                      <input
+                        aria-label={uiText("Shared amount")}
+                        inputMode="decimal"
+                        value={shareText}
+                        onChange={(e) => {
+                          setShareAutoPercent(null);
+                          setShareText(e.target.value);
+                        }}
+                        placeholder={accCurr}
+                      />
+                    )}
+                  </div>
+                )}
+                <p className="form-hint">
+                  {shareHousehold
+                    ? uiText("The household sees the date, payee, shared amount and category. Not this account, unless you turn on its name in the account settings.")
+                    : uiText("Only you see this expense.")}
+                </p>
+              </div>
+            )}
             <label>
               {" "}
               {uiText("Notes")}{" "}
@@ -1494,6 +1688,46 @@ export function Editor({
                 )}
               </p>
             )}
+            {accountHomes.length > 0 &&
+              !accItem?.household_owned &&
+              !accountHome && (
+                <div className="field-block">
+                  <span className="field-label">
+                    {uiText("On shared expenses")}
+                  </span>
+                  <div
+                    className="segmented full"
+                    role="group"
+                    aria-label={uiText("On shared expenses")}
+                  >
+                    <button
+                      type="button"
+                      aria-pressed={!shareName}
+                      className={`segmented-btn ${!shareName ? "active" : ""}`}
+                      onClick={() => setShareName(false)}
+                    >
+                      {uiText("Hide this account")}
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={shareName}
+                      className={`segmented-btn ${shareName ? "active" : ""}`}
+                      onClick={() => setShareName(true)}
+                    >
+                      {uiText("Show its name")}
+                    </button>
+                  </div>
+                  <p className="form-hint">
+                    {shareName
+                      ? uiText(
+                          "Expenses you share from this account show its name, so the household can see which account paid. Its balance and other transactions stay private.",
+                        )
+                      : uiText(
+                          "Expenses you share from this account show as paid from a personal account.",
+                        )}
+                  </p>
+                </div>
+              )}
             <div className="field-block">
               <span className="field-label">{uiText("Budget")}</span>
               <div
@@ -1656,6 +1890,77 @@ export function Editor({
                 COLORS[ledger.categories.length % COLORS.length]
               }
             />
+            {accountHomes.length > 0 && !catItem?.household_id && (
+              <div className="field-block">
+                <span className="field-label">
+                  {uiText("Share with household")}
+                </span>
+                <div
+                  className="segmented full"
+                  role="group"
+                  aria-label={uiText("Share with household")}
+                >
+                  <button
+                    type="button"
+                    aria-pressed={!catShareHome}
+                    className={`segmented-btn ${!catShareHome ? "active" : ""}`}
+                    onClick={() => setCatShareHome("")}
+                  >
+                    {uiText("Never")}
+                  </button>
+                  {accountHomes.map((h) => (
+                    <button
+                      key={h.id}
+                      type="button"
+                      aria-pressed={catShareHome === h.id}
+                      className={`segmented-btn ${catShareHome === h.id ? "active" : ""}`}
+                      onClick={() => setCatShareHome(h.id)}
+                    >
+                      {uiText("Always with")} {h.name}
+                    </button>
+                  ))}
+                </div>
+                {catShareHome && (
+                  <>
+                    <label>
+                      {uiText("Share (%)")}
+                      <input
+                        inputMode="numeric"
+                        value={catSharePercent}
+                        onChange={(e) => setCatSharePercent(e.target.value)}
+                      />
+                    </label>
+                    <span className="field-label">
+                      {uiText("Only on these accounts")}{" "}
+                      <span className="muted">{uiText("Optional")}</span>
+                    </span>
+                    {personalAccounts.map((a) => (
+                      <label key={a.id} className="checkbox-inline">
+                        <input
+                          type="checkbox"
+                          checked={catShareAccounts.includes(a.id)}
+                          onChange={(e) =>
+                            setCatShareAccounts((ids) =>
+                              e.target.checked
+                                ? [...ids, a.id]
+                                : ids.filter((id) => id !== a.id),
+                            )
+                          }
+                        />
+                        {a.name}
+                      </label>
+                    ))}
+                  </>
+                )}
+                <p className="form-hint">
+                  {catShareHome
+                    ? uiText(
+                        "New expenses in this category on your own accounts are shared automatically. You can still change each one.",
+                      )
+                    : uiText("Expenses in this category stay private unless you share them.")}
+                </p>
+              </div>
+            )}
           </>
         )}
         {error && (
@@ -1690,4 +1995,12 @@ export function Editor({
       </form>
     </dialog>
   );
+}
+
+function parseCurrencyMinorSafe(text: string, currency: string): number {
+  try {
+    return parseCurrencyMinor(text, currency);
+  } catch {
+    return 0;
+  }
 }

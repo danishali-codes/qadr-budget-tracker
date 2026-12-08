@@ -54,11 +54,13 @@ function auditScreen(minInset: number): string[] {
     }
   }
 
-  for (const el of document.querySelectorAll("button, select, progress")) {
+  for (const el of document.querySelectorAll(
+    'button, select, progress, input[type="checkbox"], input[type="radio"]',
+  )) {
     if (!visible(el)) continue;
     const s = getComputedStyle(el);
     const native =
-      el.tagName === "PROGRESS"
+      el.tagName !== "BUTTON"
         ? s.appearance !== "none"
         : s.borderTopStyle === "outset" ||
           s.backgroundColor === "rgb(239, 239, 239)" ||

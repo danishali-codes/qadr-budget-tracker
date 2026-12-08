@@ -118,36 +118,49 @@ export function QuickAddModal({
     initialDraft?.toAmount ?? "",
   );
   const [userEditedToAmount, setUserEditedToAmount] = useState(false);
-  const [toRate, setToRate] = useState<number | null>(null);
+  // The rate is kept with the currency pair and date it was looked up for, so a
+  // rate for one pair is never applied to another.
+  const ratePair = `${accCurr}>${toCurr}@${date}`;
+  const [toRate, setToRate] = useState<{ pair: string; rate: number } | null>(
+    null,
+  );
+  // A received amount typed in one currency means nothing in another.
+  const currencyPair = crossCurrencyTransfer ? `${accCurr}>${toCurr}` : "";
+  const lastCurrencyPair = useRef(currencyPair);
+  useEffect(() => {
+    if (lastCurrencyPair.current === currencyPair) return;
+    lastCurrencyPair.current = currencyPair;
+    setToAmountText("");
+    setUserEditedToAmount(false);
+  }, [currencyPair]);
 
   // Suggest the received amount for a transfer between currencies.
   useEffect(() => {
-    if (!crossCurrencyTransfer) {
-      setToRate(null);
-      return;
-    }
+    setToRate(null);
+    if (!crossCurrencyTransfer) return;
     let active = true;
     fxRateService
       .getRate(accCurr, toCurr, date)
       .then((res) => {
-        if (active)
-          setToRate(res.rate !== null && res.rate > 0 ? res.rate : null);
+        if (active && res.rate !== null && res.rate > 0)
+          setToRate({ pair: ratePair, rate: res.rate });
       })
       .catch(() => {
-        if (active) setToRate(null);
+        // No suggestion: the user types the received amount.
       });
     return () => {
       active = false;
     };
-  }, [crossCurrencyTransfer, accCurr, toCurr, date]);
+  }, [crossCurrencyTransfer, accCurr, toCurr, date, ratePair]);
   useEffect(() => {
-    if (!crossCurrencyTransfer || userEditedToAmount || !toRate) return;
+    if (!crossCurrencyTransfer || userEditedToAmount) return;
+    if (!toRate || toRate.pair !== ratePair) return;
     try {
       const fromMinor = parseCurrencyMinor(enteredAmount, accCurr);
       setToAmountText(
         fromMinor > 0
           ? formatCurrencyInput(
-              convertMinor(fromMinor, accCurr, toCurr, toRate),
+              convertMinor(fromMinor, accCurr, toCurr, toRate.rate),
               toCurr,
             )
           : "",
@@ -159,6 +172,7 @@ export function QuickAddModal({
     crossCurrencyTransfer,
     userEditedToAmount,
     toRate,
+    ratePair,
     enteredAmount,
     accCurr,
     toCurr,

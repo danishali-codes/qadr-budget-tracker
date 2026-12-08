@@ -47,6 +47,14 @@ select pg_temp.as_user('0b');
 select pg_temp.expect((select count(*) from public.qadr_accounts) = 1, 'B only sees own account now');
 select pg_temp.expect((select count(*) from public.qadr_household_members where status = 'active') = 1, 'B is the only active member');
 
+-- Re-running the migration must not bring the departed creator back.
+reset role;
+\ir ../migrations/20261210000000_household_roles.sql
+set role authenticated;
+select pg_temp.as_user('0a');
+select pg_temp.expect((select count(*) from public.qadr_households) = 0, 're-running the migration does not restore a departed creator');
+select pg_temp.as_user('0b');
+
 -- Last owner with others present must name a successor.
 select pg_temp.as_user('0d');
 select public.qadr_household_join((select code from codes));

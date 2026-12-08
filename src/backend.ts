@@ -1397,8 +1397,10 @@ export class PocketBaseBackend implements QadrBackend {
     if (!supported) return;
     const household = households.find((h) => h.id === householdId);
     if (household && household.owner_id === this.session.user.id) {
-      await this.remove("households", householdId);
-      return;
+      // Never fall back to deleting the household: the others would lose it.
+      throw new Error(
+        "Leaving as the owner needs the latest server update. Apply the household roles migration, or delete the household instead.",
+      );
     }
     const member = members.find(
       (m) =>

@@ -921,6 +921,7 @@ test("SupabaseBackend.getSession surfaces web OAuth callback errors and cleans U
 test("SupabaseBackend household roles: leave with successor, set role, remove, old-server fallback", async () => {
   const calls: string[] = [];
   let leaveRpcInstalled = true;
+  let householdOwner = "someone-else";
   const f = createFixture((url, init, body) => {
     if (url.pathname === "/auth/v1/token") return json(makeAuthPayload());
     if (url.pathname === "/rest/v1/rpc/qadr_household_leave") {
@@ -970,8 +971,12 @@ test("SupabaseBackend household roles: leave with successor, set role, remove, o
       });
     }
     if (url.pathname === "/rest/v1/qadr_households") {
+      if ((init.method ?? "GET") === "DELETE") {
+        calls.push("households:delete");
+        return new Response(null, { status: 204 });
+      }
       calls.push("households:get");
-      return json([{ id: "hh1", name: "Home", owner_id: "someone-else" }]);
+      return json([{ id: "hh1", name: "Home", owner_id: householdOwner }]);
     }
     if (url.pathname === "/rest/v1/qadr_household_members") {
       if ((init.method ?? "GET") === "DELETE") {
@@ -1019,4 +1024,9 @@ test("SupabaseBackend household roles: leave with successor, set role, remove, o
   assert.ok(
     calls.some((c) => c.startsWith("members:delete:") && c.includes("mem1")),
   );
+
+  // ...but a creator is refused rather than deleting the household for everyone.
+  householdOwner = "11111111-1111-4111-8111-111111111111";
+  await assert.rejects(() => f.backend.leaveHousehold("hh1"), /latest server update/);
+  assert.ok(!calls.some((c) => c.startsWith("households:delete")));
 });

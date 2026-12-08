@@ -16,7 +16,32 @@
 
 begin;
 
--- 1. Columns -----------------------------------------------------------------
+-- 1. One-time backfill: every creator gets an active owner membership --------
+-- Runs only on the first apply (before joined_at exists). On a re-run owner_id
+-- is history, not authorization: a creator who has since left or been demoted
+-- must not get their access back.
+
+do $$ begin
+  if not exists (select 1 from information_schema.columns
+                  where table_schema = 'public' and table_name = 'qadr_household_members'
+                    and column_name = 'joined_at') then
+    update public.qadr_household_members m
+       set role = 'owner'
+      from public.qadr_households h
+     where m.household_id = h.id and m.user_id = h.owner_id
+       and m.status = 'active' and m.role <> 'owner';
+
+    insert into public.qadr_household_members (household_id, user_id, role, status, invite_code, member_email)
+    select h.id, h.owner_id, 'owner', 'active', null, coalesce(u.email, '')
+      from public.qadr_households h
+      left join auth.users u on u.id = h.owner_id
+     where h.owner_id is not null
+       and not exists (select 1 from public.qadr_household_members m
+                        where m.household_id = h.id and m.user_id = h.owner_id);
+  end if;
+end $$;
+
+-- 2. Columns -----------------------------------------------------------------
 
 alter table public.qadr_household_members
   add column if not exists invited_by uuid,
@@ -51,21 +76,16 @@ alter table public.qadr_households
   add constraint qadr_households_owner_id_fkey foreign key (owner_id) references auth.users(id) on delete set null,
   add constraint qadr_households_user_id_fkey foreign key (user_id) references auth.users(id) on delete set null;
 
--- 2. Backfill: every creator has an active owner membership ---------------------
-
-update public.qadr_household_members m
-   set role = 'owner'
-  from public.qadr_households h
- where m.household_id = h.id and m.user_id = h.owner_id
-   and m.status = 'active' and m.role <> 'owner';
-
-insert into public.qadr_household_members (household_id, user_id, role, status, invite_code, member_email, joined_at)
-select h.id, h.owner_id, 'owner', 'active', null, coalesce(u.email, ''), h.created
-  from public.qadr_households h
-  left join auth.users u on u.id = h.owner_id
- where h.owner_id is not null
-   and not exists (select 1 from public.qadr_household_members m
-                    where m.household_id = h.id and m.user_id = h.owner_id);
+-- New households: the creator's owner row records when they joined.
+create or replace function public.qadr_household_after_insert()
+ returns trigger language plpgsql security definer set search_path to ''
+as $function$
+begin
+  insert into public.qadr_household_members (household_id, user_id, role, status, invite_code, member_email, joined_at)
+  values (new.id, new.owner_id, 'owner', 'active', null, (select u.email from auth.users u where u.id = new.owner_id), now())
+  on conflict do nothing;
+  return new;
+end $function$;
 
 -- 3. Membership checks: members table only -----------------------------------------
 
@@ -142,6 +162,14 @@ begin
   return new;
 end $function$;
 
+-- Serialises every change that can affect "at least one owner" for a household.
+create or replace function public.qadr_household_lock(hid uuid)
+ returns void language plpgsql security definer set search_path to ''
+as $function$
+begin
+  perform 1 from public.qadr_households h where h.id = hid for update;
+end $function$;
+
 -- 4. Guards ----------------------------------------------------------------------
 
 -- owner_id / user_id are "created by" now: clients still can't rewrite them,
@@ -179,6 +207,7 @@ as $function$
 declare hid uuid := coalesce(old.household_id, new.household_id); heir uuid;
 begin
   if not exists (select 1 from public.qadr_households h where h.id = hid) then return null; end if;
+  perform public.qadr_household_lock(hid);
   if exists (select 1 from public.qadr_household_members m
               where m.household_id = hid and m.status = 'active' and m.role = 'owner') then
     return null;
@@ -274,8 +303,10 @@ declare uid uuid := public.qadr_uid(); m public.qadr_household_members;
 begin
   if $2 not in ('owner', 'editor', 'viewer') then
     raise exception 'Unknown role.' using errcode = '22023'; end if;
-  select * into m from public.qadr_household_members x where x.id = $1 for update;
+  select * into m from public.qadr_household_members x where x.id = $1;
   if not found then raise exception 'Member not found.' using errcode = 'P0002'; end if;
+  perform public.qadr_household_lock(m.household_id);
+  select * into m from public.qadr_household_members x where x.id = $1 for update;
   if not exists (select 1 from public.qadr_household_members x where x.household_id = m.household_id and x.user_id = uid
                   and x.status = 'active' and x.role = 'owner') then
     raise exception 'Only household owners can change roles.' using errcode = '42501'; end if;
@@ -295,6 +326,7 @@ create or replace function public.qadr_household_leave(household_id uuid, succes
 as $function$
 declare uid uuid := public.qadr_uid(); me public.qadr_household_members; heir public.qadr_household_members;
 begin
+  perform public.qadr_household_lock($1);
   select * into me from public.qadr_household_members x
    where x.household_id = $1 and x.user_id = uid and x.status = 'active' for update;
   if not found then raise exception 'You are not a member of this household.' using errcode = 'P0002'; end if;
@@ -325,6 +357,9 @@ create or replace function public.qadr_household_remove_member(member_id uuid)
 as $function$
 declare uid uuid := public.qadr_uid(); m public.qadr_household_members;
 begin
+  select * into m from public.qadr_household_members x where x.id = $1;
+  if not found then return; end if;
+  perform public.qadr_household_lock(m.household_id);
   select * into m from public.qadr_household_members x where x.id = $1 for update;
   if not found then return; end if;
   if m.user_id = uid then
@@ -371,7 +406,7 @@ begin
            where p.pronamespace = 'public'::regnamespace
              and p.proname in ('qadr_household_invite', 'qadr_household_join', 'qadr_household_set_role',
                                'qadr_household_leave', 'qadr_household_remove_member', 'qadr_household_has_members',
-                               'qadr_household_keep_owner', 'qadr_household_release_member') loop
+                               'qadr_household_keep_owner', 'qadr_household_release_member', 'qadr_household_lock') loop
     execute format('revoke execute on function %s from public, anon, authenticated', r.sig);
     if r.proname in ('qadr_household_invite', 'qadr_household_join', 'qadr_household_set_role',
                      'qadr_household_leave', 'qadr_household_remove_member', 'qadr_household_has_members') then

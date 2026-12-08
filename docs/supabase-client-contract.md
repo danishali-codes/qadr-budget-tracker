@@ -77,8 +77,8 @@ Each table also needs `user_id uuid not null references auth.users on delete cas
 | `qadr_net_worth_items` | `id`: string, `name`: string, `kind`: NetWorthKind, `category`: NetWorthCategory, `current_value`: number, `as_of_date`: string, `notes`: string, `color`: string, `emoji?`: string |
 | `qadr_net_worth_snapshots` | `id`: string, `item_id`: string, `value`: number, `date`: string, `notes`: string, `revision?`: number |
 | `qadr_push_subscriptions` | `id`: string, `endpoint`: string, `p256dh`: string, `auth`: string, `user_agent?`: string, `created_at_iso?`: string |
-| `qadr_households` | `id`: string, `name`: string, `owner_id`: string |
-| `qadr_household_members` | `id`: string, `household_id`: string, `user_id`: string, `role`: HouseholdRole, `status`: HouseholdMemberStatus, `invite_code?`: string, `member_email?`: string |
+| `qadr_households` | `id`: string, `name`: string, `owner_id`: string \| null (creator only; roles live on members) |
+| `qadr_household_members` | `id`: string, `household_id`: string, `user_id`: string, `role`: HouseholdRole, `status`: HouseholdMemberStatus, `invite_code?`: string, `member_email?`: string, `invited_by?`: string, `invite_expires_at?`: string, `invite_email?`: string, `joined_at?`: string |
 
 Server-side rules that PocketBase enforces today with hooks in `pocketbase/pb_migrations`
 and must become triggers or RPC logic:
@@ -95,7 +95,10 @@ and must become triggers or RPC logic:
 
 | Function | Arguments | Returns |
 | --- | --- | --- |
-| `qadr_household_invite` | `household_id`, `role` | household member |
+| `qadr_household_invite` | `household_id`, `role` (`owner`/`editor`/`viewer`), `invite_email?` | household member (pending, 7-day `invite_expires_at`) |
+| `qadr_household_set_role` | `member_id`, `role` | household member (owners only; refuses to leave no owner) |
+| `qadr_household_leave` | `household_id`, `successor_member_id?` | `{ deleted }` (last owner must name a successor while others remain) |
+| `qadr_household_remove_member` | `member_id` | nothing (owners only; also revokes pending invites) |
 | `qadr_household_join` | `code` | `{ household, member }` |
 | `qadr_share_account` | `account_id`, `household_id` | account |
 | `qadr_share_budget` | `budget_id`, `household_id` | budget |

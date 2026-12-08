@@ -80,6 +80,13 @@ select public.qadr_share_account('20000000-0000-0000-0000-0000000000b1', null);
 select pg_temp.as_user('0a');
 select pg_temp.expect(not exists (select 1 from public.qadr_accounts where id = '20000000-0000-0000-0000-0000000000b1'), 'B unshared the card; A no longer sees it');
 
+-- A records a categorized joint expense with one of their own categories.
+select pg_temp.as_user('0a');
+insert into public.qadr_categories (id, name) values ('40000000-0000-0000-0000-0000000000a1', 'Food');
+insert into public.qadr_transactions (id, type, amount, account_id, date, payee, category_id)
+  values ('30000000-0000-0000-0000-000000000004', 'expense', 80, '20000000-0000-0000-0000-00000000000f', '2026-12-04', 'Bakery', '40000000-0000-0000-0000-0000000000a1');
+select pg_temp.expect(true, 'A adds a categorized expense on Joint');
+
 -- A leaves (naming B): Joint stays, A keeps only their own side.
 select public.qadr_household_leave('10000000-0000-0000-0000-000000000001',
   (select id from public.qadr_household_members where user_id = '00000000-0000-0000-0000-00000000000b'));
@@ -87,13 +94,17 @@ select pg_temp.expect(not exists (select 1 from public.qadr_accounts where id = 
 select pg_temp.expect((select array_agg(id::text) from public.qadr_transactions) = array['30000000-0000-0000-0000-000000000001'], 'A still sees their own deposit from their salary account, nothing else');
 select pg_temp.as_user('0b');
 select pg_temp.expect(exists (select 1 from public.qadr_accounts where id = '20000000-0000-0000-0000-00000000000f'), 'Joint stays with the household');
+select pg_temp.expect(pg_temp.rows($$update public.qadr_transactions set payee = 'Bakery (bread)' where id = '30000000-0000-0000-0000-000000000004'$$) = 1, 'B edits the expense A entered on Joint after A left');
 
 -- A deletes their login: Joint survives (created by A), the deposit stays as income on Joint.
 reset role;
 delete from auth.users where id = '00000000-0000-0000-0000-00000000000a';
 select pg_temp.expect((select user_id from public.qadr_accounts where id = '20000000-0000-0000-0000-00000000000f') = '00000000-0000-0000-0000-00000000000b', 'Joint handed to B when its creator''s login is deleted');
 select pg_temp.expect((select type || ':' || amount from public.qadr_transactions where id = '30000000-0000-0000-0000-000000000001') = 'income:5000', 'A''s deposit kept as income on Joint');
-select pg_temp.expect((select count(*) from public.qadr_transactions) = 3, 'no Joint history lost');
+select pg_temp.expect((select count(*) from public.qadr_transactions) = 4, 'no Joint history lost');
+select pg_temp.expect((select category_id::text from public.qadr_transactions where id = '30000000-0000-0000-0000-000000000004') = '40000000-0000-0000-0000-0000000000a1', 'categorized joint expense keeps its category');
+select pg_temp.expect((select user_id::text || ':' || household_id::text from public.qadr_categories where id = '40000000-0000-0000-0000-0000000000a1')
+  = '00000000-0000-0000-0000-00000000000b:10000000-0000-0000-0000-000000000001', 'A''s category went to B and the household');
 
 -- B deletes Joint: the card payment out of it survives on B's card as income.
 set role authenticated;

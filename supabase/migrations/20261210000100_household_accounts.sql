@@ -130,7 +130,10 @@ create trigger qadr_account_household_guard before update on public.qadr_account
 create or replace function public.qadr_transaction_guard()
  returns trigger language plpgsql security definer set search_path to ''
 as $function$
-declare uid uuid := new.user_id;
+-- On insert the author is the actor (policies pin user_id to auth.uid()). On update
+-- the actor is whoever is editing, so editors keep control of joint history after
+-- its author has left.
+declare uid uuid := case when tg_op = 'UPDATE' then coalesce(auth.uid(), new.user_id) else new.user_id end;
 begin
   if coalesce(current_setting('qadr.detaching', true), '') = 'on' then return new; end if;
   if not public.qadr_user_can_edit_account(uid, new.account_id) then
@@ -145,7 +148,9 @@ begin
   if new.to_account_id is not null and not public.qadr_user_can_edit_account(uid, new.to_account_id) then
     raise exception 'Receiving account must belong to the same user' using errcode = '23514';
   end if;
-  if new.category_id is not null and not exists (select 1 from public.qadr_categories c where c.id = new.category_id
+  if new.category_id is not null
+     and (tg_op = 'INSERT' or new.category_id is distinct from old.category_id)
+     and not exists (select 1 from public.qadr_categories c where c.id = new.category_id
       and (c.user_id = uid or (c.household_id is not null and exists (
         select 1 from public.qadr_household_members m
          where m.household_id = c.household_id and m.user_id = uid and m.status = 'active')))) then
@@ -249,6 +254,18 @@ begin
     update public.qadr_transactions t set user_id = heir
      where t.user_id = old.id and t.account_id = a.id;
   end loop;
+  -- Categories of theirs that surviving entries still use (joint history, or a
+  -- shared category others picked) go to whoever holds those entries and stay
+  -- with the household, instead of cascading away and blocking the delete.
+  update public.qadr_categories c
+     set user_id = k.heir, household_id = coalesce(c.household_id, k.household_id)
+    from (select distinct on (t.category_id) t.category_id, t.user_id as heir, x.household_id
+            from public.qadr_transactions t
+            join public.qadr_accounts x on x.id = t.account_id
+           where t.user_id <> old.id
+             and t.category_id in (select y.id from public.qadr_categories y where y.user_id = old.id)
+           order by t.category_id, (x.household_id is null), t.date desc) k
+   where c.id = k.category_id;
   perform set_config('qadr.detaching', 'off', true);
   return old;
 end $function$;

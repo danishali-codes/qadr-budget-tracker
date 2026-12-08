@@ -221,6 +221,9 @@ jobs:
 
           cp "$SRC_APK" "release-dist/${ASSET_NAME}"
           (cd release-dist && sha256sum "${ASSET_NAME}" > "${SHA_NAME}")
+          APK_SHA="$(cut -d' ' -f1 "release-dist/${SHA_NAME}")"
+          echo "APK SHA-256: $APK_SHA"
+          echo "APK \`${ASSET_NAME}\` SHA-256: \`$APK_SHA\` (use as tested_sha256 when publishing)" >> "$GITHUB_STEP_SUMMARY"
 
           echo "asset_name=${ASSET_NAME}" >> "$GITHUB_OUTPUT"
           echo "sha_name=${SHA_NAME}" >> "$GITHUB_OUTPUT"

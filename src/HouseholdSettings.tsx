@@ -1,5 +1,8 @@
 import { translateText as uiText } from "./i18n";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import type { SettleHouseholdInput } from "./backendTypes";
+import { SharedExpensesPanel } from "./SharedExpensesPanel";
+import { confirmDialog } from "./dialogStore";
 import {
   Check,
   Copy,
@@ -15,14 +18,22 @@ import {
   type Budget,
   type Category,
   type Household,
+  type HouseholdExpense,
   type HouseholdMember,
+  type HouseholdRole,
+  type HouseholdSettleMode,
+  type HouseholdSettlement,
 } from "./domain";
 import {
   HOUSEHOLD_ROLE_LABELS,
+  canChangeRole,
   createDemoHouseholdState,
   generateDemoInviteCode,
   householdMembersFor,
+  inviteDaysLeft,
   normalizeInviteCode,
+  normalizeInviteEmail,
+  planLeave,
   userRoleInHousehold,
   validateHouseholdName,
 } from "./household";
@@ -42,11 +53,18 @@ export function HouseholdSettings({
   onCreateInvite,
   onJoinHousehold,
   onLeaveHousehold,
+  onDeleteHousehold,
+  onSetMemberRole,
   onRemoveMember,
   onToggleAccountShare,
+  onGiveAccountToHousehold,
   onToggleBudgetShare,
   onToggleCategoryShare,
   onReloadLedger,
+  onLoadSharedExpenses,
+  onSettle,
+  onDeleteSettlement,
+  onSetSettleMode,
 }: {
   demo: boolean;
   userId?: string;
@@ -66,18 +84,28 @@ export function HouseholdSettings({
   }>;
   onCreateInvite?: (
     householdId: string,
-    role: "editor" | "viewer",
+    role: HouseholdRole,
+    inviteEmail?: string,
   ) => Promise<HouseholdMember>;
   onJoinHousehold?: (inviteCode: string) => Promise<{
     household: Household;
     member: HouseholdMember;
   }>;
-  onLeaveHousehold?: (householdId: string) => Promise<void>;
+  onLeaveHousehold?: (
+    householdId: string,
+    successorMemberId?: string,
+  ) => Promise<void>;
+  onDeleteHousehold?: (householdId: string) => Promise<void>;
+  onSetMemberRole?: (
+    memberId: string,
+    role: HouseholdRole,
+  ) => Promise<HouseholdMember>;
   onRemoveMember?: (memberId: string) => Promise<void>;
   onToggleAccountShare: (
     accountId: string,
     householdId: string | null,
   ) => Promise<void>;
+  onGiveAccountToHousehold?: (accountId: string) => Promise<void>;
   onToggleBudgetShare?: (
     budgetId: string,
     householdId: string | null,
@@ -87,6 +115,17 @@ export function HouseholdSettings({
     householdId: string | null,
   ) => Promise<void>;
   onReloadLedger?: () => Promise<void>;
+  onLoadSharedExpenses?: () => Promise<{
+    expenses: HouseholdExpense[];
+    settlements: HouseholdSettlement[];
+    supported: boolean;
+  }>;
+  onSettle?: (input: SettleHouseholdInput) => Promise<void>;
+  onDeleteSettlement?: (id: string) => Promise<void>;
+  onSetSettleMode?: (
+    householdId: string,
+    mode: HouseholdSettleMode,
+  ) => Promise<Household>;
 }) {
   const effectiveUserId = demo ? "demo-user" : (userId ?? "");
   const effectiveEmail = demo ? "demo@qadr.local" : (userEmail ?? "");
@@ -102,7 +141,10 @@ export function HouseholdSettings({
   const [working, setWorking] = useState(false);
   const [newName, setNewName] = useState("");
   const [joinCode, setJoinCode] = useState("");
-  const [inviteRole, setInviteRole] = useState<"editor" | "viewer">("editor");
+  const [inviteRole, setInviteRole] = useState<HouseholdRole>("editor");
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [leavingId, setLeavingId] = useState<string | null>(null);
+  const [successorId, setSuccessorId] = useState("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
@@ -133,6 +175,23 @@ export function HouseholdSettings({
       active = false;
     };
   }, [demo, onLoadHouseholds]);
+
+  const [shared, setShared] = useState<{
+    expenses: HouseholdExpense[];
+    settlements: HouseholdSettlement[];
+  } | null>(null);
+  const refreshShared = useCallback(async () => {
+    if (demo || !onLoadSharedExpenses) return;
+    try {
+      const res = await onLoadSharedExpenses();
+      setShared(res.supported ? res : null);
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  }, [demo, onLoadSharedExpenses]);
+  useEffect(() => {
+    void refreshShared();
+  }, [refreshShared]);
 
   const disabled = Boolean(busy || loading || working || !supported);
   const categoryById = new Map(categories.map((c) => [c.id, c]));
@@ -233,6 +292,7 @@ export function HouseholdSettings({
     setStatus("");
     try {
       setWorking(true);
+      const email = normalizeInviteEmail(inviteEmail);
       if (demo) {
         const invite: HouseholdMember = {
           id: `hm-${Date.now()}`,
@@ -241,14 +301,19 @@ export function HouseholdSettings({
           role: inviteRole,
           status: "pending",
           invite_code: generateDemoInviteCode(),
+          invite_expires_at: new Date(
+            Date.now() + 7 * 86_400_000,
+          ).toISOString(),
+          invite_email: email ?? null,
         };
         demoStore.members = [...demoStore.members, invite];
         setMembers([...demoStore.members]);
       } else if (onCreateInvite) {
-        const invite = await onCreateInvite(householdId, inviteRole);
+        const invite = await onCreateInvite(householdId, inviteRole, email);
         setMembers((prev) => [...prev, invite]);
       }
-      setStatus("Invite code generated.");
+      setInviteEmail("");
+      setStatus(uiText("Invite code generated. It works for 7 days."));
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -256,49 +321,160 @@ export function HouseholdSettings({
     }
   }
 
-  async function handleLeaveHousehold(household: Household) {
+  async function refreshAfterChange() {
+    if (demo) {
+      setHouseholds([...demoStore.households]);
+      setMembers([...demoStore.members]);
+      return;
+    }
+    if (onLoadHouseholds) {
+      const fresh = await onLoadHouseholds();
+      setHouseholds(fresh.households);
+      setMembers(fresh.members);
+    }
+  }
+
+  function demoReleaseAccounts(householdId: string) {
+    return Promise.all(
+      accounts
+        .filter((a) => a.household_id === householdId)
+        .map((a) => onToggleAccountShare(a.id, null)),
+    );
+  }
+
+  async function startLeave(household: Household) {
+    setError("");
+    setStatus("");
+    const plan = planLeave(members, household.id, effectiveUserId);
+    if (plan.kind === "needs-successor") {
+      setLeavingId(household.id);
+      setSuccessorId(plan.candidates[0]?.id ?? "");
+      return;
+    }
+    const ok = await confirmDialog({
+      title: uiText("Leave household?"),
+      message:
+        plan.kind === "last-member"
+          ? uiText(
+              "You're the only member, so the household will be deleted. Accounts and budgets you shared become private again.",
+            )
+          : uiText(
+              "The household stays for everyone else. Accounts and budgets you shared become private again, and you lose access to the rest.",
+            ),
+      confirmLabel: uiText("Leave household"),
+      tone: "danger",
+    });
+    if (ok) await finishLeave(household, undefined);
+  }
+
+  async function finishLeave(household: Household, successor?: string) {
     setError("");
     setStatus("");
     try {
       setWorking(true);
       if (demo) {
-        if (household.owner_id === effectiveUserId) {
+        const me = demoStore.members.find(
+          (m) =>
+            m.household_id === household.id && m.user_id === effectiveUserId,
+        );
+        demoStore.members = demoStore.members
+          .filter((m) => m !== me)
+          .map((m) => (m.id === successor ? { ...m, role: "owner" } : m));
+        if (
+          !demoStore.members.some(
+            (m) => m.household_id === household.id && m.status === "active",
+          )
+        ) {
           demoStore.households = demoStore.households.filter(
             (h) => h.id !== household.id,
           );
           demoStore.members = demoStore.members.filter(
             (m) => m.household_id !== household.id,
           );
-        } else {
-          demoStore.members = demoStore.members.filter(
-            (m) =>
-              !(
-                m.household_id === household.id && m.user_id === effectiveUserId
-              ),
-          );
         }
-        setHouseholds([...demoStore.households]);
-        setMembers([...demoStore.members]);
-        for (const a of accounts) {
-          if (a.household_id === household.id) {
-            await onToggleAccountShare(a.id, null);
-          }
-        }
+        await demoReleaseAccounts(household.id);
       } else if (onLeaveHousehold) {
-        await onLeaveHousehold(household.id);
-        setHouseholds((prev) => prev.filter((h) => h.id !== household.id));
-        setMembers((prev) =>
-          prev.filter((m) => m.household_id !== household.id),
-        );
-        await onReloadLedger?.();
+        await onLeaveHousehold(household.id, successor);
       }
-      setStatus(
-        household.owner_id === effectiveUserId
-          ? `Deleted household "${household.name}".`
-          : `Left household "${household.name}".`,
-      );
+      setHouseholds((prev) => prev.filter((h) => h.id !== household.id));
+      setMembers((prev) => prev.filter((m) => m.household_id !== household.id));
+      if (demo) {
+        setHouseholds(
+          [...demoStore.households].filter((h) => h.id !== household.id),
+        );
+      }
+      setLeavingId(null);
+      await onReloadLedger?.();
+      setStatus(`${uiText("Left household")} "${household.name}".`);
     } catch (err) {
       setError(errorMessage(err));
+    } finally {
+      setWorking(false);
+    }
+  }
+
+  async function handleDeleteHousehold(household: Household) {
+    setError("");
+    setStatus("");
+    const ok = await confirmDialog({
+      title: uiText("Delete household?"),
+      message: uiText(
+        "This removes the household for every member. Shared accounts and budgets go back to the people who shared them.",
+      ),
+      confirmLabel: uiText("Delete household"),
+      tone: "danger",
+    });
+    if (!ok) return;
+    try {
+      setWorking(true);
+      if (demo) {
+        demoStore.households = demoStore.households.filter(
+          (h) => h.id !== household.id,
+        );
+        demoStore.members = demoStore.members.filter(
+          (m) => m.household_id !== household.id,
+        );
+        await demoReleaseAccounts(household.id);
+      } else if (onDeleteHousehold) {
+        await onDeleteHousehold(household.id);
+      }
+      setHouseholds((prev) => prev.filter((h) => h.id !== household.id));
+      setMembers((prev) => prev.filter((m) => m.household_id !== household.id));
+      await onReloadLedger?.();
+      setStatus(`${uiText("Deleted household")} "${household.name}".`);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setWorking(false);
+    }
+  }
+
+  async function handleSetRole(member: HouseholdMember, role: HouseholdRole) {
+    setError("");
+    setStatus("");
+    if (!canChangeRole(members, member, role)) {
+      if (member.role !== role) {
+        setError(uiText("Make someone else an owner first."));
+      }
+      return;
+    }
+    try {
+      setWorking(true);
+      if (demo) {
+        demoStore.members = demoStore.members.map((m) =>
+          m.id === member.id ? { ...m, role } : m,
+        );
+        setMembers([...demoStore.members]);
+      } else if (onSetMemberRole) {
+        const updated = await onSetMemberRole(member.id, role);
+        setMembers((prev) =>
+          prev.map((m) => (m.id === updated.id ? updated : m)),
+        );
+      }
+      setStatus(uiText("Role updated."));
+    } catch (err) {
+      setError(errorMessage(err));
+      await refreshAfterChange().catch(() => undefined);
     } finally {
       setWorking(false);
     }
@@ -347,6 +523,29 @@ export function HouseholdSettings({
     }
   }
 
+  async function giveAccount(account: Account, household: Household) {
+    if (!onGiveAccountToHousehold) return;
+    setError("");
+    setStatus("");
+    const ok = await confirmDialog({
+      title: uiText("Give this account to the household?"),
+      message: uiText(
+        "The household will own it: it stays with the household if you leave, and only an owner can give it back to you.",
+      ),
+      confirmLabel: uiText("Give to household"),
+    });
+    if (!ok) return;
+    try {
+      setWorking(true);
+      await onGiveAccountToHousehold(account.id);
+      setStatus(`${account.name} → ${household.name}`);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setWorking(false);
+    }
+  }
+
   async function toggleBudget(budget: Budget, householdId: string) {
     if (!onToggleBudgetShare) return;
     setError("");
@@ -360,6 +559,41 @@ export function HouseholdSettings({
     } finally {
       setWorking(false);
     }
+  }
+
+  // Role changes and owner/email invites need the household roles migration.
+  const canSetRoles = demo || Boolean(onSetMemberRole);
+
+  function memberLabel(m: HouseholdMember): string {
+    if (m.user_id === effectiveUserId) {
+      return `${m.member_email || effectiveEmail || uiText("You")} (${uiText("you")})`;
+    }
+    return (
+      m.member_email || `${uiText("Member")} ${m.user_id?.slice(0, 6) ?? ""}`
+    );
+  }
+
+  function planLeaveCandidates(householdId: string): HouseholdMember[] {
+    const plan = planLeave(members, householdId, effectiveUserId);
+    return plan.kind === "needs-successor" ? plan.candidates : [];
+  }
+
+  function inviteNote(inv: HouseholdMember) {
+    const days = inviteDaysLeft(inv);
+    const parts: string[] = [];
+    if (inv.invite_email) parts.push(`${uiText("For")} ${inv.invite_email}`);
+    if (days === 0) parts.push(uiText("Expired"));
+    else if (days === 1) parts.push(uiText("Expires in 1 day"));
+    else if (days !== null)
+      parts.push(`${uiText("Expires in")} ${days} ${uiText("days")}`);
+    if (!parts.length) return null;
+    return (
+      <span
+        className={`household-invite-expiry${days === 0 ? " is-expired" : ""}`}
+      >
+        {parts.join(" · ")}
+      </span>
+    );
   }
 
   return (
@@ -428,18 +662,75 @@ export function HouseholdSettings({
                     </span>
                   )}
                 </div>
-                <button
-                  type="button"
-                  className="secondary danger"
-                  disabled={disabled}
-                  onClick={() => handleLeaveHousehold(hh)}
-                >
-                  <LogOut size={14} />{" "}
-                  {isOwner
-                    ? uiText("Delete household")
-                    : uiText("Leave household")}
-                </button>
+                <div className="household-card-actions">
+                  <button
+                    type="button"
+                    className="secondary"
+                    disabled={disabled || leavingId === hh.id}
+                    onClick={() => startLeave(hh)}
+                  >
+                    <LogOut size={14} /> {uiText("Leave household")}
+                  </button>
+                  {isOwner && (demo || onDeleteHousehold) && (
+                    <button
+                      type="button"
+                      className="secondary danger"
+                      disabled={disabled}
+                      onClick={() => handleDeleteHousehold(hh)}
+                    >
+                      <Trash2 size={14} /> {uiText("Delete household")}
+                    </button>
+                  )}
+                </div>
               </div>
+
+              {leavingId === hh.id && (
+                <div
+                  className="household-leave-panel"
+                  role="group"
+                  aria-label={uiText("Leave household")}
+                >
+                  <p>
+                    <strong>{uiText("Choose who takes over as owner")}</strong>
+                  </p>
+                  <p className="muted small">
+                    {uiText(
+                      "You're the only owner. The household, its members and everything shared by others stay. Accounts and budgets you shared become private again.",
+                    )}
+                  </p>
+                  <select
+                    aria-label={uiText("New owner")}
+                    value={successorId}
+                    disabled={disabled}
+                    onChange={(e) => setSuccessorId(e.target.value)}
+                  >
+                    {planLeaveCandidates(hh.id).map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {memberLabel(m)} ·{" "}
+                        {uiText(HOUSEHOLD_ROLE_LABELS[m.role])}
+                      </option>
+                    ))}
+                  </select>
+                  <div className="household-card-actions">
+                    <button
+                      type="button"
+                      className="primary"
+                      disabled={disabled || !successorId}
+                      onClick={() => finishLeave(hh, successorId)}
+                    >
+                      {uiText("Make owner and leave")}
+                    </button>
+                    <button
+                      type="button"
+                      className="secondary"
+                      disabled={working}
+                      onClick={() => setLeavingId(null)}
+                    >
+                      {uiText("Cancel")}
+                    </button>
+                  </div>
+                </div>
+              )}
 
               <div>
                 <div className="household-section-label">
@@ -450,26 +741,42 @@ export function HouseholdSettings({
                     <div className="household-member-row" key={m.id}>
                       <div className="household-member-info">
                         <span className="household-member-name">
-                          {m.member_email ||
-                            (m.user_id === effectiveUserId
-                              ? effectiveEmail || "You"
-                              : `Member ${m.user_id?.slice(0, 6)}`)}
+                          {memberLabel(m)}
                         </span>
-                        <span className="household-role-badge">
-                          {HOUSEHOLD_ROLE_LABELS[m.role]}
-                        </span>
+                        {!(isOwner && canSetRoles) && (
+                          <span className="household-role-badge">
+                            {uiText(HOUSEHOLD_ROLE_LABELS[m.role])}
+                          </span>
+                        )}
                       </div>
-                      {isOwner && m.user_id !== effectiveUserId && (
-                        <button
-                          type="button"
-                          className="icon-button"
-                          aria-label={uiText("Remove member")}
-                          disabled={disabled}
-                          onClick={() => handleRemoveMember(m.id)}
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      )}
+                      <div className="household-member-actions">
+                        {isOwner && canSetRoles && (
+                          <select
+                            className="household-role-select"
+                            aria-label={`${uiText("Role for")} ${memberLabel(m)}`}
+                            value={m.role}
+                            disabled={disabled}
+                            onChange={(e) =>
+                              handleSetRole(m, e.target.value as HouseholdRole)
+                            }
+                          >
+                            <option value="owner">{uiText("Owner")}</option>
+                            <option value="editor">{uiText("Editor")}</option>
+                            <option value="viewer">{uiText("Viewer")}</option>
+                          </select>
+                        )}
+                        {isOwner && m.user_id !== effectiveUserId && (
+                          <button
+                            type="button"
+                            className="icon-button"
+                            aria-label={uiText("Remove member")}
+                            disabled={disabled}
+                            onClick={() => handleRemoveMember(m.id)}
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        )}
+                      </div>
                     </div>
                   ))}
                   {pendingInvites.map((inv) => (
@@ -481,10 +788,11 @@ export function HouseholdSettings({
                         <span className="household-role-badge is-pending">
                           {" "}
                           {uiText("Pending ·")}{" "}
-                          {HOUSEHOLD_ROLE_LABELS[inv.role]}
+                          {uiText(HOUSEHOLD_ROLE_LABELS[inv.role])}
                         </span>
+                        {inviteNote(inv)}
                       </div>
-                      <div style={{ display: "flex", gap: 4 }}>
+                      <div className="household-member-actions">
                         <button
                           type="button"
                           className="icon-button"
@@ -523,11 +831,14 @@ export function HouseholdSettings({
                     value={inviteRole}
                     disabled={disabled}
                     onChange={(e) =>
-                      setInviteRole(
-                        e.target.value === "viewer" ? "viewer" : "editor",
-                      )
+                      setInviteRole(e.target.value as HouseholdRole)
                     }
                   >
+                    {(demo || canSetRoles) && (
+                      <option value="owner">
+                        {uiText("Owner (full control)")}
+                      </option>
+                    )}
                     <option value="editor">
                       {uiText("Editor (can add/edit)")}
                     </option>
@@ -535,6 +846,16 @@ export function HouseholdSettings({
                       {uiText("Viewer (read-only)")}
                     </option>
                   </select>
+                  {(demo || canSetRoles) && (
+                    <input
+                      type="email"
+                      placeholder={uiText("Their email (optional)")}
+                      aria-label={uiText("Only this email can use the invite")}
+                      value={inviteEmail}
+                      disabled={disabled}
+                      onChange={(e) => setInviteEmail(e.target.value)}
+                    />
+                  )}
                   <button
                     type="button"
                     className="secondary"
@@ -544,6 +865,65 @@ export function HouseholdSettings({
                     <UserPlus size={14} /> {uiText("Generate invite code")}{" "}
                   </button>
                 </div>
+              )}
+
+              {shared && (
+                <SharedExpensesPanel
+                  household={hh}
+                  members={activeMembers}
+                  userId={effectiveUserId}
+                  accounts={accounts}
+                  categories={categories}
+                  expenses={shared.expenses}
+                  settlements={shared.settlements}
+                  canEdit={canShare}
+                  isOwner={isOwner}
+                  disabled={disabled}
+                  memberLabel={(uid) => {
+                    const m = activeMembers.find((x) => x.user_id === uid);
+                    return m ? memberLabel(m) : uiText("A former member");
+                  }}
+                  onSettle={
+                    onSettle
+                      ? async (input) => {
+                          await onSettle(input);
+                          await refreshShared();
+                          await onReloadLedger?.();
+                        }
+                      : undefined
+                  }
+                  onDeleteSettlement={
+                    onDeleteSettlement
+                      ? async (id) => {
+                          setError("");
+                          try {
+                            await onDeleteSettlement(id);
+                            await refreshShared();
+                            await onReloadLedger?.();
+                          } catch (e) {
+                            setError(errorMessage(e));
+                          }
+                        }
+                      : undefined
+                  }
+                  onSetSettleMode={
+                    onSetSettleMode
+                      ? async (mode) => {
+                          setError("");
+                          try {
+                            const updated = await onSetSettleMode(hh.id, mode);
+                            setHouseholds((list) =>
+                              list.map((h) =>
+                                h.id === hh.id ? { ...h, ...updated } : h,
+                              ),
+                            );
+                          } catch (e) {
+                            setError(errorMessage(e));
+                          }
+                        }
+                      : undefined
+                  }
+                />
               )}
 
               {canShare && accounts.length > 0 && (
@@ -558,6 +938,30 @@ export function HouseholdSettings({
                       )
                       .map((a) => {
                         const isShared = a.household_id === hh.id;
+                        const label = (
+                          <span>
+                            {a.emoji ? `${a.emoji} ` : ""}
+                            {a.name}
+                          </span>
+                        );
+                        // Household-owned, or shared by someone else: not ours to toggle.
+                        const notMine =
+                          a.household_owned ||
+                          (!demo && a.user_id && a.user_id !== effectiveUserId);
+                        if (isShared && notMine) {
+                          return (
+                            <div className="household-share-item" key={a.id}>
+                              {label}
+                              <span className="shared-badge">
+                                {uiText(
+                                  a.household_owned
+                                    ? "Household account"
+                                    : "Shared by a member",
+                                )}
+                              </span>
+                            </div>
+                          );
+                        }
                         return (
                           <div className="household-share-item" key={a.id}>
                             <label>
@@ -567,11 +971,18 @@ export function HouseholdSettings({
                                 disabled={disabled}
                                 onChange={() => toggleAccount(a, hh.id)}
                               />
-                              <span>
-                                {a.emoji ? `${a.emoji} ` : ""}
-                                {a.name}
-                              </span>
+                              {label}
                             </label>
+                            {isShared && onGiveAccountToHousehold && (
+                              <button
+                                type="button"
+                                className="text-button"
+                                disabled={disabled}
+                                onClick={() => giveAccount(a, hh)}
+                              >
+                                {uiText("Give to household")}
+                              </button>
+                            )}
                             {isShared && (
                               <span className="shared-badge">
                                 {uiText("Shared")}

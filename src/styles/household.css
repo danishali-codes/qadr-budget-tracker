@@ -183,7 +183,132 @@
   color: var(--text-soft, #6b6470);
   vertical-align: middle;
 }
+/* The off-budget accounts, listed in their own section below the others. */
+.accounts-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sl-space-3);
+  flex-wrap: wrap;
+  margin-block: var(--sl-space-5) var(--sl-space-3);
+}
+.accounts-section-head h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+.accounts-section-head .muted {
+  font-size: 0.85rem;
+}
 .account-card.is-off-budget .large-amount,
 .compact-row.is-off-budget .num {
   opacity: 0.7;
+}
+
+.household-card-actions,
+.household-member-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sl-space-1, 4px);
+  flex-wrap: wrap;
+}
+
+.household-role-select {
+  font-size: 12px;
+  padding-block: 2px;
+  padding-inline: var(--sl-space-2, 8px);
+  min-height: 28px;
+}
+
+.household-invite-expiry {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.household-invite-expiry.is-expired {
+  color: var(--danger, #b42318);
+}
+
+.household-leave-panel {
+  display: grid;
+  gap: var(--sl-space-2, 8px);
+  padding: var(--sl-space-3, 12px);
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface, #fff);
+  font-size: 13px;
+}
+
+.household-leave-panel p {
+  margin: 0;
+}
+
+.household-leave-panel ul {
+  margin: 0;
+  padding-inline-start: var(--sl-space-4, 18px);
+  display: grid;
+  gap: 2px;
+}
+
+.household-member-info {
+  flex-wrap: wrap;
+}
+
+.household-member-info .household-role-badge {
+  white-space: nowrap;
+}
+
+/* Me / Home / Everything switch above the stats pages. */
+.household-scope {
+  margin-block-end: var(--sl-space-4);
+}
+
+/* Shared expenses (in each household card). */
+.shared-expenses {
+  display: grid;
+  gap: var(--sl-space-2);
+}
+.shared-balance {
+  display: grid;
+  gap: var(--sl-space-1);
+  padding-block: var(--sl-space-2);
+  padding-inline: var(--sl-space-3);
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface, #fff);
+}
+.shared-balance-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sl-space-2);
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.shared-balance-parts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--sl-space-1);
+  font-size: 12.5px;
+}
+.shared-balance-parts li {
+  display: flex;
+  align-items: center;
+  gap: var(--sl-space-2);
+}
+.shared-balance-parts li > span:first-child {
+  flex: 1;
+  color: var(--muted);
+}
+/* "All / Half / Custom" next to the custom amount in the transaction editor. */
+.share-part-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sl-space-2);
+  flex-wrap: wrap;
+  margin-block-start: var(--sl-space-2);
+}
+.share-part-row input {
+  max-inline-size: 10rem;
 }

@@ -31,6 +31,14 @@ import { Auth, type PendingMfaChallenge } from "./Auth";
 import { isPublicWebEntry, WebLanding } from "./WebLanding";
 import { type EditorModalState } from "./EditorModal";
 import { budgetLedger } from "./offBudget";
+import {
+  SCOPE_STORAGE_KEY,
+  resolveScope,
+  scopeLedger,
+  transactionsInScope,
+  type LedgerScope,
+  type ScopeHousehold,
+} from "./scope";
 import { OverviewPage, type SpendingItem } from "./OverviewPage";
 import { AccountsPage } from "./AccountsPage";
 import { CategoriesPage } from "./CategoriesPage";
@@ -151,7 +159,7 @@ import { HelpPage } from "./HelpPage";
 import { ContextualHelpSheet } from "./help/ContextualHelp";
 import { parseHelpDeepLink } from "./help/articles";
 import { RecommendedCategoriesModal } from "./RecommendedCategoriesChooser";
-import { userRoleInHousehold } from "./household";
+import { canEditHouseholdRole, userRoleInHousehold } from "./household";
 import { TourConsumer, TourProvider } from "./onboarding/TourEngine";
 import {
   EXISTING_USER_BANNER_TIP,
@@ -240,9 +248,16 @@ function App() {
     string | null
   >(null);
   const [recommendedCatOpen, setRecommendedCatOpen] = useState(false);
+  // Households this person can create accounts in (owner or editor).
+  const [accountHomes, setAccountHomes] = useState<
+    { id: string; name: string }[]
+  >([]);
   const [householdRole, setHouseholdRole] = useState<HouseholdRole | null>(
     null,
   );
+  // Households you belong to, for the Me / Home / Everything switch.
+  const [scopeHouseholds, setScopeHouseholds] = useState<ScopeHousehold[]>([]);
+  const [scopeChoice, setScopeChoice] = useState<string | null>(null);
   const [onboardingState, setOnboardingState] = useState<OnboardingState>(() =>
     createInitialOnboardingState(),
   );
@@ -677,6 +692,38 @@ function App() {
           else if (roles.includes("viewer")) resolvedRole = "viewer";
         }
         setHouseholdRole(resolvedRole);
+        setScopeChoice(null);
+        setScopeHouseholds(
+          hhRes && hhRes.supported
+            ? hhRes.households
+                .filter(
+                  (h) =>
+                    userRoleInHousehold(
+                      hhRes.members,
+                      h.id,
+                      session.user.id,
+                      h.owner_id,
+                    ) !== null,
+                )
+                .map((h) => ({ id: h.id, name: h.name }))
+            : [],
+        );
+        setAccountHomes(
+          hhRes && hhRes.supported
+            ? hhRes.households
+                .filter((h) =>
+                  canEditHouseholdRole(
+                    userRoleInHousehold(
+                      hhRes.members,
+                      h.id,
+                      session.user.id,
+                      h.owner_id,
+                    ),
+                  ),
+                )
+                .map((h) => ({ id: h.id, name: h.name }))
+            : [],
+        );
 
         const localOnboarding = loadLocalOnboarding(appStorage, session.user.id);
         const init = initializeOnboardingForUser({
@@ -1699,8 +1746,51 @@ function App() {
           ),
     [ledger.transactions, view, startIso, endIso],
   );
+  // The Me / Home / Everything switch narrows every stat to its accounts.
+  const scopeUserId = demo ? null : (session?.user.id ?? null);
+  const scope: LedgerScope = resolveScope(
+    scopeChoice ??
+      (scopeUserId
+        ? appStorage?.getItem(`${SCOPE_STORAGE_KEY}.${scopeUserId}`)
+        : null),
+    // The mobile shell has no switch yet, so it always shows everything.
+    demo || apkMobile ? [] : scopeHouseholds,
+  );
+  const changeScope = (next: LedgerScope) => {
+    setScopeChoice(next);
+    if (scopeUserId) {
+      try {
+        appStorage?.setItem(`${SCOPE_STORAGE_KEY}.${scopeUserId}`, next);
+      } catch {
+        // Storage full or blocked: the choice still applies for this visit.
+      }
+    }
+  };
+  const scopedLedger = useMemo(
+    () => scopeLedger(ledger, scope, scopeUserId),
+    [ledger, scope, scopeUserId],
+  );
+  // Transactions touching an in-scope account (null: no filter). Lists use it
+  // as a row filter so running balances still come from the full ledger.
+  const scopedRows = useMemo(
+    () =>
+      scope === "all"
+        ? null
+        : new Set(transactionsInScope(ledger, scope, scopeUserId)),
+    [ledger, scope, scopeUserId],
+  );
+  const scopedMonthly = useMemo(
+    () => (scopedRows ? monthly.filter((t) => scopedRows.has(t)) : monthly),
+    [scopedRows, monthly],
+  );
+  // Overview's account list: only the accounts in scope, with full histories.
+  const overviewLedger = useMemo(
+    () =>
+      scope === "all" ? ledger : { ...ledger, accounts: scopedLedger.accounts },
+    [ledger, scopedLedger, scope],
+  );
   // Off-budget accounts keep their history but stay out of every stat.
-  const statsLedger = useMemo(() => budgetLedger(ledger), [ledger]);
+  const statsLedger = useMemo(() => budgetLedger(scopedLedger), [scopedLedger]);
   const statsMonthly = useMemo(() => {
     if (statsLedger === ledger) return monthly;
     const kept = new Set(statsLedger.transactions);
@@ -1854,6 +1944,13 @@ function App() {
       ).total,
     [statsLedger, repCurr, fxRevision],
   );
+  // Accounts lists every account, so its total ignores the scope switch.
+  const allNet = useMemo(() => {
+    if (scope === "all") return net;
+    const all = budgetLedger(ledger);
+    return totalNetBalanceInReporting(all.accounts, all.transactions, repCurr)
+      .total;
+  }, [scope, net, ledger, repCurr, fxRevision]);
   const concealed = (v: number, currency?: string) =>
     hidden ? "••••••" : money(v, currency ?? repCurr);
   const balanceNote = (a: Account, short = false) =>
@@ -2671,6 +2768,7 @@ function App() {
     <>
       <QueueDock queue={queue} />
       <AppModals
+        accountHomes={accountHomes}
         demo={demo}
         session={session}
         ledger={ledger}
@@ -3067,6 +3165,9 @@ function App() {
             rangeFrom={rangeFrom}
             span={span}
             activeMonths={activeMonths}
+            scopes={demo || apkMobile ? [] : scopeHouseholds}
+            scope={scope}
+            onScopeChange={changeScope}
             onExitDemo={() => {
               setWebPortalRequested(true);
               setDemo(false);
@@ -3128,7 +3229,7 @@ function App() {
           )}
           {page === "Overview" && (
             <OverviewPage
-              ledger={ledger}
+              ledger={overviewLedger}
               statsLedger={statsLedger}
               statsMonthly={statsMonthly}
               net={net}
@@ -3138,7 +3239,7 @@ function App() {
               setHidden={setHidden}
               concealed={concealed}
               spending={spending}
-              monthly={monthly}
+              monthly={scopedMonthly}
               month={month}
               busy={busy}
               estimatedCount={estimatedList.length}
@@ -3217,7 +3318,7 @@ function App() {
           {page === "Accounts" && (
             <AccountsPage
               ledger={ledger}
-              net={net}
+              net={allNet}
               density={density}
               busy={busy}
               concealed={concealed}
@@ -3238,6 +3339,7 @@ function App() {
           {page === "Transactions" && (
             <TransactionsPanel
               ledger={ledger}
+              visibleTransactions={scopedRows ?? undefined}
               from={
                 view === "all" ? undefined : start.toISOString().slice(0, 10)
               }

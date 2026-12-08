@@ -1,3 +1,4 @@
+import { AccountOptions } from "../AccountOptions";
 import { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
@@ -579,11 +580,11 @@ export function MobileSmsInbox({
                           patchEdit(current.id, { account_id: e.target.value })
                         }
                       >
-                        {ledger.accounts.map((a) => (
+                        <AccountOptions accounts={ledger.accounts} render={(a) => (
                           <option key={a.id} value={a.id}>
                             {a.name}
                           </option>
-                        ))}
+                        )} />
                       </select>
                     </label>
                     <label className="m-field">
@@ -596,11 +597,11 @@ export function MobileSmsInbox({
                           patchEdit(current.id, { to_account_id: e.target.value })
                         }
                       >
-                        {ledger.accounts.map((a) => (
+                        <AccountOptions accounts={ledger.accounts} render={(a) => (
                           <option key={a.id} value={a.id}>
                             {a.name}
                           </option>
-                        ))}
+                        )} />
                       </select>
                     </label>
                   </div>
@@ -667,11 +668,11 @@ export function MobileSmsInbox({
                             patchEdit(current.id, { account_id: e.target.value })
                           }
                         >
-                          {ledger.accounts.map((a) => (
+                          <AccountOptions accounts={ledger.accounts} render={(a) => (
                             <option key={a.id} value={a.id}>
                               {a.name}
                             </option>
-                          ))}
+                          )} />
                         </select>
                       </label>
                     )}

@@ -11,7 +11,11 @@ import {
   type EncryptedSmsClusterRecord,
   type GoalContribution,
   type Household,
+  type HouseholdExpense,
   type HouseholdMember,
+  type HouseholdRole,
+  type HouseholdSettleMode,
+  type HouseholdSettlement,
   type Ledger,
   type NotificationPreferences,
   type RecurringOccurrenceRecord,
@@ -83,6 +87,23 @@ export type Table =
   | "push_subscriptions"
   | "households"
   | "household_members";
+
+export interface SettleHouseholdInput {
+  householdId: string;
+  amount: number;
+  currency?: string;
+  /** reimburse: who is paid back (default you). split: who is paid. */
+  toUser?: string | null;
+  /** split: who pays (default you). */
+  fromUser?: string | null;
+  /** The paying account this settles, for a per-account settle-up. */
+  forAccountId?: string | null;
+  /** Also record a transfer between these accounts. */
+  fromAccountId?: string | null;
+  toAccountId?: string | null;
+  date?: string;
+  note?: string;
+}
 
 export interface PushSubscriptionRecord {
   id: string;
@@ -402,14 +423,24 @@ export interface QadrBackend {
   }>;
   createHouseholdInvite(
     householdId: string,
-    role?: "editor" | "viewer",
+    role?: HouseholdRole,
+    inviteEmail?: string,
   ): Promise<HouseholdMember>;
   joinHouseholdByCode(inviteCode: string): Promise<{
     household: Household;
     member: HouseholdMember;
   }>;
-  leaveHousehold(householdId: string): Promise<void>;
+  /** Leave; the last owner names a successor when other members remain. */
+  leaveHousehold(
+    householdId: string,
+    successorMemberId?: string,
+  ): Promise<void>;
   removeHouseholdMember(memberId: string): Promise<void>;
+  /** Change a member's role (owners only). Not every server supports it. */
+  setHouseholdMemberRole?(
+    memberId: string,
+    role: HouseholdRole,
+  ): Promise<HouseholdMember>;
   shareAccountWithHousehold(
     accountId: string,
     householdId: string | null,
@@ -418,6 +449,21 @@ export interface QadrBackend {
     budgetId: string,
     householdId: string | null,
   ): Promise<Budget>;
+  /** Turn a shared-in account into one the household owns. */
+  giveAccountToHousehold?(accountId: string): Promise<Account>;
+  /** Shared expenses and settle-ups of the households you belong to. */
+  loadSharedExpenses?(): Promise<{
+    expenses: HouseholdExpense[];
+    settlements: HouseholdSettlement[];
+    supported: boolean;
+  }>;
+  settleHousehold?(input: SettleHouseholdInput): Promise<HouseholdSettlement>;
+  deleteHouseholdSettlement?(id: string): Promise<void>;
+  /** Change a household's settle mode (owners). */
+  setHouseholdSettleMode?(
+    householdId: string,
+    mode: HouseholdSettleMode,
+  ): Promise<Household>;
   loadUserSettings?(): Promise<{
     settings: UserSettings;
     supported: boolean;
@@ -549,6 +595,11 @@ export function normalizeRecord<K extends Table>(
     }
     if (acc.off_budget === true) acc.off_budget = true;
     else delete acc.off_budget;
+    if (acc.household_owned === true && acc.household_id) {
+      acc.household_owned = true;
+    } else {
+      delete acc.household_owned;
+    }
     if (acc.currency && acc.currency.trim()) {
       acc.currency = acc.currency.trim().toUpperCase();
     } else {
@@ -573,6 +624,11 @@ export function normalizeRecord<K extends Table>(
     } else {
       delete acc.household_id;
     }
+    if (acc.share_name_with_household === true) {
+      acc.share_name_with_household = true;
+    } else {
+      delete acc.share_name_with_household;
+    }
     return acc as RecordTypes[K];
   }
   if (table === "categories") {
@@ -585,6 +641,23 @@ export function normalizeRecord<K extends Table>(
       cat.household_id = String(cat.household_id).trim();
     } else {
       delete cat.household_id;
+    }
+    if (
+      (cat.share_mode === "always" || cat.share_mode === "ask") &&
+      cat.share_household_id
+    ) {
+      const pct = Math.trunc(Number(cat.share_percent));
+      cat.share_percent = pct >= 1 && pct <= 100 ? pct : 100;
+      cat.share_account_ids = Array.isArray(cat.share_account_ids)
+        ? cat.share_account_ids.filter(
+            (id): id is string => typeof id === "string" && !!id,
+          )
+        : [];
+    } else {
+      delete cat.share_mode;
+      delete cat.share_household_id;
+      delete cat.share_percent;
+      delete cat.share_account_ids;
     }
     return cat as RecordTypes[K];
   }
@@ -633,6 +706,17 @@ export function normalizeRecord<K extends Table>(
     } else {
       delete tx.to_amount;
     }
+    if (tx.share_household_id && String(tx.share_household_id).trim()) {
+      tx.share_household_id = String(tx.share_household_id).trim();
+      const share = Number(tx.share_amount);
+      if (Number.isFinite(share) && share > 0) tx.share_amount = Math.trunc(share);
+      else delete tx.share_amount;
+    } else {
+      delete tx.share_household_id;
+      delete tx.share_amount;
+    }
+    if (tx.share_opt_out === true) tx.share_opt_out = true;
+    else delete tx.share_opt_out;
     const receipt = tx.receipt ? String(tx.receipt) : undefined;
     delete tx.receipt;
     return {
@@ -756,6 +840,12 @@ export function normalizeRecord<K extends Table>(
       status: m.status === "pending" ? "pending" : "active",
       invite_code: m.invite_code || undefined,
       member_email: m.member_email || undefined,
+      ...(m.invited_by ? { invited_by: m.invited_by } : {}),
+      ...(m.invite_expires_at
+        ? { invite_expires_at: m.invite_expires_at }
+        : {}),
+      ...(m.invite_email ? { invite_email: m.invite_email } : {}),
+      ...(m.joined_at ? { joined_at: m.joined_at } : {}),
     } as RecordTypes[K];
   }
   if (table === "goals") {

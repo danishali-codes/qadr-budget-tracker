@@ -19,14 +19,29 @@ async function navTo(page: Page, name: string) {
 }
 
 test.describe("Qadr demo E2E critical flows", () => {
-  test("Qadr keeps the installed web app identity and existing login origin", async ({page}) => {
+  test("Qadr keeps the installed web app identity and existing login origin", async ({
+    page,
+  }) => {
     await page.goto("/");
     await expect(page).toHaveTitle("Qadr Budget Tracker");
-    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", "https://qadr.silsilalabs.com/");
-    const manifest = await (await page.request.get("/manifest.webmanifest")).json();
-    expect(manifest).toMatchObject({name:"Qadr Budget Tracker", short_name:"Qadr", id:"/", start_url:"/", scope:"/"});
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+      "href",
+      "https://qadr.silsilalabs.com/",
+    );
+    const manifest = await (
+      await page.request.get("/manifest.webmanifest")
+    ).json();
+    expect(manifest).toMatchObject({
+      name: "Qadr Budget Tracker",
+      short_name: "Qadr",
+      id: "/",
+      start_url: "/",
+      scope: "/",
+    });
     await enterDemo(page);
-    await expect(page.locator("aside").getByRole("link", {name:"Qadr", exact:true})).toBeVisible();
+    await expect(
+      page.locator("aside").getByRole("link", { name: "Qadr", exact: true }),
+    ).toBeVisible();
   });
 
   test("add account", async ({ page }) => {
@@ -284,9 +299,7 @@ test.describe("Qadr demo E2E critical flows", () => {
   test("mobile viewport smoke", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await enterDemo(page);
-    await expect(
-      page.getByRole("heading", { name: "Home" }),
-    ).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Home" })).toBeVisible();
     await expect(
       page.getByRole("button", { name: "Add transaction", exact: true }),
     ).toBeVisible();
@@ -412,6 +425,45 @@ test.describe("Review regression browser flows", () => {
     await expect(
       dialog.getByText("Saved notification preferences in demo memory."),
     ).toBeVisible();
+  });
+  test("household invites expire and the last member can leave", async ({
+    page,
+  }) => {
+    await enterDemo(page);
+    await page
+      .locator("main")
+      .getByRole("button", { name: "Settings", exact: true })
+      .click();
+    const dialog = page.getByRole("dialog");
+    await dialog
+      .getByLabel("New household name", { exact: true })
+      .fill("Roles home");
+    await dialog
+      .getByRole("button", { name: "Create household", exact: true })
+      .click();
+    await dialog
+      .getByLabel("Invite role", { exact: true })
+      .selectOption("owner");
+    await dialog
+      .getByLabel("Only this email can use the invite", { exact: true })
+      .fill("partner@example.test");
+    await dialog
+      .getByRole("button", { name: "Generate invite code", exact: true })
+      .click();
+    await expect(
+      dialog.getByText("For partner@example.test · Expires in 7 days"),
+    ).toBeVisible();
+    await dialog
+      .getByRole("button", { name: "Leave household", exact: true })
+      .click();
+    const confirm = page.getByRole("alertdialog", { name: "Leave household?" });
+    await expect(confirm).toContainText("household will be deleted");
+    await confirm
+      .getByRole("button", { name: "Leave household", exact: true })
+      .click();
+    await expect(dialog.getByText("Roles home", { exact: true })).toHaveCount(
+      0,
+    );
   });
   test("Arabic translates goals and transaction editors without changing saved data", async ({
     page,

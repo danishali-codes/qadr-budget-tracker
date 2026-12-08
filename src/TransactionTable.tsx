@@ -1,3 +1,4 @@
+import { AccountOptions } from "./AccountOptions";
 import { translateText as uiText } from "./i18n";
 import React, { useEffect, useMemo, useState } from "react";
 import {
@@ -69,6 +70,7 @@ function dayLabel(date: string) {
 
 export function TransactionsPanel({
   ledger,
+  visibleTransactions,
   from,
   to,
   hidden,
@@ -96,6 +98,8 @@ export function TransactionsPanel({
   onCategorize,
 }: {
   ledger: Ledger;
+  /** Only list these (balances still come from the whole ledger). */
+  visibleTransactions?: ReadonlySet<Transaction>;
   from?: string;
   to?: string;
   hidden: boolean;
@@ -152,10 +156,14 @@ export function TransactionsPanel({
 
   const ledgerTags = useMemo(() => collectLedgerTags(ledger), [ledger]);
   const account = ledger.accounts.find((a) => a.id === accountFilter);
-  const register = useMemo(
-    () => buildRegister(ledger, account?.id ?? "", { reportingCurrency: repCurr }),
-    [ledger, account?.id, repCurr],
-  );
+  const register = useMemo(() => {
+    const all = buildRegister(ledger, account?.id ?? "", {
+      reportingCurrency: repCurr,
+    });
+    return visibleTransactions
+      ? all.filter((e) => visibleTransactions.has(e.tx))
+      : all;
+  }, [ledger, account?.id, repCurr, visibleTransactions]);
   const rows = useMemo(
     () =>
       sortRegister(
@@ -429,6 +437,13 @@ export function TransactionsPanel({
             {showAccount && accountName && (
               <span className="tx-card-account">{accountName}</span>
             )}
+            {t.share_household_id && (
+              <span className="shared-badge">
+                {t.share_amount && t.share_amount !== t.amount
+                  ? uiText("Partly shared")
+                  : uiText("Shared")}
+              </span>
+            )}
             {sort.key !== "date" && (
               <span className="tx-card-date">
                 {t.date.slice(8, 10)}/{t.date.slice(5, 7)}/{t.date.slice(0, 4)}
@@ -659,11 +674,11 @@ export function TransactionsPanel({
           onChange={(e) => onAccountFilter(e.target.value)}
         >
           <option value="">{tr("tx.allAccounts")}</option>
-          {ledger.accounts.map((a) => (
+          <AccountOptions accounts={ledger.accounts} render={(a) => (
             <option key={a.id} value={a.id}>
               {a.name}
             </option>
-          ))}
+          )} />
         </select>
         <select
           aria-label={uiText("Filter type")}

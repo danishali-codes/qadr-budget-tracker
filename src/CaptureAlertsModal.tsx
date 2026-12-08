@@ -1,3 +1,4 @@
+import { AccountOptions } from "./AccountOptions";
 import { translateText as uiText } from "./i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -719,11 +720,11 @@ export function CaptureAlertsModal({
                           setDraft(alert.id, { account_id: e.target.value })
                         }
                       >
-                        {ledger.accounts.map((a) => (
+                        <AccountOptions accounts={ledger.accounts} render={(a) => (
                           <option key={a.id} value={a.id}>
                             {a.name}
                           </option>
-                        ))}
+                        )} />
                       </select>
                     </label>
                     {type === "transfer" && (
@@ -739,11 +740,11 @@ export function CaptureAlertsModal({
                             })
                           }
                         >
-                          {ledger.accounts.map((a) => (
+                          <AccountOptions accounts={ledger.accounts} render={(a) => (
                             <option key={a.id} value={a.id}>
                               {a.name}
                             </option>
-                          ))}
+                          )} />
                         </select>
                       </label>
                     )}
@@ -978,11 +979,11 @@ export function CaptureAlertsModal({
                         <option value="">
                           {uiText("Auto-detect / first account")}
                         </option>
-                        {ledger.accounts.map((a) => (
+                        <AccountOptions accounts={ledger.accounts} render={(a) => (
                           <option key={a.id} value={a.id}>
                             {a.name}
                           </option>
-                        ))}
+                        )} />
                       </select>
                     </label>
                   </div>

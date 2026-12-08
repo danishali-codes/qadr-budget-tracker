@@ -70,6 +70,7 @@ const SmsAutoCaptureModal = lazy(() =>
 );
 
 export function AppModals({
+  accountHomes,
   demo,
   session,
   ledger,
@@ -163,6 +164,7 @@ export function AppModals({
   onRestartWalkthrough,
   onStartChapter,
 }: {
+  accountHomes?: { id: string; name: string }[];
   demo: boolean;
   session: Session | null;
   ledger: Ledger;
@@ -436,8 +438,12 @@ export function AppModals({
               }
               onCreateInvite={
                 !demo && backend
-                  ? (householdId, role) =>
-                      backend!.createHouseholdInvite(householdId, role)
+                  ? (householdId, role, inviteEmail) =>
+                      backend!.createHouseholdInvite(
+                        householdId,
+                        role,
+                        inviteEmail,
+                      )
                   : undefined
               }
               onJoinHousehold={
@@ -447,7 +453,19 @@ export function AppModals({
               }
               onLeaveHousehold={
                 !demo && backend
-                  ? (householdId) => backend!.leaveHousehold(householdId)
+                  ? (householdId, successorMemberId) =>
+                      backend!.leaveHousehold(householdId, successorMemberId)
+                  : undefined
+              }
+              onDeleteHousehold={
+                !demo && backend
+                  ? (householdId) => backend!.remove("households", householdId)
+                  : undefined
+              }
+              onSetMemberRole={
+                !demo && backend?.setHouseholdMemberRole
+                  ? (memberId, role) =>
+                      backend!.setHouseholdMemberRole!(memberId, role)
                   : undefined
               }
               onRemoveMember={
@@ -485,6 +503,24 @@ export function AppModals({
                 await backend.shareAccountWithHousehold(accountId, householdId);
                 await load();
               }}
+              onGiveAccountToHousehold={
+                demo
+                  ? async (accountId) =>
+                      setLedger({
+                        ...ledger,
+                        accounts: ledger.accounts.map((a) =>
+                          a.id === accountId
+                            ? { ...a, household_owned: true }
+                            : a,
+                        ),
+                      })
+                  : backend?.giveAccountToHousehold
+                    ? async (accountId) => {
+                        await backend!.giveAccountToHousehold!(accountId);
+                        await load();
+                      }
+                    : undefined
+              }
               onToggleBudgetShare={async (budgetId, householdId) => {
                 if (demo) {
                   setLedger({
@@ -502,6 +538,28 @@ export function AppModals({
                 await load();
               }}
               onReloadLedger={!demo && backend ? load : undefined}
+              onLoadSharedExpenses={
+                !demo && backend?.loadSharedExpenses
+                  ? () => backend!.loadSharedExpenses!()
+                  : undefined
+              }
+              onSettle={
+                !demo && backend?.settleHousehold
+                  ? async (input) => {
+                      await backend!.settleHousehold!(input);
+                    }
+                  : undefined
+              }
+              onDeleteSettlement={
+                !demo && backend?.deleteHouseholdSettlement
+                  ? (id) => backend!.deleteHouseholdSettlement!(id)
+                  : undefined
+              }
+              onSetSettleMode={
+                !demo && backend?.setHouseholdSettleMode
+                  ? (id, mode) => backend!.setHouseholdSettleMode!(id, mode)
+                  : undefined
+              }
             />
           }
           dataBackup={
@@ -739,6 +797,8 @@ export function AppModals({
       {modal && (
         <Editor
           modal={modal}
+          accountHomes={accountHomes}
+          userId={demo ? undefined : session?.user.id}
           ledger={ledger}
           busy={busy}
           demo={demo}

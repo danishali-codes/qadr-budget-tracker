@@ -1,3 +1,4 @@
+import { AccountOptions } from "./AccountOptions";
 import { translateText as uiText } from "./i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ImportProgress } from "./ImportProgress";
@@ -398,11 +399,11 @@ export function SmsImport({
                 value={account}
                 onChange={(e) => setAccount(e.target.value)}
               >
-                {ledger.accounts.map((a) => (
+                <AccountOptions accounts={ledger.accounts} render={(a) => (
                   <option key={a.id} value={a.id}>
                     {a.name}
                   </option>
-                ))}
+                )} />
               </select>
             </label>
             <label>

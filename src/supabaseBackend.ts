@@ -8,6 +8,7 @@ import {
   defaultNotificationPreferences,
   defaultRecurringPreferences,
   defaultUserSettings,
+  today,
   type Account,
   type Budget,
   type CaptureAlertStatus,
@@ -17,7 +18,11 @@ import {
   type EncryptedSmsClusterRecord,
   type GoalContribution,
   type Household,
+  type HouseholdExpense,
   type HouseholdMember,
+  type HouseholdRole,
+  type HouseholdSettleMode,
+  type HouseholdSettlement,
   type Ledger,
   type NotificationPreferences,
   type RecurringOccurrenceRecord,
@@ -47,8 +52,13 @@ import {
   type Session,
   type StorageLike,
   type Table,
+  type SettleHouseholdInput,
   type TotpEnrollment,
 } from "./backendTypes.ts";
+import {
+  normalizeHouseholdExpense,
+  normalizeHouseholdSettlement,
+} from "./sharedExpenses.ts";
 import {
   isValidAvatarUrl,
   normalizeAccent,
@@ -2183,11 +2193,13 @@ export class SupabaseBackend implements QadrBackend {
 
   async createHouseholdInvite(
     householdId: string,
-    role: "editor" | "viewer" = "editor",
+    role: HouseholdRole = "editor",
+    inviteEmail?: string,
   ): Promise<HouseholdMember> {
     const member = await this.rpc<HouseholdMember>("qadr_household_invite", {
       household_id: householdId,
       role,
+      ...(inviteEmail ? { invite_email: inviteEmail } : {}),
     });
     return normalizeRecord("household_members", member);
   }
@@ -2208,14 +2220,29 @@ export class SupabaseBackend implements QadrBackend {
     };
   }
 
-  async leaveHousehold(householdId: string): Promise<void> {
+  async leaveHousehold(
+    householdId: string,
+    successorMemberId?: string,
+  ): Promise<void> {
     if (!this.session) throw new Error("Please sign in.");
+    try {
+      await this.rpc("qadr_household_leave", {
+        household_id: householdId,
+        successor_member_id: successorMemberId ?? null,
+      });
+      return;
+    } catch (e) {
+      if (!(e instanceof MissingCollectionError)) throw e;
+    }
+    // Server without the household roles migration: the old behaviour.
     const { households, members, supported } = await this.loadHouseholds();
     if (!supported) return;
     const household = households.find((h) => h.id === householdId);
     if (household && household.owner_id === this.session.user.id) {
-      await this.remove("households", householdId);
-      return;
+      // Never fall back to deleting the household: the others would lose it.
+      throw new Error(
+        "Leaving as the owner needs the latest server update. Apply the household roles migration, or delete the household instead.",
+      );
     }
     const member = members.find(
       (m) =>
@@ -2228,7 +2255,36 @@ export class SupabaseBackend implements QadrBackend {
 
   async removeHouseholdMember(memberId: string): Promise<void> {
     if (!this.session) throw new Error("Please sign in.");
+    try {
+      await this.rpc("qadr_household_remove_member", { member_id: memberId });
+      return;
+    } catch (e) {
+      if (!(e instanceof MissingCollectionError)) throw e;
+    }
     return this.remove("household_members", memberId);
+  }
+
+  async setHouseholdMemberRole(
+    memberId: string,
+    role: HouseholdRole,
+  ): Promise<HouseholdMember> {
+    try {
+      const member = await this.rpc<HouseholdMember>(
+        "qadr_household_set_role",
+        {
+          member_id: memberId,
+          role,
+        },
+      );
+      return normalizeRecord("household_members", member);
+    } catch (e) {
+      if (e instanceof MissingCollectionError) {
+        throw new Error(
+          "Changing roles needs the latest server update (household roles migration).",
+        );
+      }
+      throw e;
+    }
   }
 
   async shareAccountWithHousehold(
@@ -2240,6 +2296,103 @@ export class SupabaseBackend implements QadrBackend {
       household_id: householdId,
     });
     return normalizeRecord("accounts", account);
+  }
+
+  private async sharedRows<T>(table: string): Promise<T[]> {
+    const items: T[] = [];
+    for (let from = 0; ; from += PAGE_SIZE) {
+      const { data, error, status } = await this.client
+        .from(table)
+        .select("*")
+        .order("id", { ascending: true })
+        .range(from, from + PAGE_SIZE - 1);
+      if (error) throw this.toError(error, status);
+      const page = (data ?? []) as T[];
+      items.push(...page);
+      if (page.length < PAGE_SIZE) break;
+    }
+    return items;
+  }
+
+  async loadSharedExpenses(): Promise<{
+    expenses: HouseholdExpense[];
+    settlements: HouseholdSettlement[];
+    supported: boolean;
+  }> {
+    if (!this.session) throw new Error("Please sign in.");
+    try {
+      const [expenses, settlements] = await Promise.all([
+        this.sharedRows<HouseholdExpense>("qadr_household_expenses"),
+        this.sharedRows<HouseholdSettlement>("qadr_household_settlements"),
+      ]);
+      return {
+        expenses: expenses.map(normalizeHouseholdExpense),
+        settlements: settlements.map(normalizeHouseholdSettlement),
+        supported: true,
+      };
+    } catch (e) {
+      if (e instanceof MissingCollectionError) {
+        return { expenses: [], settlements: [], supported: false };
+      }
+      throw e;
+    }
+  }
+
+  async settleHousehold(
+    input: SettleHouseholdInput,
+  ): Promise<HouseholdSettlement> {
+    const row = await this.rpc<HouseholdSettlement>("qadr_household_settle", {
+      household_id: input.householdId,
+      amount: Math.trunc(input.amount),
+      to_user: input.toUser ?? null,
+      from_user: input.fromUser ?? null,
+      for_account_id: input.forAccountId ?? null,
+      from_account_id: input.fromAccountId ?? null,
+      to_account_id: input.toAccountId ?? null,
+      settle_date: input.date ?? today(),
+      note: input.note ?? "",
+      currency: input.currency ?? null,
+    });
+    return normalizeHouseholdSettlement(row);
+  }
+
+  async deleteHouseholdSettlement(id: string): Promise<void> {
+    const { error, status } = await this.client
+      .from("qadr_household_settlements")
+      .delete()
+      .eq("id", id);
+    if (error) throw this.toError(error, status);
+  }
+
+  async setHouseholdSettleMode(
+    householdId: string,
+    mode: HouseholdSettleMode,
+  ): Promise<Household> {
+    const { data, error, status } = await this.client
+      .from("qadr_households")
+      .update({ settle_mode: mode })
+      .eq("id", householdId)
+      .select("*")
+      .single();
+    if (error) throw this.toError(error, status, { table: "households" });
+    return data as Household;
+  }
+
+  async giveAccountToHousehold(accountId: string): Promise<Account> {
+    try {
+      const account = await this.rpc<Account>(
+        "qadr_account_give_to_household",
+        { account_id: accountId },
+      );
+      return normalizeRecord("accounts", account);
+    } catch (e) {
+      if (e instanceof MissingCollectionError) {
+        throw new Error(
+          "Household accounts need the latest server update (household accounts migration).",
+        );
+      }
+      throw e;
+    }
   }
 
   async shareBudgetWithHousehold(

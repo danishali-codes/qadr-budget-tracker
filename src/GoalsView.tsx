@@ -1,3 +1,4 @@
+import { AccountOptions } from "./AccountOptions";
 import { translateText as uiText } from "./i18n";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -785,11 +786,11 @@ export function GoalEditorModal({
             <span className="muted">{uiText("Optional")}</span>
             <select name="account_id" defaultValue={item?.account_id ?? ""}>
               <option value="">{uiText("None")}</option>
-              {ledger.accounts.map((a) => (
+              <AccountOptions accounts={ledger.accounts} render={(a) => (
                 <option key={a.id} value={a.id}>
                   {a.name}
                 </option>
-              ))}
+              )} />
             </select>
           </label>
         </div>
@@ -1092,11 +1093,11 @@ export function GoalContributeModal({
                   value={sourceAccountId}
                   onChange={(e) => setSourceAccountId(e.target.value)}
                 >
-                  {ledger.accounts.map((a) => (
+                  <AccountOptions accounts={ledger.accounts} render={(a) => (
                     <option key={a.id} value={a.id}>
                       {a.name}
                     </option>
-                  ))}
+                  )} />
                 </select>
               </label>
             </div>
@@ -1108,11 +1109,11 @@ export function GoalContributeModal({
                   value={destAccountId}
                   onChange={(e) => setDestAccountId(e.target.value)}
                 >
-                  {ledger.accounts.map((a) => (
+                  <AccountOptions accounts={ledger.accounts} render={(a) => (
                     <option key={a.id} value={a.id}>
                       {a.name}
                     </option>
-                  ))}
+                  )} />
                 </select>
               </label>
             ) : (

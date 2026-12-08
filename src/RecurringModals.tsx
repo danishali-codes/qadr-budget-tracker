@@ -1,3 +1,4 @@
+import { AccountOptions } from "./AccountOptions";
 import { translateText as uiText } from "./i18n";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -258,11 +259,11 @@ export function RecurringEditorModal({
                 ledger.accounts[0]?.id
               }
             >
-              {ledger.accounts.map((a) => (
+              <AccountOptions accounts={ledger.accounts} render={(a) => (
                 <option value={a.id} key={a.id}>
                   {a.name}
                 </option>
-              ))}
+              )} />
             </select>
           </label>
           <label>
@@ -669,11 +670,11 @@ export function ConfirmOccurrenceModal({
                   required
                   defaultValue={schedule.account_id}
                 >
-                  {ledger.accounts.map((a) => (
+                  <AccountOptions accounts={ledger.accounts} render={(a) => (
                     <option value={a.id} key={a.id}>
                       {a.name}
                     </option>
-                  ))}
+                  )} />
                 </select>
               </label>
               <label>

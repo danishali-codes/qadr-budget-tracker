@@ -1204,4 +1204,8 @@ export const ARABIC_UI: Record<string, string> = {
     "يُحتسب في صافي الثروة والإجماليات والإنفاق والميزانيات والتقارير.",
   "Off-budget accounts keep their balance and history but are left out of net worth, income and expense totals, spending, budgets and reports. Use it for investments, loans or accounts you only want to track.":
     "تحتفظ الحسابات خارج الميزانية برصيدها وسجلها، لكنها تُستبعد من صافي الثروة وإجماليات الدخل والمصروفات والإنفاق والميزانيات والتقارير. استخدمها للاستثمارات أو القروض أو الحسابات التي تريد تتبعها فقط.",
+  "Matches existing entry:": "يطابق قيداً موجوداً:",
+  "Why:": "السبب:",
+  "Notes:": "ملاحظات:",
+  "another account": "حساب آخر",
 };

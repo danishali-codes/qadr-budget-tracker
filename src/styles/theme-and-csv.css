@@ -450,6 +450,21 @@ button {
 .csv-table td:last-child {
   min-width: 160px;
 }
+.csv-table td.csv-notes {
+  min-width: 120px;
+  max-width: 220px;
+  overflow-wrap: break-word;
+  color: var(--text-soft);
+}
+/* The existing entry a transfer match is based on, and why. */
+.match-details {
+  display: grid;
+  gap: 2px;
+  margin-block-start: var(--sl-space-1);
+  font-size: 12px;
+  color: var(--text-soft);
+  overflow-wrap: anywhere;
+}
 @media (max-width: 600px) {
   .csv-body {
     padding: 0 16px 16px;

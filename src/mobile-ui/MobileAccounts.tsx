@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { isOffBudget, sortByBudget } from "../offBudget";
 import {
   MessageSquareText,
   Pencil,
@@ -131,7 +132,7 @@ export function MobileAccounts({
         </div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          {ledger.accounts.map((acc) => {
+          {sortByBudget(ledger.accounts).map((acc) => {
             const bal = balance(acc, ledger.transactions);
             const accCurr = accountCurrency(acc);
             const accentColor = acc.color || "var(--m-accent)";
@@ -176,6 +177,7 @@ export function MobileAccounts({
                     >
                       {acc.emoji ? `${acc.emoji} ` : ""}
                       {accountTypeLabel(acc.type)} · {accCurr}
+                      {isOffBudget(acc) ? ` · ${uiText("Off budget")}` : ""}
                     </div>
                     <div style={{ fontSize: 15, fontWeight: 800, marginTop: 2 }}>
                       {acc.name}

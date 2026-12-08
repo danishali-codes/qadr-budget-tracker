@@ -116,6 +116,7 @@ export function Editor({
   const [accountType, setAccountType] = useState<AccountType>(
     accItem?.type ?? "current",
   );
+  const [offBudget, setOffBudget] = useState(accItem?.off_budget === true);
   const [accountFormCurrency, setAccountFormCurrency] = useState<string>(() =>
     normalizeCurrencyCode(accItem?.currency),
   );
@@ -526,6 +527,11 @@ export function Editor({
           color: s("color"),
           emoji: s("emoji"),
           ...creditCardFields,
+          // Only sent when set or changed, so saving accounts keeps working
+          // on a database that does not have the column yet.
+          ...(offBudget || accItem?.off_budget === true
+            ? { off_budget: offBudget }
+            : {}),
         };
         if (!value.name) throw new Error("Enter an account name.");
         await save("accounts", value, item?.id);
@@ -1433,6 +1439,40 @@ export function Editor({
                 </>
               )}
             </p>
+            <div className="field-block">
+              <span className="field-label">{uiText("Budget")}</span>
+              <div
+                className="segmented full"
+                role="group"
+                aria-label={uiText("Budget")}
+              >
+                <button
+                  type="button"
+                  aria-pressed={!offBudget}
+                  className={`segmented-btn ${!offBudget ? "active" : ""}`}
+                  onClick={() => setOffBudget(false)}
+                >
+                  {uiText("On budget")}
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={offBudget}
+                  className={`segmented-btn ${offBudget ? "active" : ""}`}
+                  onClick={() => setOffBudget(true)}
+                >
+                  {uiText("Off budget")}
+                </button>
+              </div>
+              <p className="form-hint">
+                {offBudget
+                  ? uiText(
+                      "Off-budget accounts keep their balance and history but are left out of net worth, income and expense totals, spending, budgets and reports. Use it for investments, loans or accounts you only want to track.",
+                    )
+                  : uiText(
+                      "Counts in net worth, totals, spending, budgets and reports.",
+                    )}
+              </p>
+            </div>
             {accountType === "credit_card" && (
               <div className="enrichment-section">
                 <div className="enrichment-section-head">

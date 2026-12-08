@@ -55,6 +55,8 @@ export interface Account {
   apr_bps?: number;
   minimum_payment?: number;
   household_id?: string | null;
+  /** Off-budget (tracking) account: left out of net worth and stats. */
+  off_budget?: boolean;
 }
 export interface Category {
   id: string;

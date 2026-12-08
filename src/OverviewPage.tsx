@@ -40,6 +40,8 @@ export interface SpendingItem {
 export function OverviewPage({
   ledger,
   net,
+  statsLedger,
+  statsMonthly,
   summary,
   rangeLabel,
   hidden,
@@ -63,6 +65,10 @@ export function OverviewPage({
 }: {
   ledger: Ledger;
   net: number;
+  /** The ledger without off-budget accounts, for totals and charts. */
+  statsLedger?: Ledger;
+  /** `monthly` without transactions that only touch off-budget accounts. */
+  statsMonthly?: Transaction[];
   summary: { income: number; expense: number; estimatedCount?: number };
   rangeLabel: string;
   hidden: boolean;
@@ -131,7 +137,7 @@ export function OverviewPage({
     if (hidden || summary.expense <= 0) return null;
     const accounts = accountCurrencyMap(ledger.accounts);
     const byDay = new Map<number, number>();
-    for (const tx of monthly) {
+    for (const tx of statsMonthly ?? monthly) {
       if (tx.type !== "expense") continue;
       const day = Date.parse(`${tx.date.slice(0, 10)}T00:00:00Z`);
       if (!Number.isFinite(day)) continue;
@@ -155,7 +161,7 @@ export function OverviewPage({
       first: dayLabel.format(first),
       last: dayLabel.format(sorted[sorted.length - 1][0]),
     };
-  }, [hidden, ledger.accounts, monthly, repCurr, summary, locale]);
+  }, [hidden, ledger.accounts, monthly, statsMonthly, repCurr, summary, locale]);
 
   return (
     <>
@@ -238,7 +244,9 @@ export function OverviewPage({
           </div>
           <h2>{concealed(net, repCurr)}</h2>
           <small>
-            {t("overview.acrossAccounts", { count: ledger.accounts.length })}{" "}
+            {t("overview.acrossAccounts", {
+              count: (statsLedger ?? ledger).accounts.length,
+            })}{" "}
             <span>{t("overview.includingCredit")}</span>
           </small>
         </article>
@@ -420,7 +428,7 @@ export function OverviewPage({
         onContributeGoal={onContributeGoal}
       />
       <DashboardNetWorth
-        ledger={ledger}
+        ledger={statsLedger ?? ledger}
         concealed={concealed}
         onOpenNetWorth={() => onNavigate("Net Worth")}
       />

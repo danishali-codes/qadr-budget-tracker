@@ -11,7 +11,8 @@
 -- * Invites can be made by any owner, expire after 7 days and can be locked to
 --   an email address.
 --
--- Safe to re-run. Apply before deploying the app version that uses
+-- Safe to re-run (if you re-run it after 20261210000100_household_accounts.sql,
+-- re-run that one too: it replaces some of the same functions). Apply before deploying the app version that uses
 -- qadr_household_leave / qadr_household_set_role / qadr_household_remove_member.
 
 begin;

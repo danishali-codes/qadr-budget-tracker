@@ -2289,6 +2289,23 @@ export class SupabaseBackend implements QadrBackend {
     return normalizeRecord("accounts", account);
   }
 
+  async giveAccountToHousehold(accountId: string): Promise<Account> {
+    try {
+      const account = await this.rpc<Account>(
+        "qadr_account_give_to_household",
+        { account_id: accountId },
+      );
+      return normalizeRecord("accounts", account);
+    } catch (e) {
+      if (e instanceof MissingCollectionError) {
+        throw new Error(
+          "Household accounts need the latest server update (household accounts migration).",
+        );
+      }
+      throw e;
+    }
+  }
+
   async shareBudgetWithHousehold(
     budgetId: string,
     householdId: string | null,

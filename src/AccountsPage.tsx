@@ -189,7 +189,9 @@ export function AccountsPage({
                     <b>
                       {a.name}{" "}
                       {a.household_id && (
-                        <span className="shared-badge">{uiText("Shared")}</span>
+                        <span className="shared-badge">
+                          {uiText(a.household_owned ? "Household" : "Shared")}
+                        </span>
                       )}{" "}
                       {offBudgetBadge(a)}
                     </b>
@@ -324,7 +326,9 @@ export function AccountsPage({
                 <h3>
                   {a.name}{" "}
                   {a.household_id && (
-                    <span className="shared-badge">{uiText("Shared")}</span>
+                    <span className="shared-badge">
+                      {uiText(a.household_owned ? "Household" : "Shared")}
+                    </span>
                   )}{" "}
                   {offBudgetBadge(a)}{" "}
                   {linked.length > 0 && onOpenSmsAutoCapture && (

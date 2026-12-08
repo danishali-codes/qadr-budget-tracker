@@ -88,6 +88,7 @@ interface SplitDraftRow {
 
 export function Editor({
   modal,
+  accountHomes = [],
   ledger,
   busy,
   demo = false,
@@ -97,6 +98,8 @@ export function Editor({
   onUnlinkOccurrence,
 }: {
   modal: NonNullable<EditorModalState>;
+  /** Households the person can add accounts to (owner or editor). */
+  accountHomes?: { id: string; name: string }[];
   ledger: Ledger;
   busy: boolean;
   demo?: boolean;
@@ -117,6 +120,8 @@ export function Editor({
     accItem?.type ?? "current",
   );
   const [offBudget, setOffBudget] = useState(accItem?.off_budget === true);
+  // New accounts only: "" = mine, otherwise the household that will own it.
+  const [accountHome, setAccountHome] = useState("");
   const [accountFormCurrency, setAccountFormCurrency] = useState<string>(() =>
     normalizeCurrencyCode(accItem?.currency),
   );
@@ -531,6 +536,9 @@ export function Editor({
           // on a database that does not have the column yet.
           ...(offBudget || accItem?.off_budget === true
             ? { off_budget: offBudget }
+            : {}),
+          ...(!item && accountHome
+            ? { household_id: accountHome, household_owned: true }
             : {}),
         };
         if (!value.name) throw new Error("Enter an account name.");
@@ -1439,6 +1447,52 @@ export function Editor({
                 </>
               )}
             </p>
+            {!item && accountHomes.length > 0 && (
+              <div className="field-block">
+                <span className="field-label">{uiText("Belongs to")}</span>
+                <div
+                  className="segmented full"
+                  role="group"
+                  aria-label={uiText("Belongs to")}
+                >
+                  <button
+                    type="button"
+                    aria-pressed={!accountHome}
+                    className={`segmented-btn ${!accountHome ? "active" : ""}`}
+                    onClick={() => setAccountHome("")}
+                  >
+                    {uiText("Just me")}
+                  </button>
+                  {accountHomes.map((h) => (
+                    <button
+                      key={h.id}
+                      type="button"
+                      aria-pressed={accountHome === h.id}
+                      className={`segmented-btn ${accountHome === h.id ? "active" : ""}`}
+                      onClick={() => setAccountHome(h.id)}
+                    >
+                      {h.name}
+                    </button>
+                  ))}
+                </div>
+                <p className="form-hint">
+                  {accountHome
+                    ? uiText(
+                        "A household account: every member can see it, owners and editors can use it, and it stays with the household if you leave.",
+                      )
+                    : uiText(
+                        "Private to you. You can share it with a household later.",
+                      )}
+                </p>
+              </div>
+            )}
+            {accItem?.household_owned && (
+              <p className="form-hint">
+                {uiText(
+                  "This account belongs to the household. It stays with the household if you leave.",
+                )}
+              </p>
+            )}
             <div className="field-block">
               <span className="field-label">{uiText("Budget")}</span>
               <div

@@ -151,7 +151,7 @@ import { HelpPage } from "./HelpPage";
 import { ContextualHelpSheet } from "./help/ContextualHelp";
 import { parseHelpDeepLink } from "./help/articles";
 import { RecommendedCategoriesModal } from "./RecommendedCategoriesChooser";
-import { userRoleInHousehold } from "./household";
+import { canEditHouseholdRole, userRoleInHousehold } from "./household";
 import { TourConsumer, TourProvider } from "./onboarding/TourEngine";
 import {
   EXISTING_USER_BANNER_TIP,
@@ -240,6 +240,10 @@ function App() {
     string | null
   >(null);
   const [recommendedCatOpen, setRecommendedCatOpen] = useState(false);
+  // Households this person can create accounts in (owner or editor).
+  const [accountHomes, setAccountHomes] = useState<
+    { id: string; name: string }[]
+  >([]);
   const [householdRole, setHouseholdRole] = useState<HouseholdRole | null>(
     null,
   );
@@ -677,6 +681,22 @@ function App() {
           else if (roles.includes("viewer")) resolvedRole = "viewer";
         }
         setHouseholdRole(resolvedRole);
+        setAccountHomes(
+          hhRes && hhRes.supported
+            ? hhRes.households
+                .filter((h) =>
+                  canEditHouseholdRole(
+                    userRoleInHousehold(
+                      hhRes.members,
+                      h.id,
+                      session.user.id,
+                      h.owner_id,
+                    ),
+                  ),
+                )
+                .map((h) => ({ id: h.id, name: h.name }))
+            : [],
+        );
 
         const localOnboarding = loadLocalOnboarding(appStorage, session.user.id);
         const init = initializeOnboardingForUser({
@@ -2671,6 +2691,7 @@ function App() {
     <>
       <QueueDock queue={queue} />
       <AppModals
+        accountHomes={accountHomes}
         demo={demo}
         session={session}
         ledger={ledger}

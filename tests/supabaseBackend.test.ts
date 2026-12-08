@@ -1030,3 +1030,28 @@ test("SupabaseBackend household roles: leave with successor, set role, remove, o
   await assert.rejects(() => f.backend.leaveHousehold("hh1"), /latest server update/);
   assert.ok(!calls.some((c) => c.startsWith("households:delete")));
 });
+
+test("SupabaseBackend gives a shared account to the household", async () => {
+  const f = createFixture((url, init, body) => {
+    if (url.pathname === "/auth/v1/token") return json(makeAuthPayload());
+    if (url.pathname === "/rest/v1/rpc/qadr_account_give_to_household") {
+      assert.deepEqual(body, { account_id: "acc9" });
+      return json({
+        id: "acc9",
+        name: "Joint card",
+        type: "credit_card",
+        opening_balance: 0,
+        opening_date: "2026-01-01",
+        color: "#1d5b48",
+        household_id: "hh1",
+        household_owned: true,
+        user_id: "11111111-1111-4111-8111-111111111111",
+      });
+    }
+    throw new Error(`Unhandled ${init.method ?? "GET"} ${url.pathname}`);
+  });
+  await f.backend.signIn("danish@example.test", "secret123");
+  const account = await f.backend.giveAccountToHousehold("acc9");
+  assert.equal(account.household_owned, true);
+  assert.equal(account.household_id, "hh1");
+});

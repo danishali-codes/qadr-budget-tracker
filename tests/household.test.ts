@@ -262,3 +262,27 @@ test("inviteDaysLeft and normalizeInviteEmail", () => {
   assert.equal(normalizeInviteEmail("   "), undefined);
   assert.throws(() => normalizeInviteEmail("not-an-email"), /valid email/);
 });
+
+test("normalizeRecord keeps household_owned only with a household", async () => {
+  const { normalizeRecord } = await import("../src/backendTypes.ts");
+  const base = {
+    id: "a1",
+    name: "Joint",
+    type: "current" as const,
+    opening_balance: 0,
+    opening_date: "2026-01-01",
+    color: "#1d5b48",
+  };
+  assert.equal(
+    normalizeRecord("accounts", { ...base, household_id: "hh1", household_owned: true }).household_owned,
+    true,
+  );
+  assert.equal(
+    "household_owned" in normalizeRecord("accounts", { ...base, household_owned: true }),
+    false,
+  );
+  assert.equal(
+    "household_owned" in normalizeRecord("accounts", { ...base, household_id: "hh1", household_owned: false }),
+    false,
+  );
+});

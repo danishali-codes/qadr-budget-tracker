@@ -436,6 +436,13 @@ export function TransactionsPanel({
             {showAccount && accountName && (
               <span className="tx-card-account">{accountName}</span>
             )}
+            {t.share_household_id && (
+              <span className="shared-badge">
+                {t.share_amount && t.share_amount !== t.amount
+                  ? uiText("Partly shared")
+                  : uiText("Shared")}
+              </span>
+            )}
             {sort.key !== "date" && (
               <span className="tx-card-date">
                 {t.date.slice(8, 10)}/{t.date.slice(5, 7)}/{t.date.slice(0, 4)}

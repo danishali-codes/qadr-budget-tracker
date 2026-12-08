@@ -250,3 +250,81 @@ export function openExpenses(
     .filter((e) => e.household_id === householdId && e.status === "open")
     .sort((a, b) => byDate(b, a));
 }
+
+/** How much of an expense is shared: all of it, half, or a typed amount. */
+export type SharePart = "all" | "half" | "custom";
+
+export function initialSharePart(
+  tx?: {
+    amount: number;
+    share_household_id?: string | null;
+    share_amount?: number | null;
+  } | null,
+): SharePart {
+  if (
+    !tx?.share_household_id ||
+    !tx.share_amount ||
+    tx.share_amount === tx.amount
+  ) {
+    return "all";
+  }
+  return tx.share_amount === Math.round(tx.amount / 2) ? "half" : "custom";
+}
+
+/** A category's automatic share for an account, if it has one. */
+export function categoryShareFor(
+  category:
+    | {
+        share_mode?: string;
+        share_household_id?: string | null;
+        share_percent?: number;
+        share_account_ids?: string[];
+      }
+    | undefined,
+  accountId: string,
+): { householdId: string; percent: number } | null {
+  if (
+    !category ||
+    category.share_mode !== "always" ||
+    !category.share_household_id
+  ) {
+    return null;
+  }
+  const only = category.share_account_ids ?? [];
+  if (only.length && !only.includes(accountId)) return null;
+  const pct = Math.trunc(Number(category.share_percent));
+  return {
+    householdId: category.share_household_id,
+    percent: pct >= 1 && pct <= 100 ? pct : 100,
+  };
+}
+
+/**
+ * The share fields to save on a transaction. Nothing is sent for an
+ * unshared expense that never was shared, so saving keeps working on a
+ * server without shared expenses.
+ */
+export function shareFields(
+  householdId: string,
+  part: SharePart,
+  amount: number,
+  customAmount: () => number,
+  wasShared: boolean,
+): { share_household_id?: string | null; share_amount?: number | null } {
+  if (!householdId) {
+    return wasShared ? { share_household_id: null, share_amount: null } : {};
+  }
+  const share =
+    part === "all"
+      ? amount
+      : part === "half"
+        ? Math.round(amount / 2)
+        : customAmount();
+  if (!Number.isFinite(share) || share <= 0) {
+    throw new Error("Enter the shared amount.");
+  }
+  if (share > amount) {
+    throw new Error("The shared part can't be more than the expense.");
+  }
+  return { share_household_id: householdId, share_amount: share };
+}

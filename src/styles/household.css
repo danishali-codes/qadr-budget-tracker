@@ -245,3 +245,54 @@
 .household-scope {
   margin-block-end: var(--sl-space-4);
 }
+
+/* Shared expenses (in each household card). */
+.shared-expenses {
+  display: grid;
+  gap: var(--sl-space-2);
+}
+.shared-balance {
+  display: grid;
+  gap: var(--sl-space-1);
+  padding-block: var(--sl-space-2);
+  padding-inline: var(--sl-space-3);
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface, #fff);
+}
+.shared-balance-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sl-space-2);
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.shared-balance-parts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--sl-space-1);
+  font-size: 12.5px;
+}
+.shared-balance-parts li {
+  display: flex;
+  align-items: center;
+  gap: var(--sl-space-2);
+}
+.shared-balance-parts li > span:first-child {
+  flex: 1;
+  color: var(--muted);
+}
+/* "All / Half / Custom" next to the custom amount in the transaction editor. */
+.share-part-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sl-space-2);
+  flex-wrap: wrap;
+  margin-block-start: var(--sl-space-2);
+}
+.share-part-row input {
+  max-inline-size: 10rem;
+}

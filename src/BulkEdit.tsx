@@ -1,3 +1,4 @@
+import { AccountOptions } from "./AccountOptions";
 import { translateText as uiText } from "./i18n";
 import { useMemo, useRef, useState, useEffect, type FormEvent } from "react";
 import {
@@ -298,11 +299,14 @@ export function BulkEdit({
                 {mixed("account_id") && (
                   <option value={KEEP}>{uiText("Keep each account")}</option>
                 )}
-                {ledger.accounts.map((a) => (
-                  <option value={a.id} key={a.id}>
-                    {a.name}
-                  </option>
-                ))}
+                <AccountOptions
+                  accounts={ledger.accounts}
+                  render={(a) => (
+                    <option value={a.id} key={a.id}>
+                      {a.name}
+                    </option>
+                  )}
+                />
               </select>
             </label>
             {showDestination ? (
@@ -328,11 +332,14 @@ export function BulkEdit({
                       {uiText("Choose account")}{" "}
                     </option>
                   )}
-                  {ledger.accounts.map((a) => (
-                    <option value={a.id} key={a.id}>
-                      {a.name}
-                    </option>
-                  ))}
+                  <AccountOptions
+                    accounts={ledger.accounts}
+                    render={(a) => (
+                      <option value={a.id} key={a.id}>
+                        {a.name}
+                      </option>
+                    )}
+                  />
                 </select>
               </label>
             ) : showCategory ? (

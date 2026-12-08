@@ -1,3 +1,4 @@
+import { sortByBudget } from "../offBudget";
 import { useMemo, useState, type ReactNode } from "react";
 import {
   ChevronLeft,
@@ -596,7 +597,7 @@ export function MobileHome({
             </button>
           </div>
           <div className="m-hscroll">
-            {ledger.accounts.map((acc) => {
+            {sortByBudget(ledger.accounts).map((acc) => {
               const bal = balance(acc, ledger.transactions);
               const accCurr = accountCurrency(acc);
               return (

@@ -1,3 +1,4 @@
+import { AccountOptions } from "./AccountOptions";
 import { translateText as uiText } from "./i18n";
 import { ImportProgress } from "./ImportProgress";
 import { confirmDialog } from "./dialogStore";
@@ -775,11 +776,14 @@ export function CsvImport({
                 onChange={(e) => change("account", e.target.value)}
               >
                 <option value="">{uiText("Choose account…")}</option>
-                {ledger.accounts.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name}
-                  </option>
-                ))}
+                <AccountOptions
+                  accounts={ledger.accounts}
+                  render={(a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.name}
+                    </option>
+                  )}
+                />
               </select>
             </label>
             <label>

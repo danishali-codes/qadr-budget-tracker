@@ -1,3 +1,4 @@
+import { AccountOptions } from "./AccountOptions";
 import { translateText as uiText } from "./i18n";
 import React, { useEffect, useMemo, useState } from "react";
 import {
@@ -659,11 +660,11 @@ export function TransactionsPanel({
           onChange={(e) => onAccountFilter(e.target.value)}
         >
           <option value="">{tr("tx.allAccounts")}</option>
-          {ledger.accounts.map((a) => (
+          <AccountOptions accounts={ledger.accounts} render={(a) => (
             <option key={a.id} value={a.id}>
               {a.name}
             </option>
-          ))}
+          )} />
         </select>
         <select
           aria-label={uiText("Filter type")}

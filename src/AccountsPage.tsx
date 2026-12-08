@@ -106,50 +106,11 @@ export function AccountsPage({
       </span>
     );
 
-  return (
-    <>
-      <div className="accounts-summary accounts-summary-bar">
-        <div style={{ display: "grid", gap: "4px" }}>
-          <span className="muted" style={{ fontSize: "0.85rem" }}>
-            {uiText("Total net balance")} ({repCurr})
-          </span>
-          <strong style={{ fontSize: "1.65rem", lineHeight: 1.15 }}>
-            {concealed(net, repCurr)}
-          </strong>
-          <small className="muted">
-            {uiText(
-              "Credit card debt is shown as a negative balance. Enter a negative balance for amounts you owe.",
-            )}
-          </small>
-          {offBudgetAccounts.length > 0 && (
-            <small className="muted">
-              {uiText("Off-budget accounts, not in this total:")}{" "}
-              <b>{concealed(offBudgetTotal, repCurr)}</b> (
-              {offBudgetAccounts.length})
-            </small>
-          )}
-        </div>
-        <div className="accounts-summary-actions">
-          {onOpenSmsAutoCapture && (
-            <button
-              type="button"
-              className="secondary"
-              onClick={() => onOpenSmsAutoCapture()}
-            >
-              <MessageSquareText size={16} /> {uiText("SMS Auto-Capture")}
-              {smsLinks.length > 0 ? ` (${smsLinks.length})` : ""}
-            </button>
-          )}
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => setDebtToolsOpen(true)}
-          >
-            <Calculator size={16} /> {uiText("Debt payoff planner")}{" "}
-          </button>
-        </div>
-      </div>
-      {density === "compact" ? (
+  const onBudgetAccounts = accounts.filter((a) => !isOffBudget(a));
+  // The on-budget list (with the empty state and "Add an account") or the
+  // off-budget list below it.
+  const renderList = (list: Account[], main: boolean) =>
+    density === "compact" ? (
         <section className="panel compact-list">
           <div className="compact-head accounts" aria-hidden>
             <span>{uiText("Account")}</span>
@@ -158,7 +119,7 @@ export function AccountsPage({
             <span className="num">{uiText("Balance")}</span>
             <span />
           </div>
-          {accounts.map((a) => {
+          {list.map((a) => {
             const value = balance(a, ledger.transactions);
             const accCurr = accountCurrency(a);
             const cardSummary =
@@ -255,7 +216,7 @@ export function AccountsPage({
               </div>
             );
           })}
-          {!ledger.accounts.length && (
+          {main && !ledger.accounts.length && (
             <Empty
               title={uiText("No accounts yet")}
               text="Add a current, savings, credit card or cash account."
@@ -264,7 +225,7 @@ export function AccountsPage({
         </section>
       ) : (
         <div className="account-grid full">
-          {accounts.map((a) => {
+          {list.map((a) => {
             const value = balance(a, ledger.transactions);
             const accCurr = accountCurrency(a);
             const linked = smsLinks.filter((l) => l.account_id === a.id);
@@ -408,6 +369,7 @@ export function AccountsPage({
               </article>
             );
           })}
+          {main && (
           <button
             className="add-account-card"
             onClick={() => onOpenModal({ kind: "account" })}
@@ -418,7 +380,65 @@ export function AccountsPage({
             <b>{uiText("Add an account")}</b>
             <small>{uiText("Current, savings, credit card or cash")}</small>
           </button>
+          )}
         </div>
+      );
+
+  return (
+    <>
+      <div className="accounts-summary accounts-summary-bar">
+        <div style={{ display: "grid", gap: "4px" }}>
+          <span className="muted" style={{ fontSize: "0.85rem" }}>
+            {uiText("Total net balance")} ({repCurr})
+          </span>
+          <strong style={{ fontSize: "1.65rem", lineHeight: 1.15 }}>
+            {concealed(net, repCurr)}
+          </strong>
+          <small className="muted">
+            {uiText(
+              "Credit card debt is shown as a negative balance. Enter a negative balance for amounts you owe.",
+            )}
+          </small>
+          {offBudgetAccounts.length > 0 && (
+            <small className="muted">
+              {uiText("Off-budget accounts, not in this total:")}{" "}
+              <b>{concealed(offBudgetTotal, repCurr)}</b> (
+              {offBudgetAccounts.length})
+            </small>
+          )}
+        </div>
+        <div className="accounts-summary-actions">
+          {onOpenSmsAutoCapture && (
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => onOpenSmsAutoCapture()}
+            >
+              <MessageSquareText size={16} /> {uiText("SMS Auto-Capture")}
+              {smsLinks.length > 0 ? ` (${smsLinks.length})` : ""}
+            </button>
+          )}
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => setDebtToolsOpen(true)}
+          >
+            <Calculator size={16} /> {uiText("Debt payoff planner")}{" "}
+          </button>
+        </div>
+      </div>
+      {renderList(onBudgetAccounts, true)}
+      {offBudgetAccounts.length > 0 && (
+        <>
+          <div className="accounts-section-head">
+            <h2>{uiText("Off budget")}</h2>
+            <span className="muted">
+              {uiText("Not in net worth, totals or reports")} ·{" "}
+              {concealed(offBudgetTotal, repCurr)}
+            </span>
+          </div>
+          {renderList(offBudgetAccounts, false)}
+        </>
       )}
       {actionAccount && (
         <AccountActionSheet name={actionAccount.name} description={ACCOUNT_TYPES[actionAccount.type]}

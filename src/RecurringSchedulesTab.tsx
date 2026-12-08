@@ -1,3 +1,4 @@
+import { AccountOptions } from "./AccountOptions";
 import { translateText as uiText } from "./i18n";
 import { useMemo, useState } from "react";
 import {
@@ -181,11 +182,14 @@ export function RecurringSchedulesTab({
           onChange={(e) => setAccountFilter(e.target.value)}
         >
           <option value="">{uiText("All accounts")}</option>
-          {ledger.accounts.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.name}
-            </option>
-          ))}
+          <AccountOptions
+            accounts={ledger.accounts}
+            render={(a) => (
+              <option key={a.id} value={a.id}>
+                {a.name}
+              </option>
+            )}
+          />
         </select>
         <select
           aria-label={uiText("Filter recurring type")}

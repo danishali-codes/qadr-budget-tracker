@@ -1184,4 +1184,16 @@ export const ARABIC_UI: Record<string, string> = {
     "يتحدث الحسابان معاً. لا تُحتسب التحويلات ضمن الدخل والمصروفات.",
   "Enter what the receiving account actually got. Both accounts update together, and transfers are left out of income and expenses.":
     "أدخل المبلغ الذي استلمه الحساب فعلياً. يتحدث الحسابان معاً، ولا تُحتسب التحويلات ضمن الدخل والمصروفات.",
+  "Repeated in this file": "مكرر في هذا الملف",
+  "Already in this account": "موجود مسبقاً في هذا الحساب",
+  "Already recorded in another account": "مسجل مسبقاً في حساب آخر",
+  "Transfer already recorded in another account": "تحويل مسجل مسبقاً في حساب آخر",
+  "Include rows repeated in this file (same date, amount and payee, e.g. two identical purchases)":
+    "تضمين الصفوف المكررة في هذا الملف (نفس التاريخ والمبلغ والمستفيد، مثل عمليتي شراء متطابقتين)",
+  "Include rows already in this account (same date, amount and payee)":
+    "تضمين الصفوف الموجودة مسبقاً في هذا الحساب (نفس التاريخ والمبلغ والمستفيد)",
+  "Include transfers already recorded from another account (not recommended, this counts the money twice)":
+    "تضمين التحويلات المسجلة مسبقاً من حساب آخر (غير مستحسن، يحتسب المبلغ مرتين)",
+  "Possible duplicates are left out unless you include them. Choose each kind separately:":
+    "تُستبعد التكرارات المحتملة ما لم تضمّنها. اختر كل نوع على حدة:",
 };

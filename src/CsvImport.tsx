@@ -5,10 +5,11 @@ import type { Category } from "./domain";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { validateTransaction, type Ledger } from "./domain";
 import {
+  duplicateTracker,
   parseCsv,
   previewCsv,
-  transactionKey,
   type CsvOptions,
+  type DuplicateKind,
   type ImportTransaction,
 } from "./csv";
 import { applyRules } from "./rules";
@@ -78,7 +79,9 @@ export function CsvImport({
     [done, setDone] = useState(false),
     [total, setTotal] = useState(0),
     [excluded, setExcluded] = useState<Set<number>>(new Set()),
-    [includeDuplicates, setIncludeDuplicates] = useState(false),
+    [includeDuplicates, setIncludeDuplicates] = useState<
+      Record<DuplicateKind, boolean>
+    >({ file: false, account: false, transfer: false }),
     [decisions, setDecisions] = useState<Map<number, TransferDecision>>(
       new Map(),
     ),
@@ -229,7 +232,7 @@ export function CsvImport({
     const recorded = new Set(
       applied.filter((m) => m.kind === "recorded").map((m) => m.index),
     );
-    const seen = new Set(ledger.transactions.map(transactionKey));
+    const duplicateOf = duplicateTracker(ledger.transactions);
     return basePreview.map((r) => {
       const m = appliedByIndex.get(r.index);
       let next = r;
@@ -251,15 +254,20 @@ export function CsvImport({
             ...r,
             transaction: null,
             duplicate: false,
+            duplicateKind: null,
             error: e instanceof Error ? e.message : "Invalid row.",
           };
         }
       }
       if (!next.transaction) return next;
-      const key = transactionKey(next.transaction);
-      const duplicate = recorded.has(r.index) || seen.has(key);
-      seen.add(key);
-      return duplicate === next.duplicate ? next : { ...next, duplicate };
+      const found = duplicateOf(next.transaction);
+      // A transfer already recorded from the other account's statement.
+      const duplicateKind: DuplicateKind | null = recorded.has(r.index)
+        ? "transfer"
+        : found;
+      return duplicateKind === next.duplicateKind
+        ? next
+        : { ...next, duplicate: duplicateKind !== null, duplicateKind };
     });
   }, [basePreview, applied, appliedByIndex, options.account, ledger]);
   const pendingMatches = useMemo(
@@ -517,6 +525,8 @@ export function CsvImport({
       setCreatingAll(false);
     }
   }
+  const skippedDuplicate = (r: (typeof preview)[number]) =>
+    !!r.duplicateKind && !includeDuplicates[r.duplicateKind];
   const visible = preview.filter(
     (r) =>
       filter === "all" ||
@@ -524,17 +534,16 @@ export function CsvImport({
         ? !!r.error
         : filter === "transfers"
           ? matchByIndex.has(r.index)
-          : filter === "duplicates"
-            ? r.duplicate
+          : filter.startsWith("duplicates")
+            ? filter === "duplicates"
+              ? !!r.duplicateKind
+              : filter === `duplicates:${r.duplicateKind}`
             : !!r.transaction &&
               !excluded.has(r.index) &&
-              (!r.duplicate || includeDuplicates)),
+              !skippedDuplicate(r)),
   );
   const selected = preview.filter(
-    (r) =>
-      r.transaction &&
-      !excluded.has(r.index) &&
-      (!r.duplicate || includeDuplicates),
+    (r) => r.transaction && !excluded.has(r.index) && !skippedDuplicate(r),
   );
   function change<K extends keyof CsvOptions>(key: K, value: CsvOptions[K]) {
     setOptions((o) => ({

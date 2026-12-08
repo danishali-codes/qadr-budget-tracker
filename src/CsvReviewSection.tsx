@@ -1,9 +1,39 @@
 import { translateText as uiText } from "./i18n";
 import { money, plural, type Account, type Ledger } from "./domain";
-import type { CsvOptions, ImportTransaction, previewCsv } from "./csv";
+import {
+  DUPLICATE_KINDS,
+  type CsvOptions,
+  type DuplicateKind,
+  type ImportTransaction,
+  type previewCsv,
+} from "./csv";
 import type { TransferDecision, TransferMatch } from "./transferMatch";
 
 type CsvPreviewRow = ReturnType<typeof previewCsv>[number];
+
+const DUPLICATE_LABELS: Record<
+  DuplicateKind,
+  { option: string; include: string; status: string }
+> = {
+  file: {
+    option: "Repeated in this file",
+    include:
+      "Include rows repeated in this file (same date, amount and payee, e.g. two identical purchases)",
+    status: "Repeated in this file",
+  },
+  account: {
+    option: "Already in this account",
+    include:
+      "Include rows already in this account (same date, amount and payee)",
+    status: "Already in this account",
+  },
+  transfer: {
+    option: "Already recorded in another account",
+    include:
+      "Include transfers already recorded from another account (not recommended, this counts the money twice)",
+    status: "Transfer already recorded in another account",
+  },
+};
 
 function transferSummary(applied: TransferMatch[]): string {
   const count = (kind: TransferMatch["kind"]) =>
@@ -14,7 +44,7 @@ function transferSummary(applied: TransferMatch[]): string {
     count("pair") &&
       `${plural(count("pair"), "row completes a transfer", "rows complete transfers")} with an entry already in another account (that entry becomes the transfer, no new row)`,
     count("recorded") &&
-      `${plural(count("recorded"), "row is already recorded as a transfer and skipped", "rows are already recorded as transfers and skipped")} as duplicates`,
+      `${plural(count("recorded"), "row is already recorded as a transfer and skipped", "rows are already recorded as transfers and skipped")} (you can still include them below)`,
   ].filter(Boolean);
   return parts.length
     ? `${parts.join("; ")}.`
@@ -63,7 +93,7 @@ export function CsvReviewSection({
   visible: CsvPreviewRow[];
   selected: CsvPreviewRow[];
   filter: string;
-  includeDuplicates: boolean;
+  includeDuplicates: Record<DuplicateKind, boolean>;
   excluded: Set<number>;
   matches: TransferMatch[];
   matchRows: Map<number, ImportTransaction>;
@@ -76,12 +106,24 @@ export function CsvReviewSection({
   matchLabel: (m: TransferMatch) => string;
   onDecide: (indexes: number[], decision: TransferDecision) => void;
   onSetFilter: (filter: string) => void;
-  onSetIncludeDuplicates: (checked: boolean) => void;
+  onSetIncludeDuplicates: (next: Record<DuplicateKind, boolean>) => void;
   onToggleExcluded: (index: number, checked: boolean) => void;
   onChangeTransfers: (next: Record<number, string>) => void;
 }) {
   const invalidCount = preview.filter((r) => r.error).length;
-  const duplicateCount = preview.filter((r) => r.duplicate).length;
+  const duplicateCounts = Object.fromEntries(
+    DUPLICATE_KINDS.map((kind) => [
+      kind,
+      preview.filter((r) => r.duplicateKind === kind).length,
+    ]),
+  ) as Record<DuplicateKind, number>;
+  const duplicateCount = DUPLICATE_KINDS.reduce(
+    (sum, kind) => sum + duplicateCounts[kind],
+    0,
+  );
+  const presentKinds = DUPLICATE_KINDS.filter((k) => duplicateCounts[k] > 0);
+  const skipped = (r: CsvPreviewRow) =>
+    !!r.duplicateKind && !includeDuplicates[r.duplicateKind];
 
   return (
     <>
@@ -183,19 +225,38 @@ export function CsvReviewSection({
           <p>
             {selected.length} {uiText("selected ·")} {invalidCount}{" "}
             {uiText("invalid ·")} {duplicateCount}{" "}
-            {uiText("possible duplicates")}{" "}
+            {uiText("possible duplicates")}
+            {presentKinds.length > 0 &&
+              ` (${presentKinds
+                .map(
+                  (k) =>
+                    `${duplicateCounts[k]} ${uiText(DUPLICATE_LABELS[k].option).toLowerCase()}`,
+                )
+                .join(", ")})`}{" "}
           </p>
-          <label className="csv-check">
-            <input
-              type="checkbox"
-              disabled={busy || done}
-              checked={includeDuplicates}
-              onChange={(e) => onSetIncludeDuplicates(e.target.checked)}
-            />{" "}
-            {uiText(
-              "Include possible duplicates (same account, date, amount and payee)",
-            )}{" "}
-          </label>
+          {presentKinds.length > 0 && (
+            <p className="muted small">
+              {uiText(
+                "Possible duplicates are left out unless you include them. Choose each kind separately:",
+              )}
+            </p>
+          )}
+          {presentKinds.map((kind) => (
+            <label className="csv-check" key={kind}>
+              <input
+                type="checkbox"
+                disabled={busy || done}
+                checked={includeDuplicates[kind]}
+                onChange={(e) =>
+                  onSetIncludeDuplicates({
+                    ...includeDuplicates,
+                    [kind]: e.target.checked,
+                  })
+                }
+              />{" "}
+              {uiText(DUPLICATE_LABELS[kind].include)} ({duplicateCounts[kind]})
+            </label>
+          ))}
           <label>
             {" "}
             {uiText("Show rows")}{" "}
@@ -216,6 +277,13 @@ export function CsvReviewSection({
                 {uiText("Possible duplicates (")}
                 {duplicateCount})
               </option>
+              {presentKinds.map((kind) => (
+                <option key={kind} value={`duplicates:${kind}`}>
+                  {"  · "}
+                  {uiText(DUPLICATE_LABELS[kind].option)} (
+                  {duplicateCounts[kind]})
+                </option>
+              ))}
               <option value="selected">
                 {uiText("Selected (")}
                 {selected.length})
@@ -253,12 +321,12 @@ export function CsvReviewSection({
                           busy ||
                           done ||
                           !r.transaction ||
-                          (r.duplicate && !includeDuplicates)
+                          skipped(r)
                         }
                         checked={
                           !!r.transaction &&
                           !excluded.has(r.index) &&
-                          (!r.duplicate || includeDuplicates)
+                          !skipped(r)
                         }
                         onChange={(e) =>
                           onToggleExcluded(r.index, e.target.checked)
@@ -349,8 +417,8 @@ export function CsvReviewSection({
                               {uiText("Confirm")}{" "}
                             </button>
                           </>
-                        ) : r.duplicate ? (
-                          "Possible duplicate"
+                        ) : r.duplicateKind ? (
+                          uiText(DUPLICATE_LABELS[r.duplicateKind].status)
                         ) : (
                           "Ready"
                         ))}

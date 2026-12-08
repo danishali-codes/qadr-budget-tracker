@@ -12,6 +12,8 @@ import {
   Tags,
   Target,
   Wallet,
+  HandCoins,
+  UserCog,
 } from "lucide-react";
 import { backend, type Session } from "./client";
 import { emptyLedger, type Ledger } from "./domain";
@@ -34,6 +36,13 @@ const NAV_GROUPS = [
     { name: "Goals", icon: Target, tourId: "nav-goals" },
     { name: "Net Worth", icon: Landmark, tourId: "nav-net-worth" },
     { name: "Categories", icon: Tags, tourId: "nav-categories" },
+  ] },
+  { label: "web.household", items: [
+    { name: "Household", icon: HandCoins, tourId: "nav-household" },
+    { name: "Household accounts", icon: Wallet, tourId: "nav-household-accounts" },
+    { name: "Household budgets", icon: PiggyBank, tourId: "nav-household-budgets" },
+    { name: "Household categories", icon: Tags, tourId: "nav-household-categories" },
+    { name: "Household members", icon: UserCog, tourId: "nav-household-members" },
   ] },
 ] as const;
 
@@ -94,7 +103,9 @@ export function Sidebar({
                 onClick={() => onNavigate(name)}
               >
                 <Icon size={18} aria-hidden />
-                {t(webPageLabelKey(name))}
+                {name === "Household"
+                  ? t("web.sharedExpenses")
+                  : t(webPageLabelKey(name))}
                 {name === "Inbox" && inboxCount > 0 && (
                   <span className="web-nav-badge">{inboxCount}</span>
                 )}

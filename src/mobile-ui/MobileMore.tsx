@@ -19,6 +19,7 @@ import {
   Settings as SettingsIcon,
   Sun,
   Tags,
+  Users,
   Target,
   Upload,
   Wallet,
@@ -425,6 +426,20 @@ export function MobileMore({
           </span>
         </button>
 
+        <button
+          type="button"
+          className="m-pref-row"
+          onClick={() => onNavigate("Household")}
+        >
+          <span className="m-pref-left">
+            <Users size={16} />
+            <span>{uiText("Household")}</span>
+          </span>
+          <span className="m-pref-right">
+            <ChevronRight size={15} className="rtl-flip" />
+          </span>
+        </button>
+
         <button type="button" className="m-pref-row" onClick={onOpenRules}>
           <span className="m-pref-left">
             <Wand2 size={16} />
@@ -487,7 +502,7 @@ export function MobileMore({
         <button type="button" className="m-pref-row" onClick={onOpenSettings}>
           <span className="m-pref-left">
             <SettingsIcon size={16} />
-            <span>{uiText("Settings, Backup & Household")}</span>
+            <span>{uiText("Settings & Backup")}</span>
           </span>
           <span className="m-pref-right">
             <ChevronRight size={15} className="rtl-flip" />

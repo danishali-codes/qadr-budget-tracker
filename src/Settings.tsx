@@ -48,7 +48,6 @@ export function SettingsDialog({
   onSaveUserSettings,
   security,
   notifications,
-  household,
   smsSection,
   dataBackup,
 }: {
@@ -71,7 +70,6 @@ export function SettingsDialog({
   onSaveUserSettings?: (next: UserSettings) => void;
   security?: ReactNode;
   notifications?: ReactNode;
-  household?: ReactNode;
   smsSection?: ReactNode;
   dataBackup?: ReactNode;
 }) {
@@ -323,7 +321,6 @@ export function SettingsDialog({
       </fieldset>
       {security}
       {notifications}
-      {household}
       {onOpenRules && (
         <div className="settings-danger">
           <div>

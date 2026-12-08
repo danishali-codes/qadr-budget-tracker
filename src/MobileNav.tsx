@@ -15,6 +15,7 @@ import {
   Tags,
   Target,
   User,
+  Users,
   Wallet,
   Wand2,
   X,
@@ -38,6 +39,7 @@ const MORE_PAGES = [
   { name: "Net Worth", icon: Landmark },
   { name: "Budgets", icon: PiggyBank },
   { name: "Categories", icon: Tags },
+  { name: "Household", icon: Users },
 ] as const;
 
 const MORE_PAGE_SET = new Set<string>(MORE_PAGES.map((p) => p.name));

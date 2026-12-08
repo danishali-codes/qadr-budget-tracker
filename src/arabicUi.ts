@@ -1198,6 +1198,7 @@ export const ARABIC_UI: Record<string, string> = {
     "تُستبعد التكرارات المحتملة ما لم تضمّنها. اختر كل نوع على حدة:",
   "On budget": "ضمن الميزانية",
   "Off budget": "خارج الميزانية",
+  "Not in net worth, totals or reports": "غير محسوبة في صافي الثروة والإجماليات والتقارير",
   "Left out of net worth, totals and reports": "مستبعد من صافي الثروة والإجماليات والتقارير",
   "Off-budget accounts, not in this total:": "حسابات خارج الميزانية، غير محتسبة في هذا الإجمالي:",
   "Counts in net worth, totals, spending, budgets and reports.":

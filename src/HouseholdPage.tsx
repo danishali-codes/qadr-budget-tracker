@@ -1,0 +1,179 @@
+import { backend, type Session } from "./client";
+import type { Ledger } from "./domain";
+import { HouseholdSettings, type HouseholdSection } from "./HouseholdSettings";
+
+/** The pages under Household in the sidebar: one part of the household each. */
+export const HOUSEHOLD_PAGES: { name: string; section: HouseholdSection }[] = [
+  { name: "Household", section: "expenses" },
+  { name: "Household accounts", section: "accounts" },
+  { name: "Household budgets", section: "budgets" },
+  { name: "Household categories", section: "categories" },
+  { name: "Household members", section: "members" },
+];
+
+export function householdSectionFor(
+  page: string,
+): HouseholdSection | undefined {
+  return HOUSEHOLD_PAGES.find((p) => p.name === page)?.section;
+}
+
+export function HouseholdPage({
+  section,
+  demo,
+  session,
+  ledger,
+  setLedger,
+  busy,
+  load,
+  onOpenBudgets,
+}: {
+  /** Unset shows every part (the mobile app has one Household page). */
+  section?: HouseholdSection;
+  demo: boolean;
+  session: Session | null;
+  ledger: Ledger;
+  setLedger: (l: Ledger) => void;
+  busy?: boolean;
+  load: () => Promise<void>;
+  onOpenBudgets?: (householdId: string) => void;
+}) {
+  return (
+    <section className="panel household-page">
+      <div className="panel-body">
+        <HouseholdSettings
+          section={section}
+          onOpenBudgets={onOpenBudgets}
+          demo={demo}
+          userId={session?.user.id}
+          userEmail={session?.user.email}
+          accounts={ledger.accounts}
+          budgets={ledger.budgets ?? []}
+          categories={ledger.categories}
+          busy={busy}
+          onLoadHouseholds={
+            !demo && backend ? () => backend!.loadHouseholds() : undefined
+          }
+          onCreateHousehold={
+            !demo && backend
+              ? (name) => backend!.createHousehold(name)
+              : undefined
+          }
+          onCreateInvite={
+            !demo && backend
+              ? (householdId, role, inviteEmail) =>
+                  backend!.createHouseholdInvite(householdId, role, inviteEmail)
+              : undefined
+          }
+          onJoinHousehold={
+            !demo && backend
+              ? (code) => backend!.joinHouseholdByCode(code)
+              : undefined
+          }
+          onLeaveHousehold={
+            !demo && backend
+              ? (householdId, successorMemberId) =>
+                  backend!.leaveHousehold(householdId, successorMemberId)
+              : undefined
+          }
+          onDeleteHousehold={
+            !demo && backend
+              ? (householdId) => backend!.remove("households", householdId)
+              : undefined
+          }
+          onSetMemberRole={
+            !demo && backend?.setHouseholdMemberRole
+              ? (memberId, role) =>
+                  backend!.setHouseholdMemberRole!(memberId, role)
+              : undefined
+          }
+          onRemoveMember={
+            !demo && backend
+              ? (memberId) => backend!.removeHouseholdMember(memberId)
+              : undefined
+          }
+          onToggleCategoryShare={async (id, household_id) => {
+            if (demo) {
+              setLedger({
+                ...ledger,
+                categories: ledger.categories.map((c) =>
+                  c.id === id ? { ...c, household_id } : c,
+                ),
+              });
+              return;
+            }
+            if (!backend) return;
+            await backend.save("categories", { household_id }, id);
+            await load();
+          }}
+          onToggleAccountShare={async (accountId, householdId) => {
+            if (demo) {
+              setLedger({
+                ...ledger,
+                accounts: ledger.accounts.map((a) =>
+                  a.id === accountId ? { ...a, household_id: householdId } : a,
+                ),
+              });
+              return;
+            }
+            if (!backend) return;
+            await backend.shareAccountWithHousehold(accountId, householdId);
+            await load();
+          }}
+          onGiveAccountToHousehold={
+            demo
+              ? async (accountId) =>
+                  setLedger({
+                    ...ledger,
+                    accounts: ledger.accounts.map((a) =>
+                      a.id === accountId ? { ...a, household_owned: true } : a,
+                    ),
+                  })
+              : backend?.giveAccountToHousehold
+                ? async (accountId) => {
+                    await backend!.giveAccountToHousehold!(accountId);
+                    await load();
+                  }
+                : undefined
+          }
+          onToggleBudgetShare={async (budgetId, householdId) => {
+            if (demo) {
+              setLedger({
+                ...ledger,
+                budgets: (ledger.budgets ?? []).map((b) =>
+                  b.id === budgetId ? { ...b, household_id: householdId } : b,
+                ),
+              });
+              return;
+            }
+            if (!backend) return;
+            await backend.shareBudgetWithHousehold(budgetId, householdId);
+            await load();
+          }}
+          onReloadLedger={!demo && backend ? load : undefined}
+          onLoadSharedExpenses={
+            !demo && backend?.loadSharedExpenses
+              ? () => backend!.loadSharedExpenses!()
+              : undefined
+          }
+          onSettle={
+            !demo && backend?.settleHousehold
+              ? async (input) => {
+                  await backend!.settleHousehold!(input);
+                }
+              : undefined
+          }
+          onDeleteSettlement={
+            !demo && backend?.deleteHouseholdSettlement
+              ? (id) => backend!.deleteHouseholdSettlement!(id)
+              : undefined
+          }
+          onSetSettleMode={
+            !demo && backend?.setHouseholdSettleMode
+              ? (id, mode) => backend!.setHouseholdSettleMode!(id, mode)
+              : undefined
+          }
+        />
+      </div>
+    </section>
+  );
+}

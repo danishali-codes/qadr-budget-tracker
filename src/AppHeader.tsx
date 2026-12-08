@@ -169,7 +169,7 @@ export function AppPageHeader({
           <h1>{title}</h1>
           <p>{subtitle}</p>
         </div>
-        {page !== "Profile" && page !== "Help" && (
+        {page !== "Profile" && page !== "Help" && !page.startsWith("Household") && (
           <button
             className="primary"
             data-tour={page === "Accounts" ? "accounts-add" : undefined}

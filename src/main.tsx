@@ -90,6 +90,7 @@ import { Sidebar } from "./Sidebar";
 import { MobileNav } from "./MobileNav";
 import { AppModals } from "./AppModals";
 import { AppPageHeader, AppTopbar } from "./AppHeader";
+import { HouseholdPage, householdSectionFor } from "./HouseholdPage";
 import { pendingCapturedAlerts } from "./captureAlerts";
 import type { ImportTransaction } from "./csv";
 import type { CapturedAlert, EncryptedSmsClusterRecord } from "./domain";
@@ -2689,6 +2690,25 @@ function App() {
             onManageBudgets={() => setPage("Budgets")}
           />
         </Suspense>
+      )}
+      {(page === "Household" || householdSectionFor(page)) && (
+        <HouseholdPage
+          section={apkMobile ? undefined : householdSectionFor(page)}
+          demo={demo}
+          session={session}
+          ledger={ledger}
+          setLedger={setLedger}
+          busy={busy}
+          load={load}
+          onOpenBudgets={
+            demo || apkMobile
+              ? undefined
+              : (householdId) => {
+                  changeScope(householdId);
+                  navigatePage("Budgets");
+                }
+          }
+        />
       )}
       {page === "Categories" && (
         <CategoriesPage

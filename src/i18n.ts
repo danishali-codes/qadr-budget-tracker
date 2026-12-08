@@ -47,6 +47,8 @@ const en = {
   "web.insights": "Insights",
   "web.navigation": "Workspace navigation",
   "web.planning": "Planning",
+  "web.household": "Household",
+  "web.sharedExpenses": "Shared expenses",
   "web.reviewQueue": "Review queue",
   "web.reviewMessages": "Review bank messages",
   "web.reviewCount": "{count} to review",
@@ -80,6 +82,11 @@ const en = {
   "nav.Accounts": "Accounts",
   "nav.Categories": "Categories",
   "nav.Profile": "Profile",
+  "nav.Household": "Household",
+  "nav.Household accounts": "Joint accounts",
+  "nav.Household budgets": "Shared budgets",
+  "nav.Household categories": "Shared categories",
+  "nav.Household members": "Members",
 
   // Page Titles & Subtitles
   "header.eyebrow": "YOUR MONEY, IN VIEW",
@@ -104,6 +111,16 @@ const en = {
     "Organize your money in a way that makes sense to you.",
   "header.subtitle.Profile":
     "Personalize your photo, display name, and workspace identity.",
+  "header.subtitle.Household":
+    "What the household owes, who paid, and settling up.",
+  "header.subtitle.Household accounts":
+    "Accounts you share with the household or hand over to it.",
+  "header.subtitle.Household budgets":
+    "Budgets the whole household plans with.",
+  "header.subtitle.Household categories":
+    "Categories everyone in the household can use.",
+  "header.subtitle.Household members":
+    "Who is in the household, their roles, and invites.",
 
   // Primary Action Buttons
   "action.addTransaction": "Add transaction",
@@ -334,6 +351,8 @@ const ar: Record<TranslationKey, string> = {
   "web.insights": "التحليلات",
   "web.navigation": "التنقل في مساحة العمل",
   "web.planning": "التخطيط",
+  "web.household": "الأسرة",
+  "web.sharedExpenses": "المصاريف المشتركة",
   "web.reviewQueue": "قائمة المراجعة",
   "web.reviewMessages": "راجع رسائل البنك",
   "web.reviewCount": "{count} للمراجعة",
@@ -367,6 +386,11 @@ const ar: Record<TranslationKey, string> = {
   "nav.Accounts": "الحسابات",
   "nav.Categories": "الفئات",
   "nav.Profile": "الملف الشخصي",
+  "nav.Household": "الأسرة",
+  "nav.Household accounts": "الحسابات المشتركة",
+  "nav.Household budgets": "الميزانيات المشتركة",
+  "nav.Household categories": "الفئات المشتركة",
+  "nav.Household members": "الأعضاء",
 
   // Page Titles & Subtitles
   "header.eyebrow": "أموالك في متناول نظرك",
@@ -385,6 +409,11 @@ const ar: Record<TranslationKey, string> = {
   "header.subtitle.Accounts": "كل حساباتك في مكان واحد لترى وضعك المالي بوضوح.",
   "header.subtitle.Categories": "نظّم أموالك بالطريقة التي تناسبك.",
   "header.subtitle.Profile": "خصّص صورتك واسمك وهوية مساحتك المالية.",
+  "header.subtitle.Household": "ما تدين به الأسرة، ومن دفع، وتسوية الحساب.",
+  "header.subtitle.Household accounts": "الحسابات التي تشاركها مع الأسرة أو تسلّمها لها.",
+  "header.subtitle.Household budgets": "الميزانيات التي تخطط بها الأسرة كلها.",
+  "header.subtitle.Household categories": "الفئات التي يمكن لكل أفراد الأسرة استخدامها.",
+  "header.subtitle.Household members": "من في الأسرة، وأدوارهم، والدعوات.",
 
   // Primary Action Buttons
   "action.addTransaction": "إضافة معاملة",

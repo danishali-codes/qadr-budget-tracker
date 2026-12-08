@@ -40,6 +40,9 @@ import {
 
 const demoStore = createDemoHouseholdState();
 
+export type HouseholdSection =
+  "expenses" | "members" | "accounts" | "budgets" | "categories";
+
 export function HouseholdSettings({
   demo,
   userId,
@@ -65,7 +68,13 @@ export function HouseholdSettings({
   onSettle,
   onDeleteSettlement,
   onSetSettleMode,
+  section,
+  onOpenBudgets,
 }: {
+  /** Show one part only (a page of the Household section); all parts when unset. */
+  section?: HouseholdSection;
+  /** Opens the Budgets page showing this household's budgets. */
+  onOpenBudgets?: (householdId: string) => void;
   demo: boolean;
   userId?: string;
   userEmail?: string;
@@ -194,6 +203,7 @@ export function HouseholdSettings({
   }, [refreshShared]);
 
   const disabled = Boolean(busy || loading || working || !supported);
+  const show = (part: HouseholdSection) => !section || section === part;
   const categoryById = new Map(categories.map((c) => [c.id, c]));
 
   async function handleCreateHousehold(e: React.FormEvent) {
@@ -599,21 +609,35 @@ export function HouseholdSettings({
   return (
     <section
       className="household-settings"
-      aria-labelledby="household-settings-title"
+      aria-labelledby={
+        !section || households.length === 0
+          ? "household-settings-title"
+          : undefined
+      }
+      aria-label={
+        section && households.length > 0 ? uiText("Household") : undefined
+      }
     >
-      <div className="household-head">
-        <div>
-          <h3 id="household-settings-title">
-            <Users size={15} /> {uiText("Household sharing")}{" "}
-          </h3>
-          <p className="muted small">
-            {" "}
-            {uiText(
-              "Share selected accounts and budgets with a partner or family while keeping your other accounts private.",
-            )}{" "}
-          </p>
+      {(!section || households.length === 0) && (
+        <div className="household-head">
+          <div>
+            <h3
+              id="household-settings-title"
+              className={section ? "sr-only" : undefined}
+            >
+              <Users size={15} /> {uiText("Household sharing")}{" "}
+            </h3>
+            {(!section || households.length === 0) && (
+              <p className="muted small">
+                {" "}
+                {uiText(
+                  "Share selected accounts and budgets with a partner or family while keeping your other accounts private.",
+                )}{" "}
+              </p>
+            )}
+          </div>
         </div>
-      </div>
+      )}
 
       {!supported && (
         <p className="muted small">
@@ -662,29 +686,31 @@ export function HouseholdSettings({
                     </span>
                   )}
                 </div>
-                <div className="household-card-actions">
-                  <button
-                    type="button"
-                    className="secondary"
-                    disabled={disabled || leavingId === hh.id}
-                    onClick={() => startLeave(hh)}
-                  >
-                    <LogOut size={14} /> {uiText("Leave household")}
-                  </button>
-                  {isOwner && (demo || onDeleteHousehold) && (
+                {show("members") && (
+                  <div className="household-card-actions">
                     <button
                       type="button"
-                      className="secondary danger"
-                      disabled={disabled}
-                      onClick={() => handleDeleteHousehold(hh)}
+                      className="secondary"
+                      disabled={disabled || leavingId === hh.id}
+                      onClick={() => startLeave(hh)}
                     >
-                      <Trash2 size={14} /> {uiText("Delete household")}
+                      <LogOut size={14} /> {uiText("Leave household")}
                     </button>
-                  )}
-                </div>
+                    {isOwner && (demo || onDeleteHousehold) && (
+                      <button
+                        type="button"
+                        className="secondary danger"
+                        disabled={disabled}
+                        onClick={() => handleDeleteHousehold(hh)}
+                      >
+                        <Trash2 size={14} /> {uiText("Delete household")}
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
 
-              {leavingId === hh.id && (
+              {show("members") && leavingId === hh.id && (
                 <div
                   className="household-leave-panel"
                   role="group"
@@ -732,99 +758,104 @@ export function HouseholdSettings({
                 </div>
               )}
 
-              <div>
-                <div className="household-section-label">
-                  {uiText("Members")}
-                </div>
-                <div className="household-list">
-                  {activeMembers.map((m) => (
-                    <div className="household-member-row" key={m.id}>
-                      <div className="household-member-info">
-                        <span className="household-member-name">
-                          {memberLabel(m)}
-                        </span>
-                        {!(isOwner && canSetRoles) && (
-                          <span className="household-role-badge">
-                            {uiText(HOUSEHOLD_ROLE_LABELS[m.role])}
+              {show("members") && (
+                <div>
+                  <div className="household-section-label">
+                    {uiText("Members")}
+                  </div>
+                  <div className="household-list">
+                    {activeMembers.map((m) => (
+                      <div className="household-member-row" key={m.id}>
+                        <div className="household-member-info">
+                          <span className="household-member-name">
+                            {memberLabel(m)}
                           </span>
-                        )}
+                          {!(isOwner && canSetRoles) && (
+                            <span className="household-role-badge">
+                              {uiText(HOUSEHOLD_ROLE_LABELS[m.role])}
+                            </span>
+                          )}
+                        </div>
+                        <div className="household-member-actions">
+                          {isOwner && canSetRoles && (
+                            <select
+                              className="household-role-select"
+                              aria-label={`${uiText("Role for")} ${memberLabel(m)}`}
+                              value={m.role}
+                              disabled={disabled}
+                              onChange={(e) =>
+                                handleSetRole(
+                                  m,
+                                  e.target.value as HouseholdRole,
+                                )
+                              }
+                            >
+                              <option value="owner">{uiText("Owner")}</option>
+                              <option value="editor">{uiText("Editor")}</option>
+                              <option value="viewer">{uiText("Viewer")}</option>
+                            </select>
+                          )}
+                          {isOwner && m.user_id !== effectiveUserId && (
+                            <button
+                              type="button"
+                              className="icon-button"
+                              aria-label={uiText("Remove member")}
+                              disabled={disabled}
+                              onClick={() => handleRemoveMember(m.id)}
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          )}
+                        </div>
                       </div>
-                      <div className="household-member-actions">
-                        {isOwner && canSetRoles && (
-                          <select
-                            className="household-role-select"
-                            aria-label={`${uiText("Role for")} ${memberLabel(m)}`}
-                            value={m.role}
-                            disabled={disabled}
-                            onChange={(e) =>
-                              handleSetRole(m, e.target.value as HouseholdRole)
+                    ))}
+                    {pendingInvites.map((inv) => (
+                      <div className="household-member-row" key={inv.id}>
+                        <div className="household-member-info">
+                          <span className="household-invite-code">
+                            {inv.invite_code}
+                          </span>
+                          <span className="household-role-badge is-pending">
+                            {" "}
+                            {uiText("Pending ·")}{" "}
+                            {uiText(HOUSEHOLD_ROLE_LABELS[inv.role])}
+                          </span>
+                          {inviteNote(inv)}
+                        </div>
+                        <div className="household-member-actions">
+                          <button
+                            type="button"
+                            className="icon-button"
+                            aria-label={`Copy invite code ${inv.invite_code}`}
+                            onClick={() =>
+                              handleCopyCode(inv.id, inv.invite_code!)
                             }
                           >
-                            <option value="owner">{uiText("Owner")}</option>
-                            <option value="editor">{uiText("Editor")}</option>
-                            <option value="viewer">{uiText("Viewer")}</option>
-                          </select>
-                        )}
-                        {isOwner && m.user_id !== effectiveUserId && (
-                          <button
-                            type="button"
-                            className="icon-button"
-                            aria-label={uiText("Remove member")}
-                            disabled={disabled}
-                            onClick={() => handleRemoveMember(m.id)}
-                          >
-                            <Trash2 size={14} />
+                            {copiedId === inv.id ? (
+                              <Check size={14} />
+                            ) : (
+                              <Copy size={14} />
+                            )}
                           </button>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                  {pendingInvites.map((inv) => (
-                    <div className="household-member-row" key={inv.id}>
-                      <div className="household-member-info">
-                        <span className="household-invite-code">
-                          {inv.invite_code}
-                        </span>
-                        <span className="household-role-badge is-pending">
-                          {" "}
-                          {uiText("Pending ·")}{" "}
-                          {uiText(HOUSEHOLD_ROLE_LABELS[inv.role])}
-                        </span>
-                        {inviteNote(inv)}
-                      </div>
-                      <div className="household-member-actions">
-                        <button
-                          type="button"
-                          className="icon-button"
-                          aria-label={`Copy invite code ${inv.invite_code}`}
-                          onClick={() =>
-                            handleCopyCode(inv.id, inv.invite_code!)
-                          }
-                        >
-                          {copiedId === inv.id ? (
-                            <Check size={14} />
-                          ) : (
-                            <Copy size={14} />
+                          {isOwner && (
+                            <button
+                              type="button"
+                              className="icon-button"
+                              aria-label={uiText("Revoke invite")}
+                              disabled={disabled}
+                              onClick={() => handleRemoveMember(inv.id)}
+                            >
+                              <Trash2 size={14} />
+                            </button>
                           )}
-                        </button>
-                        {isOwner && (
-                          <button
-                            type="button"
-                            className="icon-button"
-                            aria-label={uiText("Revoke invite")}
-                            disabled={disabled}
-                            onClick={() => handleRemoveMember(inv.id)}
-                          >
-                            <Trash2 size={14} />
-                          </button>
-                        )}
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    ))}
+                  </div>
                 </div>
-              </div>
+              )}
 
-              {isOwner && (
+              {show("members") && isOwner && (
                 <div className="household-inline-form">
                   <select
                     aria-label={uiText("Invite role")}
@@ -867,7 +898,14 @@ export function HouseholdSettings({
                 </div>
               )}
 
-              {shared && (
+              {show("expenses") && !shared && section === "expenses" && (
+                <p className="muted small">
+                  {uiText(
+                    "Shared expenses need the latest server update before they show here.",
+                  )}
+                </p>
+              )}
+              {show("expenses") && shared && (
                 <SharedExpensesPanel
                   household={hh}
                   members={activeMembers}
@@ -926,7 +964,17 @@ export function HouseholdSettings({
                 />
               )}
 
-              {canShare && accounts.length > 0 && (
+              {section &&
+                section !== "members" &&
+                section !== "expenses" &&
+                !canShare && (
+                  <p className="muted small">
+                    {uiText(
+                      "Only owners and editors can change what's shared.",
+                    )}
+                  </p>
+                )}
+              {show("accounts") && canShare && accounts.length > 0 && (
                 <div>
                   <div className="household-section-label">
                     {uiText("Shared accounts")}
@@ -995,144 +1043,162 @@ export function HouseholdSettings({
                 </div>
               )}
 
-              {canShare && categories.length > 0 && onToggleCategoryShare && (
-                <div>
-                  <div className="household-section-label">
-                    {uiText("Shared categories")}
+              {show("categories") &&
+                canShare &&
+                categories.length > 0 &&
+                onToggleCategoryShare && (
+                  <div>
+                    <div className="household-section-label">
+                      {uiText("Shared categories")}
+                    </div>
+                    <p className="muted small">
+                      {uiText(
+                        "Share categories before using them on shared accounts. Category names are visible to all household members.",
+                      )}
+                    </p>
+                    <div className="household-share-list">
+                      {categories
+                        .filter(
+                          (c) =>
+                            (!c.user_id || c.user_id === effectiveUserId) &&
+                            (!c.household_id || c.household_id === hh.id),
+                        )
+                        .map((c) => (
+                          <label className="household-share-item" key={c.id}>
+                            <input
+                              type="checkbox"
+                              checked={c.household_id === hh.id}
+                              disabled={disabled}
+                              onChange={async () => {
+                                setWorking(true);
+                                setError("");
+                                try {
+                                  await onToggleCategoryShare(
+                                    c.id,
+                                    c.household_id === hh.id ? null : hh.id,
+                                  );
+                                } catch (err) {
+                                  setError(errorMessage(err));
+                                } finally {
+                                  setWorking(false);
+                                }
+                              }}
+                            />
+                            <span>
+                              {c.emoji} {c.name}
+                            </span>
+                          </label>
+                        ))}
+                    </div>
                   </div>
-                  <p className="muted small">
-                    {uiText(
-                      "Share categories before using them on shared accounts. Category names are visible to all household members.",
-                    )}
-                  </p>
-                  <div className="household-share-list">
-                    {categories
-                      .filter(
-                        (c) =>
-                          (!c.user_id || c.user_id === effectiveUserId) &&
-                          (!c.household_id || c.household_id === hh.id),
-                      )
-                      .map((c) => (
-                        <label className="household-share-item" key={c.id}>
-                          <input
-                            type="checkbox"
-                            checked={c.household_id === hh.id}
-                            disabled={disabled}
-                            onChange={async () => {
-                              setWorking(true);
-                              setError("");
-                              try {
-                                await onToggleCategoryShare(
-                                  c.id,
-                                  c.household_id === hh.id ? null : hh.id,
-                                );
-                              } catch (err) {
-                                setError(errorMessage(err));
-                              } finally {
-                                setWorking(false);
-                              }
-                            }}
-                          />
-                          <span>
-                            {c.emoji} {c.name}
-                          </span>
-                        </label>
-                      ))}
-                  </div>
+                )}
+              {show("budgets") && onOpenBudgets && (
+                <div className="household-card-actions">
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => onOpenBudgets(hh.id)}
+                  >
+                    {uiText("See this household's budgets")}
+                  </button>
                 </div>
               )}
-              {canShare && budgets.length > 0 && onToggleBudgetShare && (
-                <div>
-                  <div className="household-section-label">
-                    {uiText("Shared budgets")}
+              {show("budgets") &&
+                canShare &&
+                budgets.length > 0 &&
+                onToggleBudgetShare && (
+                  <div>
+                    <div className="household-section-label">
+                      {uiText("Shared budgets")}
+                    </div>
+                    <div className="household-share-list">
+                      {budgets
+                        .filter(
+                          (b) => !b.household_id || b.household_id === hh.id,
+                        )
+                        .map((b) => {
+                          const isShared = b.household_id === hh.id;
+                          const cat = categoryById.get(b.category_id);
+                          return (
+                            <div className="household-share-item" key={b.id}>
+                              <label>
+                                <input
+                                  type="checkbox"
+                                  checked={isShared}
+                                  disabled={disabled}
+                                  onChange={() => toggleBudget(b, hh.id)}
+                                />
+                                <span>
+                                  {cat
+                                    ? `${cat.emoji ?? ""} ${cat.name}`
+                                    : uiText("Budget")}
+                                </span>
+                              </label>
+                              {isShared && (
+                                <span className="shared-badge">
+                                  {uiText("Shared")}
+                                </span>
+                              )}
+                            </div>
+                          );
+                        })}
+                    </div>
                   </div>
-                  <div className="household-share-list">
-                    {budgets
-                      .filter(
-                        (b) => !b.household_id || b.household_id === hh.id,
-                      )
-                      .map((b) => {
-                        const isShared = b.household_id === hh.id;
-                        const cat = categoryById.get(b.category_id);
-                        return (
-                          <div className="household-share-item" key={b.id}>
-                            <label>
-                              <input
-                                type="checkbox"
-                                checked={isShared}
-                                disabled={disabled}
-                                onChange={() => toggleBudget(b, hh.id)}
-                              />
-                              <span>
-                                {cat
-                                  ? `${cat.emoji ?? ""} ${cat.name}`
-                                  : uiText("Budget")}
-                              </span>
-                            </label>
-                            {isShared && (
-                              <span className="shared-badge">
-                                {uiText("Shared")}
-                              </span>
-                            )}
-                          </div>
-                        );
-                      })}
-                  </div>
-                </div>
-              )}
+                )}
             </div>
           );
         })}
 
-      {supported && (
-        <div className="household-forms">
-          {households.length === 0 && (
+      {supported &&
+        (!section || section === "members" || households.length === 0) && (
+          <div className="household-forms">
+            {households.length === 0 && (
+              <form
+                className="household-inline-form"
+                onSubmit={handleCreateHousehold}
+              >
+                <input
+                  type="text"
+                  placeholder={uiText("New household name (e.g. Home)")}
+                  aria-label={uiText("New household name")}
+                  maxLength={80}
+                  value={newName}
+                  disabled={disabled}
+                  onChange={(e) => setNewName(e.target.value)}
+                />
+                <button
+                  type="submit"
+                  className="secondary"
+                  disabled={disabled || !newName.trim()}
+                >
+                  <Plus size={14} /> {uiText("Create household")}{" "}
+                </button>
+              </form>
+            )}
             <form
               className="household-inline-form"
-              onSubmit={handleCreateHousehold}
+              onSubmit={handleJoinHousehold}
             >
               <input
                 type="text"
-                placeholder={uiText("New household name (e.g. Home)")}
-                aria-label={uiText("New household name")}
-                maxLength={80}
-                value={newName}
+                placeholder={uiText("Enter invite code to join")}
+                aria-label={uiText("Household invite code")}
+                maxLength={32}
+                value={joinCode}
                 disabled={disabled}
-                onChange={(e) => setNewName(e.target.value)}
+                onChange={(e) => setJoinCode(e.target.value)}
               />
               <button
                 type="submit"
                 className="secondary"
-                disabled={disabled || !newName.trim()}
+                disabled={disabled || !joinCode.trim()}
               >
-                <Plus size={14} /> {uiText("Create household")}{" "}
+                {" "}
+                {uiText("Join household")}{" "}
               </button>
             </form>
-          )}
-          <form
-            className="household-inline-form"
-            onSubmit={handleJoinHousehold}
-          >
-            <input
-              type="text"
-              placeholder={uiText("Enter invite code to join")}
-              aria-label={uiText("Household invite code")}
-              maxLength={32}
-              value={joinCode}
-              disabled={disabled}
-              onChange={(e) => setJoinCode(e.target.value)}
-            />
-            <button
-              type="submit"
-              className="secondary"
-              disabled={disabled || !joinCode.trim()}
-            >
-              {" "}
-              {uiText("Join household")}{" "}
-            </button>
-          </form>
-        </div>
-      )}
+          </div>
+        )}
     </section>
   );
 }

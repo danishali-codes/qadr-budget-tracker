@@ -312,3 +312,14 @@
 .share-part-row input {
   max-inline-size: 10rem;
 }
+
+/* Household pages: the page title already names the part shown. */
+.household-page .household-section-label {
+  display: none;
+}
+
+.household-page .household-settings {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}

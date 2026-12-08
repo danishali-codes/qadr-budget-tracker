@@ -170,7 +170,10 @@ test.describe("Qadr demo E2E critical flows", () => {
       name: "export.csv",
       mimeType: "text/csv",
       buffer: Buffer.from(
-        ["Posting Date,Payee,Notes,Amount", "01/12/2026,E2E Auto Mapped,,-12.00"].join("\n"),
+        [
+          "Posting Date,Payee,Notes,Amount",
+          "01/12/2026,E2E Auto Mapped,,-12.00",
+        ].join("\n"),
         "utf-8",
       ),
     });
@@ -397,27 +400,35 @@ test.describe("Review regression browser flows", () => {
       "backup.json",
     );
   });
-  test("household setup and notification preferences work in demo", async ({
+  test("household has its own sidebar pages, and notifications stay in settings", async ({
     page,
   }) => {
     await enterDemo(page);
-    await page
-      .locator("main")
-      .getByRole("button", { name: "Settings", exact: true })
-      .click();
-    const dialog = page.getByRole("dialog");
-    await dialog
+    const sidebar = page.locator("aside.sidebar");
+    const main = page.locator("main");
+    await sidebar.getByRole("button", { name: "Members", exact: true }).click();
+    await main
       .getByLabel("New household name", { exact: true })
       .fill("Regression home");
-    await dialog
+    await main
       .getByRole("button", { name: "Create household", exact: true })
       .click();
     await expect(
-      dialog.getByText("Regression home", { exact: true }),
+      main.getByText("Regression home", { exact: true }),
     ).toBeVisible();
+    await sidebar
+      .getByRole("button", { name: "Shared categories", exact: true })
+      .click();
     await expect(
-      dialog.getByText("Shared categories", { exact: true }),
+      main.getByRole("heading", { name: "Shared categories" }),
     ).toBeVisible();
+    await expect(main.locator(".household-share-item").first()).toBeVisible();
+    await expect(
+      main.getByRole("button", { name: "Leave household", exact: true }),
+    ).toHaveCount(0);
+    await main.getByRole("button", { name: "Settings", exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByText("Household sharing")).toHaveCount(0);
     await dialog.getByLabel("Email notifications", { exact: true }).check();
     await dialog
       .getByRole("button", { name: "Save preferences", exact: true })
@@ -431,29 +442,27 @@ test.describe("Review regression browser flows", () => {
   }) => {
     await enterDemo(page);
     await page
-      .locator("main")
-      .getByRole("button", { name: "Settings", exact: true })
+      .locator("aside.sidebar")
+      .getByRole("button", { name: "Members", exact: true })
       .click();
-    const dialog = page.getByRole("dialog");
-    await dialog
+    const main = page.locator("main");
+    await main
       .getByLabel("New household name", { exact: true })
       .fill("Roles home");
-    await dialog
+    await main
       .getByRole("button", { name: "Create household", exact: true })
       .click();
-    await dialog
-      .getByLabel("Invite role", { exact: true })
-      .selectOption("owner");
-    await dialog
+    await main.getByLabel("Invite role", { exact: true }).selectOption("owner");
+    await main
       .getByLabel("Only this email can use the invite", { exact: true })
       .fill("partner@example.test");
-    await dialog
+    await main
       .getByRole("button", { name: "Generate invite code", exact: true })
       .click();
     await expect(
-      dialog.getByText("For partner@example.test · Expires in 7 days"),
+      main.getByText("For partner@example.test · Expires in 7 days"),
     ).toBeVisible();
-    await dialog
+    await main
       .getByRole("button", { name: "Leave household", exact: true })
       .click();
     const confirm = page.getByRole("alertdialog", { name: "Leave household?" });
@@ -461,9 +470,7 @@ test.describe("Review regression browser flows", () => {
     await confirm
       .getByRole("button", { name: "Leave household", exact: true })
       .click();
-    await expect(dialog.getByText("Roles home", { exact: true })).toHaveCount(
-      0,
-    );
+    await expect(main.getByText("Roles home", { exact: true })).toHaveCount(0);
   });
   test("Arabic translates goals and transaction editors without changing saved data", async ({
     page,

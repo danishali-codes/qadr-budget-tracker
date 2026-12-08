@@ -460,6 +460,7 @@ export function parseAndValidateBackup(rawText: string): {
       ...(typeof raw.household_id === "string" && raw.household_id
         ? { household_id: raw.household_id }
         : {}),
+      ...(raw.off_budget === true ? { off_budget: true } : {}),
     };
   });
 

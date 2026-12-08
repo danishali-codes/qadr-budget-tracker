@@ -28,6 +28,7 @@ import { formatMonthShort, MobileTxCard } from "./MobileTxRow";
 
 export function MobileHome({
   ledger,
+  statsLedger,
   demo,
   online,
   month,
@@ -53,6 +54,8 @@ export function MobileHome({
   onRetry,
 }: {
   ledger: Ledger;
+  /** Ledger without off-budget accounts, for budgets and charts. */
+  statsLedger?: Ledger;
   demo: boolean;
   online: boolean;
   month: string;
@@ -88,22 +91,23 @@ export function MobileHome({
     [ledger.categories],
   );
 
+  const stats = statsLedger ?? ledger;
   const budgets = useMemo(
-    () => budgetReport(ledger, month, month),
-    [ledger, month],
+    () => budgetReport(stats, month, month),
+    [stats, month],
   );
   const series = useMemo(
     () =>
       buildDailyCumulativeSeries(
-        ledger.transactions,
+        stats.transactions,
         month,
         budgets.totalBudget,
       ),
-    [ledger.transactions, month, budgets.totalBudget],
+    [stats.transactions, month, budgets.totalBudget],
   );
   const cashflow6m = useMemo(
-    () => buildMonthlyCashflowBars(ledger.transactions, month, 6),
-    [ledger.transactions, month],
+    () => buildMonthlyCashflowBars(stats.transactions, month, 6),
+    [stats.transactions, month],
   );
 
   const netDelta = summary.income - summary.expense;

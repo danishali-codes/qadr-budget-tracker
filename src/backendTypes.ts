@@ -547,6 +547,8 @@ export function normalizeRecord<K extends Table>(
     if (acc.emoji == null) {
       delete acc.emoji;
     }
+    if (acc.off_budget === true) acc.off_budget = true;
+    else delete acc.off_budget;
     if (acc.currency && acc.currency.trim()) {
       acc.currency = acc.currency.trim().toUpperCase();
     } else {

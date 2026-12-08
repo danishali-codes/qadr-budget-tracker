@@ -41,6 +41,8 @@ const SECONDARY_PAGES = new Set([
 export function MobileAppShell({
   page,
   ledger,
+  statsLedger,
+  statsMonthly,
   session,
   userProfile,
   demo,
@@ -108,6 +110,9 @@ export function MobileAppShell({
 }: {
   page: string;
   ledger: Ledger;
+  /** Ledger without off-budget accounts, for totals and charts. */
+  statsLedger?: Ledger;
+  statsMonthly?: Transaction[];
   session: Session | null;
   userProfile: UserProfile;
   demo: boolean;
@@ -231,6 +236,7 @@ export function MobileAppShell({
       {page === "Overview" && (
         <MobileHome
           ledger={ledger}
+          statsLedger={statsLedger}
           demo={demo}
           online={online}
           month={month}
@@ -281,8 +287,8 @@ export function MobileAppShell({
       {(page === "Insights" || page === "Budgets") && (
         <MobileInsights
           key={page}
-          ledger={ledger}
-          monthly={monthly}
+          ledger={statsLedger ?? ledger}
+          monthly={statsMonthly ?? monthly}
           spending={spending}
           month={month}
           hidden={hidden}

@@ -24,6 +24,8 @@ import {
 import { ACCOUNT_TYPES, type EditorModalState } from "./EditorModal";
 import type { SmsAccountLink } from "./mobile/smsLinks";
 import { Empty } from "./TransactionList";
+import { isOffBudget, sortByBudget } from "./offBudget";
+import { totalNetBalanceInReporting } from "./multiCurrency";
 
 function formatShortWindow(start: string, end: string): string {
   return `${start.slice(5)} – ${end.slice(5)}`;
@@ -88,6 +90,21 @@ export function AccountsPage({
   }
   const todayIso = today();
   const repCurr = reportingCurrency(ledger);
+  const accounts = sortByBudget(ledger.accounts);
+  const offBudgetAccounts = accounts.filter((a) => isOffBudget(a));
+  const offBudgetTotal = offBudgetAccounts.length
+    ? totalNetBalanceInReporting(offBudgetAccounts, ledger.transactions, repCurr)
+        .total
+    : 0;
+  const offBudgetBadge = (a: Account) =>
+    isOffBudget(a) && (
+      <span
+        className="off-budget-badge"
+        title={uiText("Left out of net worth, totals and reports")}
+      >
+        {uiText("Off budget")}
+      </span>
+    );
 
   return (
     <>
@@ -104,6 +121,13 @@ export function AccountsPage({
               "Credit card debt is shown as a negative balance. Enter a negative balance for amounts you owe.",
             )}
           </small>
+          {offBudgetAccounts.length > 0 && (
+            <small className="muted">
+              {uiText("Off-budget accounts, not in this total:")}{" "}
+              <b>{concealed(offBudgetTotal, repCurr)}</b> (
+              {offBudgetAccounts.length})
+            </small>
+          )}
         </div>
         <div className="accounts-summary-actions">
           {onOpenSmsAutoCapture && (
@@ -134,7 +158,7 @@ export function AccountsPage({
             <span className="num">{uiText("Balance")}</span>
             <span />
           </div>
-          {ledger.accounts.map((a) => {
+          {accounts.map((a) => {
             const value = balance(a, ledger.transactions);
             const accCurr = accountCurrency(a);
             const cardSummary =
@@ -143,7 +167,10 @@ export function AccountsPage({
                 : null;
             const dueLabel = cardSummary ? dueBadgeText(cardSummary) : null;
             return (
-              <div className="compact-row accounts" key={a.id}>
+              <div
+                className={`compact-row accounts${isOffBudget(a) ? " is-off-budget" : ""}`}
+                key={a.id}
+              >
                 <button
                   className="compact-name"
                   onClick={() => onSelectAccount(a.id)}
@@ -163,7 +190,8 @@ export function AccountsPage({
                       {a.name}{" "}
                       {a.household_id && (
                         <span className="shared-badge">{uiText("Shared")}</span>
-                      )}
+                      )}{" "}
+                      {offBudgetBadge(a)}
                     </b>
                     {cardSummary &&
                       (cardSummary.creditLimitFils > 0 || dueLabel) && (
@@ -236,7 +264,7 @@ export function AccountsPage({
         </section>
       ) : (
         <div className="account-grid full">
-          {ledger.accounts.map((a) => {
+          {accounts.map((a) => {
             const value = balance(a, ledger.transactions);
             const accCurr = accountCurrency(a);
             const linked = smsLinks.filter((l) => l.account_id === a.id);
@@ -246,7 +274,10 @@ export function AccountsPage({
                 : null;
             const dueLabel = cardSummary ? dueBadgeText(cardSummary) : null;
             return (
-              <article className="account-card" key={a.id}>
+              <article
+                className={`account-card${isOffBudget(a) ? " is-off-budget" : ""}`}
+                key={a.id}
+              >
                 <div className="account-top">
                   <span
                     className="account-symbol"
@@ -295,6 +326,7 @@ export function AccountsPage({
                   {a.household_id && (
                     <span className="shared-badge">{uiText("Shared")}</span>
                   )}{" "}
+                  {offBudgetBadge(a)}{" "}
                   {linked.length > 0 && onOpenSmsAutoCapture && (
                     <button
                       type="button"

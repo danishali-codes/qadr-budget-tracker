@@ -1196,4 +1196,12 @@ export const ARABIC_UI: Record<string, string> = {
     "تضمين التحويلات المسجلة مسبقاً من حساب آخر (غير مستحسن، يحتسب المبلغ مرتين)",
   "Possible duplicates are left out unless you include them. Choose each kind separately:":
     "تُستبعد التكرارات المحتملة ما لم تضمّنها. اختر كل نوع على حدة:",
+  "On budget": "ضمن الميزانية",
+  "Off budget": "خارج الميزانية",
+  "Left out of net worth, totals and reports": "مستبعد من صافي الثروة والإجماليات والتقارير",
+  "Off-budget accounts, not in this total:": "حسابات خارج الميزانية، غير محتسبة في هذا الإجمالي:",
+  "Counts in net worth, totals, spending, budgets and reports.":
+    "يُحتسب في صافي الثروة والإجماليات والإنفاق والميزانيات والتقارير.",
+  "Off-budget accounts keep their balance and history but are left out of net worth, income and expense totals, spending, budgets and reports. Use it for investments, loans or accounts you only want to track.":
+    "تحتفظ الحسابات خارج الميزانية برصيدها وسجلها، لكنها تُستبعد من صافي الثروة وإجماليات الدخل والمصروفات والإنفاق والميزانيات والتقارير. استخدمها للاستثمارات أو القروض أو الحسابات التي تريد تتبعها فقط.",
 };

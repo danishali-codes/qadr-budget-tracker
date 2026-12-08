@@ -30,6 +30,7 @@ import { MfaRequiredError } from "./backend";
 import { Auth, type PendingMfaChallenge } from "./Auth";
 import { isPublicWebEntry, WebLanding } from "./WebLanding";
 import { type EditorModalState } from "./EditorModal";
+import { budgetLedger } from "./offBudget";
 import { OverviewPage, type SpendingItem } from "./OverviewPage";
 import { AccountsPage } from "./AccountsPage";
 import { CategoriesPage } from "./CategoriesPage";
@@ -1698,6 +1699,13 @@ function App() {
           ),
     [ledger.transactions, view, startIso, endIso],
   );
+  // Off-budget accounts keep their history but stay out of every stat.
+  const statsLedger = useMemo(() => budgetLedger(ledger), [ledger]);
+  const statsMonthly = useMemo(() => {
+    if (statsLedger === ledger) return monthly;
+    const kept = new Set(statsLedger.transactions);
+    return monthly.filter((t) => kept.has(t));
+  }, [statsLedger, ledger, monthly]);
   const repCurr = reportingCurrency(ledger);
   const estimatedList = useMemo(
     () => estimatedTransactions(ledger.transactions),
@@ -1834,17 +1842,17 @@ function App() {
   }
 
   const summary = useMemo(
-    () => reportingTotals(monthly, ledger.accounts, repCurr),
-    [monthly, ledger.accounts, repCurr, fxRevision],
+    () => reportingTotals(statsMonthly, ledger.accounts, repCurr),
+    [statsMonthly, ledger.accounts, repCurr, fxRevision],
   );
   const net = useMemo(
     () =>
       totalNetBalanceInReporting(
-        ledger.accounts,
-        ledger.transactions,
+        statsLedger.accounts,
+        statsLedger.transactions,
         repCurr,
       ).total,
-    [ledger.accounts, ledger.transactions, repCurr, fxRevision],
+    [statsLedger, repCurr, fxRevision],
   );
   const concealed = (v: number, currency?: string) =>
     hidden ? "••••••" : money(v, currency ?? repCurr);
@@ -1875,7 +1883,7 @@ function App() {
     const byCategory = new Map<string, number>();
     const accCurrMap = accountCurrencyMap(ledger.accounts);
     let uncategorized = 0;
-    for (const t of monthly) {
+    for (const t of statsMonthly) {
       if (t.type !== "expense") continue;
       const fromCurr = accCurrMap.get(t.account_id) ?? repCurr;
       for (const part of transactionCategoryAmountsInReporting(
@@ -1909,7 +1917,7 @@ function App() {
       });
     }
     return items;
-  }, [monthly, ledger.categories, ledger.accounts, repCurr, fxRevision]);
+  }, [statsMonthly, ledger.categories, ledger.accounts, repCurr, fxRevision]);
   const budgetRangeStart =
     view === "all"
       ? (ledger.budgets ?? []).reduce(
@@ -2556,7 +2564,7 @@ function App() {
           fallback={<div className="loading-inline">{uiText("Loading…")}</div>}
         >
           <NetWorthPage
-            ledger={ledger}
+            ledger={statsLedger}
             concealed={concealed}
             busy={busy}
             onAddItem={() => setNetWorthModal({ open: true })}
@@ -2573,7 +2581,7 @@ function App() {
           fallback={<div className="loading-inline">{uiText("Loading…")}</div>}
         >
           <ReportsPage
-            ledger={ledger}
+            ledger={statsLedger}
             budgetRangeStart={budgetRangeStart}
             month={month}
             view={view}
@@ -2886,6 +2894,8 @@ function App() {
               <MobileAppShell
                 page={page}
                 ledger={ledger}
+                statsLedger={statsLedger}
+                statsMonthly={statsMonthly}
                 session={session}
                 userProfile={userProfile}
                 demo={demo}
@@ -3119,6 +3129,8 @@ function App() {
           {page === "Overview" && (
             <OverviewPage
               ledger={ledger}
+              statsLedger={statsLedger}
+              statsMonthly={statsMonthly}
               net={net}
               summary={summary}
               rangeLabel={rangeLabel}
@@ -3155,7 +3167,7 @@ function App() {
               }
             >
               <BudgetsPage
-                ledger={ledger}
+                ledger={statsLedger}
                 month={month}
                 onMonthChange={(next) => {
                   // Keep a custom range's length when Budgets moves the shared month.

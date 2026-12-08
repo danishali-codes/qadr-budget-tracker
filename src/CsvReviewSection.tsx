@@ -1,5 +1,11 @@
 import { translateText as uiText } from "./i18n";
-import { money, plural, type Account, type Ledger } from "./domain";
+import {
+  accountCurrency,
+  money,
+  plural,
+  type Account,
+  type Ledger,
+} from "./domain";
 import {
   DUPLICATE_KINDS,
   type CsvOptions,
@@ -49,6 +55,44 @@ function transferSummary(applied: TransferMatch[]): string {
   return parts.length
     ? `${parts.join("; ")}.`
     : "No rows are treated as transfers yet.";
+}
+
+/**
+ * What a transfer match is based on: the existing entry it matched (date,
+ * accounts, amount, payee and notes) and the reasons, so the user can judge it.
+ */
+function MatchDetails({
+  match,
+  accountById,
+}: {
+  match: TransferMatch;
+  accountById: Map<string, Account>;
+}) {
+  const t = match.counterpart;
+  const name = (id: string | null | undefined) =>
+    accountById.get(id ?? "")?.name ?? uiText("another account");
+  return (
+    <span className="match-details">
+      {t && (
+        <span>
+          {uiText("Matches existing entry:")} <b>{t.date}</b> ·{" "}
+          {t.type === "transfer"
+            ? `${name(t.account_id)} → ${name(t.to_account_id)}`
+            : name(t.account_id)}{" "}
+          ·{" "}
+          {money(
+            t.amount * (t.type === "expense" ? -1 : 1),
+            accountCurrency(accountById.get(t.account_id)),
+          )}{" "}
+          · {t.payee || uiText("No payee")}
+          {t.notes ? ` · ${uiText("Notes:")} ${t.notes}` : ""}
+        </span>
+      )}
+      <span>
+        {uiText("Why:")} {match.reasons.join(", ")}
+      </span>
+    </span>
+  );
 }
 
 export function CsvReviewSection({
@@ -155,9 +199,13 @@ export function CsvReviewSection({
                             : ""}{" "}
                           · {t?.payee || "No payee"}
                         </b>
-                        <span className="muted small">
-                          {matchLabel(m)} ({m.reasons.join(", ")})
-                        </span>
+                        {t?.notes && (
+                          <span className="muted small">
+                            {uiText("Notes:")} {t.notes}
+                          </span>
+                        )}
+                        <span className="muted small">{matchLabel(m)}</span>
+                        <MatchDetails match={m} accountById={accountById} />
                       </div>
                       <div className="csv-category-actions">
                         <button
@@ -305,6 +353,7 @@ export function CsvReviewSection({
                   <th>{uiText("Row")}</th>
                   <th>{uiText("Date")}</th>
                   <th>{uiText("Payee")}</th>
+                  <th>{uiText("Notes")}</th>
                   <th>{uiText("Amount")}</th>
                   <th>{uiText("Type / transfer account")}</th>
                   <th>{uiText("Status")}</th>
@@ -342,6 +391,13 @@ export function CsvReviewSection({
                     <td>
                       {r.transaction?.payee ||
                         data[r.index]?.[options.payee] ||
+                        "—"}
+                    </td>
+                    <td className="csv-notes">
+                      {r.transaction?.notes ||
+                        (options.notes >= 0
+                          ? data[r.index]?.[options.notes]
+                          : "") ||
                         "—"}
                     </td>
                     <td>
@@ -389,6 +445,10 @@ export function CsvReviewSection({
                         (appliedByIndex.has(r.index) ? (
                           <>
                             {matchLabel(appliedByIndex.get(r.index)!)}{" "}
+                            <MatchDetails
+                              match={appliedByIndex.get(r.index)!}
+                              accountById={accountById}
+                            />
                             <button
                               type="button"
                               className="text-button"
@@ -407,6 +467,10 @@ export function CsvReviewSection({
                               /^Transfer|^Already/,
                               (w) => w.toLowerCase(),
                             )}{" "}
+                            <MatchDetails
+                              match={matchByIndex.get(r.index)!}
+                              accountById={accountById}
+                            />
                             <button
                               type="button"
                               className="text-button"

@@ -18,7 +18,7 @@ Qadr is a React 19 + TypeScript + Vite app with plain CSS (`src/style.css` impor
 ## Checks that enforce this
 
 - `npm test` includes `tests/classNames.test.ts`, which fails when a `className` has no CSS. A pure hook can go in `tests/fixtures/class-allowlist.json`, with a reason. `npm run check:classes` runs the same check on its own.
-- `npm run test:e2e` includes `e2e/layout-spacing.spec.ts`, which opens every page in demo mode (desktop and phone, light and dark) and fails if card content sits closer than 12px to a card edge, or if a button, select or progress bar still has the browser's default look.
+- `npm run test:e2e` includes `e2e/layout-spacing.spec.ts`, which opens every page in demo mode (desktop and phone, light and dark) and fails if card content sits closer than 12px to a card edge, or if a button, select, checkbox, radio button or progress bar still has the browser's default look.
 
 ## Other rules
 

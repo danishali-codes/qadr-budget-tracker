@@ -1177,6 +1177,13 @@ export const ARABIC_UI: Record<string, string> = {
   Valuations: "التقييمات",
   "Net-worth items": "الأصول والالتزامات",
   "Household groups": "المجموعات العائلية",
+  "Amount received": "المبلغ المستلم",
+  "Add transfer": "إضافة تحويل",
+  "Add a second account to record a transfer.": "أضف حساباً ثانياً لتسجيل تحويل.",
+  "Both accounts update together. Transfers are left out of income and expenses.":
+    "يتحدث الحسابان معاً. لا تُحتسب التحويلات ضمن الدخل والمصروفات.",
+  "Enter what the receiving account actually got. Both accounts update together, and transfers are left out of income and expenses.":
+    "أدخل المبلغ الذي استلمه الحساب فعلياً. يتحدث الحسابان معاً، ولا تُحتسب التحويلات ضمن الدخل والمصروفات.",
   "Repeated in this file": "مكرر في هذا الملف",
   "Already in this account": "موجود مسبقاً في هذا الحساب",
   "Already recorded in another account": "مسجل مسبقاً في حساب آخر",

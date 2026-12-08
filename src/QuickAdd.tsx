@@ -2,6 +2,7 @@ import { translateText as uiText } from "./i18n";
 import React, { useEffect, useRef, useState } from "react";
 import {
   ArrowDownLeft,
+  ArrowLeftRight,
   ArrowUpRight,
   Check,
   Download,
@@ -29,6 +30,7 @@ import { TagInput } from "./TagInput";
 import {
   buildQuickAddTransaction,
   pickDefaultAccountId,
+  pickTransferDestination,
   readRememberedAccount,
   saveRememberedAccount,
   type QuickAddDraft,
@@ -77,7 +79,9 @@ export function QuickAddModal({
   const [txCurrency, setTxCurrency] = useState(
     normalizeCurrencyCode(initialDraft?.currency ?? initialAccCurrency),
   );
-  const [enteredAmount, setEnteredAmount] = useState(initialDraft?.amount ?? "");
+  const [enteredAmount, setEnteredAmount] = useState(
+    initialDraft?.amount ?? "",
+  );
   const [accountAmountText, setAccountAmountText] = useState(
     initialDraft?.amount ?? "",
   );
@@ -95,7 +99,70 @@ export function QuickAddModal({
   const [error, setError] = useState("");
   const tagSuggestions = collectLedgerTags(ledger);
 
-  const isForeign = txCurrency !== accCurr;
+  const isTransfer = type === "transfer";
+  const isForeign = !isTransfer && txCurrency !== accCurr;
+  const shownCurrency = isTransfer ? accCurr : txCurrency;
+
+  const [toAccountId, setToAccountId] = useState(() =>
+    pickTransferDestination(
+      ledger.accounts,
+      initialAccountId,
+      initialDraft?.toAccountId,
+    ),
+  );
+  const toAccount = ledger.accounts.find((a) => a.id === toAccountId);
+  const toCurr = accountCurrency(toAccount);
+  const crossCurrencyTransfer =
+    isTransfer && Boolean(toAccount) && toCurr !== accCurr;
+  const [toAmountText, setToAmountText] = useState(
+    initialDraft?.toAmount ?? "",
+  );
+  const [userEditedToAmount, setUserEditedToAmount] = useState(false);
+  const [toRate, setToRate] = useState<number | null>(null);
+
+  // Suggest the received amount for a transfer between currencies.
+  useEffect(() => {
+    if (!crossCurrencyTransfer) {
+      setToRate(null);
+      return;
+    }
+    let active = true;
+    fxRateService
+      .getRate(accCurr, toCurr, date)
+      .then((res) => {
+        if (active)
+          setToRate(res.rate !== null && res.rate > 0 ? res.rate : null);
+      })
+      .catch(() => {
+        if (active) setToRate(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [crossCurrencyTransfer, accCurr, toCurr, date]);
+  useEffect(() => {
+    if (!crossCurrencyTransfer || userEditedToAmount || !toRate) return;
+    try {
+      const fromMinor = parseCurrencyMinor(enteredAmount, accCurr);
+      setToAmountText(
+        fromMinor > 0
+          ? formatCurrencyInput(
+              convertMinor(fromMinor, accCurr, toCurr, toRate),
+              toCurr,
+            )
+          : "",
+      );
+    } catch {
+      // Ignore partial typing.
+    }
+  }, [
+    crossCurrencyTransfer,
+    userEditedToAmount,
+    toRate,
+    enteredAmount,
+    accCurr,
+    toCurr,
+  ]);
 
   useEffect(() => {
     dialog.current?.showModal();
@@ -141,7 +208,12 @@ export function QuickAddModal({
           if (!userEditedAccountAmount && enteredAmount.trim()) {
             try {
               const origMinor = parseCurrencyMinor(enteredAmount, txCurrency);
-              const conv = convertMinor(origMinor, txCurrency, accCurr, res.rate);
+              const conv = convertMinor(
+                origMinor,
+                txCurrency,
+                accCurr,
+                res.rate,
+              );
               setAccountAmountText(formatCurrencyInput(conv, accCurr));
             } catch {
               // Ignore partial input.
@@ -179,7 +251,14 @@ export function QuickAddModal({
     } catch {
       // Ignore incomplete typing.
     }
-  }, [enteredAmount, fxRateText, txCurrency, accCurr, isForeign, userEditedAccountAmount]);
+  }, [
+    enteredAmount,
+    fxRateText,
+    txCurrency,
+    accCurr,
+    isForeign,
+    userEditedAccountAmount,
+  ]);
 
   const offlineLocked = !online && !demo;
 
@@ -198,6 +277,8 @@ export function QuickAddModal({
             amount: enteredAmount,
             currency: accCurr,
             accountId,
+            toAccountId: isTransfer ? toAccountId : undefined,
+            toAmount: crossCurrencyTransfer ? toAmountText : undefined,
             categoryId,
             payee,
             date,
@@ -229,7 +310,12 @@ export function QuickAddModal({
       if (accountAmountText.trim()) {
         accMinor = parseCurrencyMinor(accountAmountText, accCurr);
         if (userEditedAccountAmount && accMinor > 0) {
-          finalRate = computeImpliedRate(origMinor, txCurrency, accMinor, accCurr);
+          finalRate = computeImpliedRate(
+            origMinor,
+            txCurrency,
+            accMinor,
+            accCurr,
+          );
           finalSource = "user_confirmed";
           finalStatus = "exact";
         }
@@ -293,7 +379,7 @@ export function QuickAddModal({
       <div className="modal-head">
         <div>
           <span className="eyebrow">
-            {uiText("QUICK ADD")} · {txCurrency}
+            {uiText("QUICK ADD")} · {shownCurrency}
           </span>
           <h2 id="quick-add-title">{uiText("Add transaction")}</h2>
         </div>
@@ -359,17 +445,35 @@ export function QuickAddModal({
             >
               <ArrowDownLeft size={15} /> {uiText("Income")}
             </button>
+            <button
+              type="button"
+              className={type === "transfer" ? "active" : ""}
+              disabled={ledger.accounts.length < 2}
+              title={
+                ledger.accounts.length < 2
+                  ? uiText("Add a second account to record a transfer.")
+                  : undefined
+              }
+              onClick={() => {
+                setType("transfer");
+                setToAccountId((cur) =>
+                  pickTransferDestination(ledger.accounts, accountId, cur),
+                );
+              }}
+            >
+              <ArrowLeftRight size={15} /> {uiText("Transfer")}
+            </button>
           </div>
 
           <div className="form-row">
             <label style={{ flex: 2 }}>
-              {uiText("Amount")} ({txCurrency})
+              {uiText("Amount")} ({shownCurrency})
               <input
                 ref={amountRef}
                 required
                 inputMode="decimal"
                 name="amount"
-                placeholder={formatCurrencyInput(0, txCurrency)}
+                placeholder={formatCurrencyInput(0, shownCurrency)}
                 value={enteredAmount}
                 onChange={(e) => {
                   setEnteredAmount(e.target.value);
@@ -377,18 +481,27 @@ export function QuickAddModal({
                 }}
               />
             </label>
-            <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: "6px" }}>
-              <span className="field-label">{uiText("Currency")}</span>
-              <CurrencyPicker
-                value={txCurrency}
-                compact
-                disabled={busy}
-                onChange={(nextCurr) => {
-                  setTxCurrency(nextCurr);
-                  setUserEditedAccountAmount(false);
+            {!isTransfer && (
+              <div
+                style={{
+                  flex: 1,
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "6px",
                 }}
-              />
-            </div>
+              >
+                <span className="field-label">{uiText("Currency")}</span>
+                <CurrencyPicker
+                  value={txCurrency}
+                  compact
+                  disabled={busy}
+                  onChange={(nextCurr) => {
+                    setTxCurrency(nextCurr);
+                    setUserEditedAccountAmount(false);
+                  }}
+                />
+              </div>
+            )}
           </div>
 
           {isForeign && (
@@ -419,12 +532,20 @@ export function QuickAddModal({
                       setAccountAmountText(next);
                       setUserEditedAccountAmount(true);
                       try {
-                        const origM = parseCurrencyMinor(enteredAmount, txCurrency);
+                        const origM = parseCurrencyMinor(
+                          enteredAmount,
+                          txCurrency,
+                        );
                         const accM = parseCurrencyMinor(next, accCurr);
                         if (origM > 0 && accM > 0) {
                           setFxRateText(
                             formatFxRate(
-                              computeImpliedRate(origM, txCurrency, accM, accCurr),
+                              computeImpliedRate(
+                                origM,
+                                txCurrency,
+                                accM,
+                                accCurr,
+                              ),
                             ),
                           );
                           setFxSource("user_confirmed");
@@ -460,12 +581,17 @@ export function QuickAddModal({
 
           <div className="form-row">
             <label>
-              {uiText("Account")}
+              {isTransfer ? uiText("From account") : uiText("Account")}
               <select
                 name="account_id"
                 value={accountId}
                 onChange={(e) => {
                   const nextId = e.target.value;
+                  if (nextId === toAccountId) {
+                    setToAccountId(
+                      pickTransferDestination(ledger.accounts, nextId),
+                    );
+                  }
                   const prevAccCurr = accCurr;
                   setAccountId(nextId);
                   const nextAccCurr = accountCurrency(
@@ -488,23 +614,77 @@ export function QuickAddModal({
                 })}
               </select>
             </label>
-            <label>
-              {uiText("Category")}
-              <select
-                name="category_id"
-                value={categoryId}
-                onChange={(e) => setCategoryId(e.target.value)}
-              >
-                <option value="">{uiText("Uncategorized")}</option>
-                {ledger.categories.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.emoji ? `${c.emoji} ` : ""}
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            {isTransfer ? (
+              <label>
+                {uiText("To account")}
+                <select
+                  name="to_account_id"
+                  value={toAccountId}
+                  onChange={(e) => {
+                    setToAccountId(e.target.value);
+                    setUserEditedToAmount(false);
+                  }}
+                >
+                  {ledger.accounts
+                    .filter((a) => a.id !== accountId)
+                    .map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.emoji ? `${a.emoji} ` : ""}
+                        {a.name} ({accountCurrency(a)})
+                      </option>
+                    ))}
+                </select>
+              </label>
+            ) : (
+              <label>
+                {uiText("Category")}
+                <select
+                  name="category_id"
+                  value={categoryId}
+                  onChange={(e) => setCategoryId(e.target.value)}
+                >
+                  <option value="">{uiText("Uncategorized")}</option>
+                  {ledger.categories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.emoji ? `${c.emoji} ` : ""}
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
           </div>
+
+          {crossCurrencyTransfer && (
+            <div className="form-row">
+              <label>
+                {uiText("Amount received")} ({toCurr})
+                <input
+                  required
+                  inputMode="decimal"
+                  name="to_amount"
+                  placeholder={formatCurrencyInput(0, toCurr)}
+                  value={toAmountText}
+                  disabled={busy}
+                  onChange={(e) => {
+                    setToAmountText(e.target.value);
+                    setUserEditedToAmount(true);
+                  }}
+                />
+              </label>
+            </div>
+          )}
+          {isTransfer && (
+            <p className="form-hint">
+              {crossCurrencyTransfer
+                ? uiText(
+                    "Enter what the receiving account actually got. Both accounts update together, and transfers are left out of income and expenses.",
+                  )
+                : uiText(
+                    "Both accounts update together. Transfers are left out of income and expenses.",
+                  )}
+            </p>
+          )}
 
           <div className="form-row">
             <label>
@@ -569,7 +749,9 @@ export function QuickAddModal({
                   ? uiText("Offline")
                   : type === "income"
                     ? uiText("Add income")
-                    : uiText("Add expense")}
+                    : type === "transfer"
+                      ? uiText("Add transfer")
+                      : uiText("Add expense")}
               <Check size={16} />
             </button>
           </div>

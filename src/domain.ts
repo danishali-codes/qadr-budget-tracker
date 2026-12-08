@@ -133,6 +133,8 @@ export interface Transaction {
   share_household_id?: string | null;
   /** The shared part, in the account's minor units (defaults to the whole amount). */
   share_amount?: number | null;
+  /** Set when "Just me" was picked on an expense in an "always share" category. */
+  share_opt_out?: boolean;
 }
 export interface RecurringSchedule {
   id: string;

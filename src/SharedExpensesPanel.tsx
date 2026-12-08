@@ -103,17 +103,23 @@ export function SharedExpensesPanel({
   const [working, setWorking] = useState(false);
   const [error, setError] = useState("");
 
+  // A settle-up transfer only moves money between accounts in its currency.
+  const inCurrency = (list: typeof accounts, currency: string) =>
+    list.filter((a) => (a.currency || "AED") === currency);
+
   function startSettle(currency: string, amount: number, forAccountId = "") {
     setError("");
+    const from = inCurrency(homeAccounts, currency);
+    const to = inCurrency(myAccounts, currency);
     setSettling({
       currency,
       forAccountId,
       amountText: formatCurrencyInput(Math.max(0, amount), currency),
-      fromAccountId: homeAccounts[0]?.id ?? "",
+      fromAccountId: from[0]?.id ?? "",
       toAccountId:
-        forAccountId && myAccounts.some((a) => a.id === forAccountId)
+        forAccountId && to.some((a) => a.id === forAccountId)
           ? forAccountId
-          : (myAccounts[0]?.id ?? ""),
+          : (to[0]?.id ?? ""),
       toUser: "",
     });
   }
@@ -304,7 +310,7 @@ export function SharedExpensesPanel({
                   <option value="">
                     {uiText("No transfer, just record it")}
                   </option>
-                  {homeAccounts.map((a) => (
+                  {inCurrency(homeAccounts, settling.currency).map((a) => (
                     <option key={a.id} value={a.id}>
                       {a.name}
                     </option>
@@ -320,7 +326,7 @@ export function SharedExpensesPanel({
                       setSettling({ ...settling, toAccountId: e.target.value })
                     }
                   >
-                    {myAccounts.map((a) => (
+                    {inCurrency(myAccounts, settling.currency).map((a) => (
                       <option key={a.id} value={a.id}>
                         {a.name}
                       </option>

@@ -899,6 +899,7 @@ export function HouseholdSettings({
                           try {
                             await onDeleteSettlement(id);
                             await refreshShared();
+                            await onReloadLedger?.();
                           } catch (e) {
                             setError(errorMessage(e));
                           }

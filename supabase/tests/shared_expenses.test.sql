@@ -85,6 +85,9 @@ select pg_temp.expect((select share_household_id from public.qadr_transactions w
 select pg_temp.expect((select status from public.qadr_household_expenses where transaction_id = '30000000-0000-0000-0000-000000000005') = 'void', 'unsharing voids the shared expense');
 update public.qadr_transactions set category_id = '40000000-0000-0000-0000-0000000000a1' where id = '30000000-0000-0000-0000-000000000002';
 select pg_temp.expect((select share_amount from public.qadr_transactions where id = '30000000-0000-0000-0000-000000000002') = 50, 'moving a shared expense into the category keeps the hand-set share');
+insert into public.qadr_transactions (id, type, amount, account_id, date, payee, category_id, share_opt_out)
+  values ('30000000-0000-0000-0000-000000000006', 'expense', 70, '20000000-0000-0000-0000-0000000000a2', '2026-12-04', 'Just mine', '40000000-0000-0000-0000-0000000000a1', true);
+select pg_temp.expect((select share_household_id from public.qadr_transactions where id = '30000000-0000-0000-0000-000000000006') is null, 'picking Just me beats an always-share category');
 
 -- Edits and deletes flow through; renaming or hiding the account updates the label.
 update public.qadr_transactions set share_amount = 200, payee = 'Carrefour Mall' where id = '30000000-0000-0000-0000-000000000001';
@@ -106,6 +109,8 @@ select pg_temp.expect((public.qadr_household_settle('10000000-0000-0000-0000-000
   = '00000000-0000-0000-0000-00000000000a', 'A records a reimbursement from Joint');
 select pg_temp.expect((select type || ':' || amount from public.qadr_transactions where account_id = '20000000-0000-0000-0000-00000000000f') = 'transfer:250', 'the reimbursement is a transfer');
 select pg_temp.fails($$select public.qadr_household_settle('10000000-0000-0000-0000-000000000001', 10, from_account_id => '20000000-0000-0000-0000-0000000000a2', to_account_id => '20000000-0000-0000-0000-0000000000a1')$$, 'reimbursing must come from a household account');
+insert into public.qadr_accounts (id, name, currency) values ('20000000-0000-0000-0000-0000000000a3', 'A Dollars', 'USD');
+select pg_temp.fails($$select public.qadr_household_settle('10000000-0000-0000-0000-000000000001', 10, from_account_id => '20000000-0000-0000-0000-00000000000f', to_account_id => '20000000-0000-0000-0000-0000000000a3')$$, 'a settle-up transfer can''t cross currencies');
 select pg_temp.as_user('0b');
 select pg_temp.expect((select count(*) from public.qadr_household_settlements) = 1, 'B sees the settlement');
 select pg_temp.fails($$select public.qadr_household_settle('10000000-0000-0000-0000-000000000001', 10, from_account_id => '20000000-0000-0000-0000-00000000000f', to_account_id => '20000000-0000-0000-0000-0000000000a1')$$, 'B can''t pay into A''s card');
@@ -125,5 +130,8 @@ select pg_temp.expect((select count(*) from public.qadr_household_settlements) =
 select pg_temp.as_user('0b');
 delete from public.qadr_household_settlements where created_by = '00000000-0000-0000-0000-00000000000b';
 select pg_temp.expect((select count(*) from public.qadr_household_settlements) = 1, 'B deletes their own settlement');
+select pg_temp.as_user('0a');
+delete from public.qadr_household_settlements where created_by = '00000000-0000-0000-0000-00000000000a';
+select pg_temp.expect(not exists (select 1 from public.qadr_transactions where account_id = '20000000-0000-0000-0000-00000000000f'), 'undoing a reimbursement removes its transfer');
 reset role;
 \echo ALL SHARED EXPENSE CHECKS PASSED

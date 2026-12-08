@@ -6,6 +6,7 @@ import {
   openExpenses,
   reimburseBalances,
   splitDebts,
+  shareFields,
 } from "../src/sharedExpenses.ts";
 
 const HOME = "hh-home";
@@ -165,4 +166,25 @@ test("openExpenses lists open ones newest first; normalize fills defaults", () =
   assert.equal(raw.currency, "AED");
   assert.equal(raw.date, "2026-12-01");
   assert.equal(raw.paid_from_label, null);
+});
+
+test("Just me on an always-share category tells the server not to share", () => {
+  assert.deepEqual(
+    shareFields("", "all", 100, () => 0, false, true),
+    {
+      share_opt_out: true,
+    },
+  );
+  assert.deepEqual(
+    shareFields("", "all", 100, () => 0, false),
+    {},
+  );
+  assert.deepEqual(
+    shareFields("h1", "half", 100, () => 0, false, false, true),
+    {
+      share_household_id: "h1",
+      share_amount: 50,
+      share_opt_out: false,
+    },
+  );
 });

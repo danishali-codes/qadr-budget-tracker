@@ -310,9 +310,19 @@ export function shareFields(
   amount: number,
   customAmount: () => number,
   wasShared: boolean,
-): { share_household_id?: string | null; share_amount?: number | null } {
+  /** "Just me" on an expense its category would share: tell the server not to. */
+  optOut = false,
+  wasOptOut = false,
+): {
+  share_household_id?: string | null;
+  share_amount?: number | null;
+  share_opt_out?: boolean;
+} {
   if (!householdId) {
-    return wasShared ? { share_household_id: null, share_amount: null } : {};
+    return {
+      ...(wasShared ? { share_household_id: null, share_amount: null } : {}),
+      ...(optOut || wasOptOut ? { share_opt_out: optOut } : {}),
+    };
   }
   const share =
     part === "all"
@@ -326,5 +336,9 @@ export function shareFields(
   if (share > amount) {
     throw new Error("The shared part can't be more than the expense.");
   }
-  return { share_household_id: householdId, share_amount: share };
+  return {
+    share_household_id: householdId,
+    share_amount: share,
+    ...(wasOptOut ? { share_opt_out: false } : {}),
+  };
 }

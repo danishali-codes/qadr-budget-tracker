@@ -223,6 +223,8 @@ export function Editor({
       ? formatCurrencyInput(txItem.share_amount, accCurr)
       : "",
   );
+  // Percentage behind an automatic custom share; cleared once it is typed by hand.
+  const [shareAutoPercent, setShareAutoPercent] = useState<number | null>(null);
   const shareHomes = accountHomes.filter(
     (h) =>
       selectedAccount &&
@@ -238,6 +240,9 @@ export function Editor({
     if (auto && shareHomes.some((h) => h.id === auto.householdId)) {
       setShareHousehold(auto.householdId);
       setSharePart(auto.percent === 50 ? "half" : auto.percent === 100 ? "all" : "custom");
+      setShareAutoPercent(
+        auto.percent !== 50 && auto.percent !== 100 ? auto.percent : null,
+      );
       if (auto.percent !== 50 && auto.percent !== 100) {
         const total = amountText.trim()
           ? parseCurrencyMinorSafe(amountText, accCurr)
@@ -249,6 +254,19 @@ export function Editor({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [categoryId, accountId]);
+  // Keep an automatic custom share in step with the amount.
+  useEffect(() => {
+    if (shareAutoPercent === null || sharePart !== "custom") return;
+    const total = amountText.trim()
+      ? parseCurrencyMinorSafe(amountText, accCurr)
+      : 0;
+    setShareText(
+      total
+        ? formatCurrencyInput(Math.round((total * shareAutoPercent) / 100), accCurr)
+        : "",
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [amountText, accCurr]);
   const [payee, setPayee] = useState(txItem?.payee ?? "");
   const [notes, setNotes] = useState(txItem?.notes ?? "");
   const [tags, setTags] = useState<string[]>(txItem?.tags ?? []);
@@ -753,6 +771,14 @@ export function Editor({
             txAmount,
             () => parseCurrencyMinor(shareText, srcCurr),
             Boolean(txItem?.share_household_id),
+            kind === "expense" &&
+              Boolean(
+                categoryShareFor(
+                  ledger.categories.find((c) => c.id === categoryId),
+                  chosenAccountId,
+                ),
+              ),
+            Boolean(txItem?.share_opt_out),
           ),
         };
         validateTransaction(
@@ -1215,7 +1241,10 @@ export function Editor({
                         aria-label={uiText("Shared amount")}
                         inputMode="decimal"
                         value={shareText}
-                        onChange={(e) => setShareText(e.target.value)}
+                        onChange={(e) => {
+                          setShareAutoPercent(null);
+                          setShareText(e.target.value);
+                        }}
                         placeholder={accCurr}
                       />
                     )}

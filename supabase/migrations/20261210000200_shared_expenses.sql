@@ -30,7 +30,9 @@ alter table public.qadr_households add constraint qadr_households_settle_mode_ch
 
 alter table public.qadr_transactions
   add column if not exists share_household_id uuid references public.qadr_households(id) on delete set null,
-  add column if not exists share_amount bigint;
+  add column if not exists share_amount bigint,
+  -- Set when the person picked "Just me" on an expense in an "always share" category.
+  add column if not exists share_opt_out boolean not null default false;
 alter table public.qadr_transactions drop constraint if exists qadr_transactions_share_amount_chk;
 alter table public.qadr_transactions add constraint qadr_transactions_share_amount_chk
   check (share_amount is null or share_amount > 0);
@@ -136,7 +138,8 @@ as $function$
 declare c public.qadr_categories;
 begin
   if coalesce(current_setting('qadr.detaching', true), '') = 'on' then return new; end if;
-  if new.type <> 'expense' or new.category_id is null or new.share_household_id is not null then return new; end if;
+  if new.type <> 'expense' or new.category_id is null or new.share_household_id is not null
+     or new.share_opt_out then return new; end if;
   if tg_op = 'UPDATE' and new.category_id is not distinct from old.category_id then return new; end if;
   if tg_op = 'UPDATE' and old.share_household_id is not null then return new; end if;  -- unshared by hand
   select * into c from public.qadr_categories x where x.id = new.category_id;
@@ -274,7 +277,7 @@ create or replace function public.qadr_household_settle(
  returns jsonb language plpgsql security definer set search_path to ''
 as $function$
 declare uid uuid := public.qadr_uid(); h public.qadr_households; s public.qadr_household_settlements;
-        tx_id uuid; recipient uuid; payer uuid;
+        tx_id uuid; recipient uuid; payer uuid; cur text;
 begin
   select * into h from public.qadr_households x where x.id = $1;
   if not found or not public.qadr_is_household_editor(h.id) then
@@ -302,6 +305,11 @@ begin
     if h.settle_mode = 'reimburse' and not exists (select 1 from public.qadr_accounts a
         where a.id = from_account_id and a.household_id = h.id) then
       raise exception 'Pay back from one of the household''s accounts.' using errcode = '22023'; end if;
+    -- The transfer moves the settled amount as is, so both accounts must hold its currency.
+    cur := coalesce($10, h.currency);
+    if exists (select 1 from public.qadr_accounts a
+        where a.id in ($6, $7) and a.currency <> cur) then
+      raise exception 'Both accounts must be in %.', cur using errcode = '22023'; end if;
     -- Inserted as you: the transaction guard checks you can use both accounts.
     insert into public.qadr_transactions (user_id, type, amount, account_id, to_account_id, date, payee, notes)
     values (uid, 'transfer', amount, from_account_id, to_account_id, settle_date,
@@ -316,6 +324,21 @@ begin
   return to_jsonb(s);
 end $function$;
 
+-- Undoing a settle-up also removes the transfer it recorded.
+create or replace function public.qadr_settlement_remove_transfer()
+ returns trigger language plpgsql security definer set search_path to ''
+as $function$
+begin
+  if old.transaction_id is not null then
+    delete from public.qadr_transactions t where t.id = old.transaction_id and t.type = 'transfer';
+  end if;
+  return old;
+end $function$;
+
+drop trigger if exists qadr_settlement_remove_transfer on public.qadr_household_settlements;
+create trigger qadr_settlement_remove_transfer after delete on public.qadr_household_settlements
+  for each row execute function public.qadr_settlement_remove_transfer();
+
 -- 5. Grants ----------------------------------------------------------------------------------
 
 do $$
@@ -325,7 +348,7 @@ begin
            where p.pronamespace = 'public'::regnamespace
              and p.proname in ('qadr_can_share_from_account', 'qadr_tx_share_default', 'qadr_tx_share_guard',
                                'qadr_tx_sync_household_expense', 'qadr_account_share_label',
-                               'qadr_household_settle') loop
+                               'qadr_household_settle', 'qadr_settlement_remove_transfer') loop
     execute format('revoke execute on function %s from public, anon, authenticated', r.sig);
     if r.proname = 'qadr_household_settle' then
       execute format('grant execute on function %s to authenticated', r.sig);

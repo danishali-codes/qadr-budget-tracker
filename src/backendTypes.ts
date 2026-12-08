@@ -715,6 +715,8 @@ export function normalizeRecord<K extends Table>(
       delete tx.share_household_id;
       delete tx.share_amount;
     }
+    if (tx.share_opt_out === true) tx.share_opt_out = true;
+    else delete tx.share_opt_out;
     const receipt = tx.receipt ? String(tx.receipt) : undefined;
     delete tx.receipt;
     return {

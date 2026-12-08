@@ -240,3 +240,8 @@
 .household-member-info .household-role-badge {
   white-space: nowrap;
 }
+
+/* Me / Home / Everything switch above the stats pages. */
+.household-scope {
+  margin-block-end: var(--sl-space-4);
+}

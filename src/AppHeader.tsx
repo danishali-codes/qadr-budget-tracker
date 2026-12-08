@@ -1,10 +1,11 @@
 import { ArrowRight, Plus, Settings as SettingsIcon } from "lucide-react";
 import type { Session } from "./client";
 import { today } from "./domain";
-import { useLocale, type TranslationKey } from "./i18n";
+import { translateText as uiText, useLocale, type TranslationKey } from "./i18n";
 import { LanguageToggle } from "./LanguageToggle";
 import { PeriodPicker } from "./PeriodPicker";
 import { periodDates, type PeriodSpan } from "./period";
+import type { LedgerScope, ScopeHousehold } from "./scope";
 import { ThemeToggle } from "./ThemeToggle";
 import { UserAvatar } from "./UserAvatar";
 import { resolveProfileDisplay, type UserProfile } from "./userProfile";
@@ -82,6 +83,15 @@ export function AppTopbar({
   );
 }
 
+/** Pages the Me / Home / Everything switch applies to. */
+const SCOPED_PAGES = new Set([
+  "Overview",
+  "Transactions",
+  "Budgets",
+  "Reports",
+  "Net Worth",
+]);
+
 export function AppPageHeader({
   page,
   demo,
@@ -92,6 +102,9 @@ export function AppPageHeader({
   rangeFrom,
   span,
   activeMonths,
+  scopes = [],
+  scope = "all",
+  onScopeChange,
   onExitDemo,
   onPrimaryAction,
   onRetry,
@@ -106,6 +119,10 @@ export function AppPageHeader({
   rangeFrom: string;
   span: PeriodSpan;
   activeMonths: Set<string>;
+  /** Households you belong to; the scope switch shows only when there is one. */
+  scopes?: ScopeHousehold[];
+  scope?: LedgerScope;
+  onScopeChange?: (next: LedgerScope) => void;
   onExitDemo: () => void;
   onPrimaryAction: () => void;
   onRetry: () => void;
@@ -172,6 +189,29 @@ export function AppPageHeader({
       {loading && (
         <div className="loading-inline" role="status">
           {t("common.loadingWorkspace")}
+        </div>
+      )}
+      {scopes.length > 0 && onScopeChange && SCOPED_PAGES.has(page) && (
+        <div
+          className="segmented household-scope"
+          role="group"
+          aria-label={uiText("Show money for")}
+        >
+          {[
+            { id: "me", label: uiText("Me") },
+            ...scopes.map((h) => ({ id: h.id, label: h.name })),
+            { id: "all", label: uiText("Everything") },
+          ].map((option) => (
+            <button
+              key={option.id}
+              type="button"
+              aria-pressed={scope === option.id}
+              className={`segmented-btn ${scope === option.id ? "active" : ""}`}
+              onClick={() => onScopeChange(option.id)}
+            >
+              {option.label}
+            </button>
+          ))}
         </div>
       )}
       {(page === "Overview" ||

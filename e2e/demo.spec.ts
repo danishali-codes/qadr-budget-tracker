@@ -161,6 +161,25 @@ test.describe("Qadr demo E2E critical flows", () => {
     await expect(page.getByText("E2E CSV Bakery")).toBeVisible();
   });
 
+  test("CSV import picks columns whose names match", async ({ page }) => {
+    await enterDemo(page);
+    await navTo(page, "Activity");
+    await page.getByRole("button", { name: "Import CSV" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.locator('input[type="file"]').setInputFiles({
+      name: "export.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(
+        ["Posting Date,Payee,Notes,Amount", "01/12/2026,E2E Auto Mapped,,-12.00"].join("\n"),
+        "utf-8",
+      ),
+    });
+    await expect(dialog.getByLabel("Date *")).toHaveValue("0");
+    await expect(dialog.getByLabel("Payee / description")).toHaveValue("1");
+    await expect(dialog.getByLabel("Amount *")).toHaveValue("3");
+    await expect(dialog.getByText("E2E Auto Mapped")).toBeVisible();
+  });
+
   test("SMS import happy path", async ({ page }) => {
     await enterDemo(page);
     await navTo(page, "Activity");

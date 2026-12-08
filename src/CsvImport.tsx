@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { validateTransaction, type Ledger } from "./domain";
 import {
   duplicateTracker,
+  guessCsvColumns,
   parseCsv,
   previewCsv,
   type CsvOptions,
@@ -609,7 +610,30 @@ export function CsvImport({
           `Re-applied preset "${activePreset.name}" to ${file.name}. Manual changes were reset.`,
         );
       } else {
-        setOptions((o) => ({ ...o, transfers: {} }));
+        // Pick the columns whose names match; keep the old mapping if none do.
+        const headerRow = header
+          ? (parseCsv(value, delimiter, { limit: skip + 1 })[skip] ?? [])
+          : [];
+        const guess = guessCsvColumns(headerRow);
+        const guessed = Object.keys(guess).length > 0;
+        setOptions((o) => ({
+          ...o,
+          transfers: {},
+          ...(guessed
+            ? {
+                date: -1,
+                payee: -1,
+                notes: -1,
+                category: -1,
+                amount: -1,
+                debit: -1,
+                credit: -1,
+                currency: -1,
+                split: false,
+                ...guess,
+              }
+            : {}),
+        }));
         setMissingNotice(null);
         resetRowChoices();
         setDone(false);

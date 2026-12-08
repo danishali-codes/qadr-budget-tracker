@@ -1,0 +1,252 @@
+import type { HouseholdExpense, HouseholdSettlement } from "./domain.ts";
+
+const text = (v: unknown) => (typeof v === "string" ? v : "");
+const textOrNull = (v: unknown) => (typeof v === "string" && v ? v : null);
+const int = (v: unknown) => {
+  const n = Math.trunc(Number(v));
+  return Number.isFinite(n) ? n : 0;
+};
+
+export function normalizeHouseholdExpense(
+  raw: HouseholdExpense,
+): HouseholdExpense {
+  return {
+    id: String(raw.id),
+    household_id: String(raw.household_id),
+    paid_by: textOrNull(raw.paid_by),
+    transaction_id: textOrNull(raw.transaction_id),
+    date: text(raw.date).slice(0, 10),
+    payee: text(raw.payee),
+    amount: int(raw.amount),
+    currency: text(raw.currency) || "AED",
+    category_id: textOrNull(raw.category_id),
+    note: text(raw.note),
+    paid_from_account_id: textOrNull(raw.paid_from_account_id),
+    paid_from_label: textOrNull(raw.paid_from_label),
+    status: raw.status === "void" ? "void" : "open",
+  };
+}
+
+export function normalizeHouseholdSettlement(
+  raw: HouseholdSettlement,
+): HouseholdSettlement {
+  return {
+    id: String(raw.id),
+    household_id: String(raw.household_id),
+    created_by: textOrNull(raw.created_by),
+    from_user: textOrNull(raw.from_user),
+    to_user: textOrNull(raw.to_user),
+    for_account_id: textOrNull(raw.for_account_id),
+    amount: int(raw.amount),
+    currency: text(raw.currency) || "AED",
+    date: text(raw.date).slice(0, 10),
+    transaction_id: textOrNull(raw.transaction_id),
+    note: text(raw.note),
+  };
+}
+
+/** Part of what the household owes a member, by the account that paid. */
+export interface AccountPart {
+  /** null: accounts whose name isn't shared ("Personal account"). */
+  accountId: string | null;
+  label: string | null;
+  amount: number;
+}
+
+/** Reimburse mode: what the household owes one member in one currency. */
+export interface ReimburseBalance {
+  userId: string;
+  currency: string;
+  /** Positive: the household owes them. Negative: they were paid back too much. */
+  amount: number;
+  /** How the amount splits by paying account (only when it is positive). */
+  byAccount: AccountPart[];
+}
+
+const byDate = <T extends { date: string; id: string }>(a: T, b: T) =>
+  a.date.localeCompare(b.date) || a.id.localeCompare(b.id);
+
+/**
+ * Reimburse mode: each member is owed the shared expenses they paid, minus
+ * what the household has paid them back. A settle-up for one account comes
+ * off that account's part; any other settle-up pays off the oldest parts first.
+ */
+export function reimburseBalances(
+  householdId: string,
+  expenses: readonly HouseholdExpense[],
+  settlements: readonly HouseholdSettlement[],
+): ReimburseBalance[] {
+  const groups = new Map<
+    string,
+    {
+      userId: string;
+      currency: string;
+      open: HouseholdExpense[];
+      paid: HouseholdSettlement[];
+    }
+  >();
+  const group = (userId: string, currency: string) => {
+    const key = `${userId}|${currency}`;
+    let g = groups.get(key);
+    if (!g) {
+      g = { userId, currency, open: [], paid: [] };
+      groups.set(key, g);
+    }
+    return g;
+  };
+  for (const e of expenses) {
+    if (e.household_id !== householdId || e.status !== "open" || !e.paid_by)
+      continue;
+    group(e.paid_by, e.currency).open.push(e);
+  }
+  for (const s of settlements) {
+    if (s.household_id !== householdId || s.from_user || !s.to_user) continue;
+    group(s.to_user, s.currency).paid.push(s);
+  }
+  const out: ReimburseBalance[] = [];
+  for (const g of groups.values()) {
+    const buckets = new Map<string, AccountPart & { first: string }>();
+    for (const e of [...g.open].sort(byDate)) {
+      const key = e.paid_from_account_id ?? "";
+      const b = buckets.get(key);
+      if (b) {
+        b.amount += e.amount;
+        if (e.paid_from_label) b.label = e.paid_from_label;
+      } else {
+        buckets.set(key, {
+          accountId: e.paid_from_account_id,
+          label: e.paid_from_account_id ? e.paid_from_label : null,
+          amount: e.amount,
+          first: e.date,
+        });
+      }
+    }
+    let pool = 0;
+    for (const s of g.paid) {
+      const b = s.for_account_id ? buckets.get(s.for_account_id) : undefined;
+      if (b) {
+        const used = Math.min(b.amount, s.amount);
+        b.amount -= used;
+        pool += s.amount - used;
+      } else {
+        pool += s.amount;
+      }
+    }
+    const ordered = [...buckets.values()].sort((a, b) =>
+      a.first.localeCompare(b.first),
+    );
+    for (const b of ordered) {
+      const used = Math.min(b.amount, pool);
+      b.amount -= used;
+      pool -= used;
+    }
+    const remaining = ordered.reduce((sum, b) => sum + b.amount, 0);
+    const amount = remaining - pool;
+    out.push({
+      userId: g.userId,
+      currency: g.currency,
+      amount,
+      byAccount:
+        amount > 0
+          ? ordered
+              .filter((b) => b.amount > 0)
+              .map(({ accountId, label, amount: a }) => ({
+                accountId,
+                label,
+                amount: a,
+              }))
+          : [],
+    });
+  }
+  return out.filter((b) => b.amount !== 0).sort((a, b) => b.amount - a.amount);
+}
+
+/** Split mode: one member owes another. */
+export interface Debt {
+  from: string;
+  to: string;
+  currency: string;
+  amount: number;
+}
+
+/**
+ * Split mode: every shared expense is split between the active members by
+ * their weights (equal when none are set); settle-ups move money between
+ * two members. Returns the fewest payments that clear the balances.
+ */
+export function splitDebts(
+  householdId: string,
+  memberIds: readonly string[],
+  expenses: readonly HouseholdExpense[],
+  settlements: readonly HouseholdSettlement[],
+  weights: Record<string, number> = {},
+): Debt[] {
+  if (!memberIds.length) return [];
+  const custom = memberIds.some((id) => Number(weights[id]) > 0);
+  const w = (id: string) => {
+    if (!custom) return 1;
+    const v = Number(weights[id]);
+    return Number.isFinite(v) && v > 0 ? v : 0;
+  };
+  const total = memberIds.reduce((sum, id) => sum + w(id), 0);
+  const nets = new Map<string, Map<string, number>>();
+  const add = (currency: string, user: string, delta: number) => {
+    let m = nets.get(currency);
+    if (!m) {
+      m = new Map(memberIds.map((id) => [id, 0]));
+      nets.set(currency, m);
+    }
+    if (m.has(user)) m.set(user, (m.get(user) ?? 0) + delta);
+  };
+  for (const e of expenses) {
+    if (e.household_id !== householdId || e.status !== "open" || !e.paid_by)
+      continue;
+    if (!memberIds.includes(e.paid_by)) continue;
+    add(e.currency, e.paid_by, e.amount);
+    for (const id of memberIds)
+      add(e.currency, id, (-e.amount * w(id)) / total);
+  }
+  for (const s of settlements) {
+    if (s.household_id !== householdId || !s.from_user || !s.to_user) continue;
+    add(s.currency, s.from_user, s.amount);
+    add(s.currency, s.to_user, -s.amount);
+  }
+  const debts: Debt[] = [];
+  for (const [currency, m] of nets) {
+    const creditors = [...m]
+      .filter(([, v]) => v >= 0.5)
+      .sort((a, b) => b[1] - a[1]);
+    const debtors = [...m]
+      .filter(([, v]) => v <= -0.5)
+      .sort((a, b) => a[1] - b[1]);
+    let i = 0;
+    let j = 0;
+    while (i < debtors.length && j < creditors.length) {
+      const pay = Math.min(-debtors[i][1], creditors[j][1]);
+      const amount = Math.round(pay);
+      if (amount > 0) {
+        debts.push({
+          from: debtors[i][0],
+          to: creditors[j][0],
+          currency,
+          amount,
+        });
+      }
+      debtors[i][1] += pay;
+      creditors[j][1] -= pay;
+      if (debtors[i][1] > -0.5) i++;
+      if (creditors[j][1] < 0.5) j++;
+    }
+  }
+  return debts;
+}
+
+/** The household's open shared expenses, newest first. */
+export function openExpenses(
+  householdId: string,
+  expenses: readonly HouseholdExpense[],
+): HouseholdExpense[] {
+  return expenses
+    .filter((e) => e.household_id === householdId && e.status === "open")
+    .sort((a, b) => byDate(b, a));
+}

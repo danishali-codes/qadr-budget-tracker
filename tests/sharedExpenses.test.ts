@@ -1,0 +1,168 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import type { HouseholdExpense, HouseholdSettlement } from "../src/domain.ts";
+import {
+  normalizeHouseholdExpense,
+  openExpenses,
+  reimburseBalances,
+  splitDebts,
+} from "../src/sharedExpenses.ts";
+
+const HOME = "hh-home";
+const ME = "user-me";
+const PARTNER = "user-partner";
+let n = 0;
+const expense = (
+  amount: number,
+  extra: Partial<HouseholdExpense> = {},
+): HouseholdExpense => ({
+  id: `e${++n}`,
+  household_id: HOME,
+  paid_by: ME,
+  transaction_id: null,
+  date: `2026-12-${String(10 + n).padStart(2, "0")}`,
+  payee: "Shop",
+  amount,
+  currency: "AED",
+  category_id: null,
+  note: "",
+  paid_from_account_id: null,
+  paid_from_label: null,
+  status: "open",
+  ...extra,
+});
+const settlement = (
+  amount: number,
+  extra: Partial<HouseholdSettlement> = {},
+): HouseholdSettlement => ({
+  id: `s${++n}`,
+  household_id: HOME,
+  created_by: ME,
+  from_user: null,
+  to_user: ME,
+  for_account_id: null,
+  amount,
+  currency: "AED",
+  date: "2026-12-30",
+  transaction_id: null,
+  note: "",
+  ...extra,
+});
+
+const cash = { paid_from_account_id: "acc-cash", paid_from_label: "Cash" };
+const visa = { paid_from_account_id: "acc-visa", paid_from_label: "Visa" };
+
+test("reimburse: Home owes me, broken down by the account that paid", () => {
+  const [b] = reimburseBalances(
+    HOME,
+    [
+      expense(5000, cash),
+      expense(30000, visa),
+      expense(10000, visa),
+      expense(2000),
+    ],
+    [],
+  );
+  assert.equal(b.userId, ME);
+  assert.equal(b.amount, 47000);
+  assert.deepEqual(b.byAccount, [
+    { accountId: "acc-cash", label: "Cash", amount: 5000 },
+    { accountId: "acc-visa", label: "Visa", amount: 40000 },
+    { accountId: null, label: null, amount: 2000 },
+  ]);
+});
+
+test("reimburse: a per-account settle-up comes off that account, others pay the oldest first", () => {
+  const expenses = [expense(5000, cash), expense(40000, visa)];
+  const [perAccount] = reimburseBalances(HOME, expenses, [
+    settlement(40000, { for_account_id: "acc-visa" }),
+  ]);
+  assert.deepEqual(perAccount.byAccount, [
+    { accountId: "acc-cash", label: "Cash", amount: 5000 },
+  ]);
+  const [general] = reimburseBalances(HOME, expenses, [settlement(6000)]);
+  assert.equal(general.amount, 39000);
+  assert.deepEqual(general.byAccount, [
+    { accountId: "acc-visa", label: "Visa", amount: 39000 },
+  ]);
+});
+
+test("reimburse: void expenses, other households and split settlements don't count", () => {
+  const balances = reimburseBalances(
+    HOME,
+    [
+      expense(100),
+      expense(999, { status: "void" }),
+      expense(999, { household_id: "other" }),
+    ],
+    [settlement(50, { from_user: PARTNER })],
+  );
+  assert.equal(balances.length, 1);
+  assert.equal(balances[0].amount, 100);
+});
+
+test("reimburse: overpaid shows a negative balance and no breakdown; settled shows nothing", () => {
+  assert.deepEqual(
+    reimburseBalances(HOME, [expense(100)], [settlement(100)]),
+    [],
+  );
+  const [over] = reimburseBalances(HOME, [expense(100)], [settlement(150)]);
+  assert.equal(over.amount, -50);
+  assert.deepEqual(over.byAccount, []);
+});
+
+test("reimburse: currencies stay apart", () => {
+  const balances = reimburseBalances(
+    HOME,
+    [expense(100), expense(70, { currency: "USD" })],
+    [],
+  );
+  assert.deepEqual(
+    balances.map((b) => `${b.currency}:${b.amount}`),
+    ["AED:100", "USD:70"],
+  );
+});
+
+test("split: equal shares, then a settle-up clears it", () => {
+  const members = [ME, PARTNER];
+  const expenses = [expense(6000), expense(2000, { paid_by: PARTNER })];
+  assert.deepEqual(splitDebts(HOME, members, expenses, []), [
+    { from: PARTNER, to: ME, currency: "AED", amount: 2000 },
+  ]);
+  assert.deepEqual(
+    splitDebts(HOME, members, expenses, [
+      settlement(2000, { from_user: PARTNER, to_user: ME }),
+    ]),
+    [],
+  );
+});
+
+test("split: custom weights (60/40)", () => {
+  assert.deepEqual(
+    splitDebts(HOME, [ME, PARTNER], [expense(10000)], [], {
+      [ME]: 60,
+      [PARTNER]: 40,
+    }),
+    [{ from: PARTNER, to: ME, currency: "AED", amount: 4000 }],
+  );
+});
+
+test("openExpenses lists open ones newest first; normalize fills defaults", () => {
+  const a = expense(1, { date: "2026-12-01" });
+  const b = expense(2, { date: "2026-12-05" });
+  const c = expense(3, { status: "void" });
+  assert.deepEqual(
+    openExpenses(HOME, [a, b, c]).map((e) => e.amount),
+    [2, 1],
+  );
+  const raw = normalizeHouseholdExpense({
+    id: "x",
+    household_id: HOME,
+    amount: "12" as unknown as number,
+    date: "2026-12-01T00:00:00",
+  } as HouseholdExpense);
+  assert.equal(raw.amount, 12);
+  assert.equal(raw.currency, "AED");
+  assert.equal(raw.date, "2026-12-01");
+  assert.equal(raw.paid_from_label, null);
+});

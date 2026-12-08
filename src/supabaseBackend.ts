@@ -8,6 +8,7 @@ import {
   defaultNotificationPreferences,
   defaultRecurringPreferences,
   defaultUserSettings,
+  today,
   type Account,
   type Budget,
   type CaptureAlertStatus,
@@ -17,8 +18,11 @@ import {
   type EncryptedSmsClusterRecord,
   type GoalContribution,
   type Household,
+  type HouseholdExpense,
   type HouseholdMember,
   type HouseholdRole,
+  type HouseholdSettleMode,
+  type HouseholdSettlement,
   type Ledger,
   type NotificationPreferences,
   type RecurringOccurrenceRecord,
@@ -48,8 +52,13 @@ import {
   type Session,
   type StorageLike,
   type Table,
+  type SettleHouseholdInput,
   type TotpEnrollment,
 } from "./backendTypes.ts";
+import {
+  normalizeHouseholdExpense,
+  normalizeHouseholdSettlement,
+} from "./sharedExpenses.ts";
 import {
   isValidAvatarUrl,
   normalizeAccent,
@@ -2287,6 +2296,86 @@ export class SupabaseBackend implements QadrBackend {
       household_id: householdId,
     });
     return normalizeRecord("accounts", account);
+  }
+
+  private async sharedRows<T>(table: string): Promise<T[]> {
+    const items: T[] = [];
+    for (let from = 0; ; from += PAGE_SIZE) {
+      const { data, error, status } = await this.client
+        .from(table)
+        .select("*")
+        .order("id", { ascending: true })
+        .range(from, from + PAGE_SIZE - 1);
+      if (error) throw this.toError(error, status);
+      const page = (data ?? []) as T[];
+      items.push(...page);
+      if (page.length < PAGE_SIZE) break;
+    }
+    return items;
+  }
+
+  async loadSharedExpenses(): Promise<{
+    expenses: HouseholdExpense[];
+    settlements: HouseholdSettlement[];
+    supported: boolean;
+  }> {
+    if (!this.session) throw new Error("Please sign in.");
+    try {
+      const [expenses, settlements] = await Promise.all([
+        this.sharedRows<HouseholdExpense>("qadr_household_expenses"),
+        this.sharedRows<HouseholdSettlement>("qadr_household_settlements"),
+      ]);
+      return {
+        expenses: expenses.map(normalizeHouseholdExpense),
+        settlements: settlements.map(normalizeHouseholdSettlement),
+        supported: true,
+      };
+    } catch (e) {
+      if (e instanceof MissingCollectionError) {
+        return { expenses: [], settlements: [], supported: false };
+      }
+      throw e;
+    }
+  }
+
+  async settleHousehold(
+    input: SettleHouseholdInput,
+  ): Promise<HouseholdSettlement> {
+    const row = await this.rpc<HouseholdSettlement>("qadr_household_settle", {
+      household_id: input.householdId,
+      amount: Math.trunc(input.amount),
+      to_user: input.toUser ?? null,
+      from_user: input.fromUser ?? null,
+      for_account_id: input.forAccountId ?? null,
+      from_account_id: input.fromAccountId ?? null,
+      to_account_id: input.toAccountId ?? null,
+      settle_date: input.date ?? today(),
+      note: input.note ?? "",
+      currency: input.currency ?? null,
+    });
+    return normalizeHouseholdSettlement(row);
+  }
+
+  async deleteHouseholdSettlement(id: string): Promise<void> {
+    const { error, status } = await this.client
+      .from("qadr_household_settlements")
+      .delete()
+      .eq("id", id);
+    if (error) throw this.toError(error, status);
+  }
+
+  async setHouseholdSettleMode(
+    householdId: string,
+    mode: HouseholdSettleMode,
+  ): Promise<Household> {
+    const { data, error, status } = await this.client
+      .from("qadr_households")
+      .update({ settle_mode: mode })
+      .eq("id", householdId)
+      .select("*")
+      .single();
+    if (error) throw this.toError(error, status, { table: "households" });
+    return data as Household;
   }
 
   async giveAccountToHousehold(accountId: string): Promise<Account> {

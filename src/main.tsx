@@ -2914,6 +2914,7 @@ function App() {
           fallback={<div className="loading-inline">{uiText("Loading…")}</div>}
         >
           <NetWorthPage
+            accountLedger={overviewLedger}
             ledger={apkMobile && householdScope
               ? { ...statsLedger, net_worth_items: [], net_worth_snapshots: [] }
               : statsLedger}

@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { confirmDialog } from "./dialogStore";
+import { isOffBudget } from "./offBudget";
 import {
   accountCurrency,
   balance,
@@ -27,6 +28,7 @@ import {
   NET_WORTH_ASSET_CATEGORIES,
   NET_WORTH_CATEGORIES,
   NET_WORTH_LIABILITY_CATEGORIES,
+  accountBalanceAsOf,
   buildNetWorthSeries,
   computeNetWorthSummary,
   validateNetWorthItem,
@@ -224,6 +226,7 @@ function NetWorthTrendChart({
 
 export function NetWorthPage({
   ledger,
+  accountLedger,
   concealed,
   busy,
   onAddItem,
@@ -234,6 +237,7 @@ export function NetWorthPage({
   onNavigateAccounts,
 }: {
   ledger: Ledger;
+  accountLedger: Pick<Ledger, "accounts" | "transactions">;
   concealed: (v: number, currency?: string) => string;
   busy: boolean;
   onAddItem?: () => void;
@@ -251,6 +255,11 @@ export function NetWorthPage({
   const snapshots = ledger.net_worth_snapshots ?? [];
   const todayIso = today();
   const repCurr = reportingCurrency(ledger);
+  const loanAccounts = accountLedger.accounts.filter((account) => account.is_loan);
+  const cashAndCreditAccounts = ledger.accounts.filter(
+    (account) => !account.is_loan,
+  );
+  const showLoanAccounts = kindFilter !== "asset" && loanAccounts.length > 0;
 
   const summary = useMemo(
     () =>
@@ -395,15 +404,17 @@ export function NetWorthPage({
         >
           <button
             type="button"
+            aria-pressed={kindFilter === "all"}
             className={kindFilter === "all" ? "active" : ""}
             onClick={() => setKindFilter("all")}
           >
             {" "}
             {uiText("All (")}
-            {items.length})
+            {items.length + loanAccounts.length})
           </button>
           <button
             type="button"
+            aria-pressed={kindFilter === "asset"}
             className={kindFilter === "asset" ? "active" : ""}
             onClick={() => setKindFilter("asset")}
           >
@@ -413,12 +424,13 @@ export function NetWorthPage({
           </button>
           <button
             type="button"
+            aria-pressed={kindFilter === "liability"}
             className={kindFilter === "liability" ? "active" : ""}
             onClick={() => setKindFilter("liability")}
           >
             {" "}
             {uiText("Liabilities (")}
-            {items.filter((i) => i.kind === "liability").length})
+            {items.filter((i) => i.kind === "liability").length + loanAccounts.length})
           </button>
         </div>
         {onAddItem && <button
@@ -431,7 +443,51 @@ export function NetWorthPage({
         </button>}
       </div>
 
-      {filteredItems.length === 0 ? (
+      {showLoanAccounts && (
+        <section
+          className="panel nw-accounts-strip"
+          aria-label={uiText("Loan accounts")}
+        >
+          <div className="panel-heading">
+            <div>
+              <h2>{uiText("Loan accounts")}</h2>
+              <p className="muted">
+                {uiText(
+                  "Only negative balances on budget count toward total liabilities.",
+                )}
+              </p>
+            </div>
+            <button
+              type="button"
+              className="text-button"
+              onClick={onNavigateAccounts}
+            >
+              {uiText("Manage accounts")} <ArrowRight size={15} />
+            </button>
+          </div>
+          <div className="panel-body nw-accounts-list">
+            {loanAccounts.map((account) => (
+              <div key={account.id} className="nw-account-chip">
+                <span>
+                  {account.emoji ? `${account.emoji} ` : ""}
+                  {account.name}
+                  {isOffBudget(account) && (
+                    <small className="muted"> · {uiText("Off budget")}</small>
+                  )}
+                </span>
+                <strong>
+                  {concealed(
+                    accountBalanceAsOf(account, accountLedger.transactions, todayIso),
+                    accountCurrency(account),
+                  )}
+                </strong>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {filteredItems.length === 0 && !showLoanAccounts && (
         <section className="panel">
           <div className="empty">
             <Landmark size={26} />
@@ -451,7 +507,8 @@ export function NetWorthPage({
             </button>}
           </div>
         </section>
-      ) : (
+      )}
+      {filteredItems.length > 0 && (
         <section className="nw-grid">
           {filteredItems.map((item) => {
             const cat = NET_WORTH_CATEGORIES[item.category];
@@ -592,8 +649,11 @@ export function NetWorthPage({
         </section>
       )}
 
-      {ledger.accounts.length > 0 && (
-        <section className="panel nw-accounts-strip">
+      {cashAndCreditAccounts.length > 0 && (
+        <section
+          className="panel nw-accounts-strip"
+          aria-label={uiText("Included cash & credit accounts")}
+        >
           <div className="panel-heading">
             <div>
               <h2>{uiText("Included cash & credit accounts")}</h2>
@@ -612,7 +672,7 @@ export function NetWorthPage({
             </button>
           </div>
           <div className="panel-body nw-accounts-list">
-            {ledger.accounts.map((acc) => {
+            {cashAndCreditAccounts.map((acc) => {
               const bal = balance(acc, ledger.transactions);
               return (
                 <div key={acc.id} className="nw-account-chip">

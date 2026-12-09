@@ -2252,6 +2252,7 @@ function App() {
       ? `${backend.url.trim().replace(/\/+$/, "")}|${session.user.id}`
       : "";
 
+  const homeScopeKey = smsOwnerKey ? JSON.stringify([smsOwnerKey, scope]) : "";
   const currentSmsOwner = useRef(smsOwnerKey);
   currentSmsOwner.current = smsOwnerKey;
 
@@ -3250,6 +3251,8 @@ function App() {
                 ledger={ledger}
                 statsLedger={statsLedger}
                 statsMonthly={statsMonthly}
+                homeScopeKey={homeScopeKey}
+                fxRevision={fxRevision}
                 session={session}
                 userProfile={userProfile}
                 demo={demo}
@@ -3488,7 +3491,9 @@ function App() {
             <OverviewPage
               ledger={overviewLedger}
               statsLedger={statsLedger}
-              statsMonthly={statsMonthly}
+              firstMonth={span === "all" ? null : firstMonth}
+              homeScopeKey={homeScopeKey}
+              fxRevision={fxRevision}
               net={net}
               summary={summary}
               rangeLabel={rangeLabel}

@@ -88,3 +88,30 @@ test("right-click a transaction offers edit, duplicate and delete", async ({ pag
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
 });
+
+test("edit an expense into a same-currency joint account transfer", async ({ page }) => {
+  const workspace = page.getByRole("navigation", { name: "Workspace navigation" });
+  await workspace.getByRole("button", { name: "Members", exact: true }).click();
+  await page.getByRole("textbox", { name: "New household name" }).fill("Test home");
+  await page.getByRole("button", { name: "Create household", exact: true }).click();
+  await workspace.getByRole("button", { name: "Joint accounts", exact: true }).click();
+  await page.getByRole("button", { name: "Create household account" }).click();
+  const editor = page.locator(".record-editor-modal");
+  await editor.locator('input[name="name"]').fill("Test joint account");
+  await editor.getByRole("button", { name: "Add account", exact: true }).click();
+  await expect(editor).toHaveCount(0);
+
+  await goTo(page, "Activity");
+  const expense = page.locator("[data-reorder-id]").filter({ hasText: "Spinneys" });
+  await expense.click({ button: "right", position: { x: 200, y: 10 } });
+  await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
+  await editor.getByRole("button", { name: /^transfer$/i }).click();
+  await editor.locator('select[name="to_account_id"]').selectOption({ label: "Test joint account (AED)" });
+  await expect(editor.locator('input[name="to_amount"]')).toHaveCount(0);
+  await editor.getByRole("button", { name: "Save changes" }).click();
+  await expect(editor).toHaveCount(0);
+  const transferRows = page.locator('[data-reorder-id="t3"].is-transfer');
+  await expect(transferRows).toHaveCount(2);
+  const credit = transferRows.filter({ has: page.getByRole("cell", { name: "Test joint account", exact: true }) });
+  await expect(credit.getByRole("cell", { name: "AED 286.75", exact: true })).toBeVisible();
+});

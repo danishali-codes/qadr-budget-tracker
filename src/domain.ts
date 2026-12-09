@@ -506,7 +506,7 @@ export function isIsoCalendarDate(value: string): boolean {
   return !Number.isNaN(ms) && new Date(ms).toISOString().slice(0, 10) === value;
 }
 export function validateTransaction(
-  t: Omit<Transaction, "id"> & { id?: string },
+  t: Omit<Transaction, "id" | "to_amount"> & { id?: string; to_amount?: number | null },
   ledger: Ledger,
 ): void {
   if (
@@ -526,7 +526,8 @@ export function validateTransaction(
       throw new Error("Choose two different accounts.");
     if (t.category_id) throw new Error("Transfers do not have a category.");
     if (
-      t.to_amount !== undefined &&
+      // Null explicitly clears an old cross-currency amount on save.
+      t.to_amount != null &&
       (!Number.isSafeInteger(t.to_amount) ||
         t.to_amount < 0 ||
         t.to_amount > 100_000_000_000)

@@ -886,6 +886,8 @@ function App() {
           id: id ?? demoId(),
         };
         if (table === "transactions") {
+          // Match backend read normalization after clearing optional FX data.
+          if (next.to_amount === null) delete next.to_amount;
           if (options?.receiptFile) {
             next.receipt = URL.createObjectURL(options.receiptFile);
           } else if (options?.removeReceipt) {

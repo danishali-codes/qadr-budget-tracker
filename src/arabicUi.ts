@@ -2,6 +2,19 @@ export const ARABIC_UI: Record<string, string> = {
   Account: "الحساب",
   "Create household account": "إنشاء حساب للأسرة",
   "An account in this space already has that name.": "يوجد حساب بهذا الاسم في هذه المساحة بالفعل.",
+  "Loan classification": "تصنيف القرض",
+  "Move to Loans": "نقل إلى القروض",
+  "Move out of Loans": "إزالة من القروض",
+  Loans: "القروض",
+  "Loan classification saves separately. Other unsaved changes are not applied.":
+    "يُحفظ تصنيف القرض بشكل منفصل. لن تُطبّق التغييرات الأخرى غير المحفوظة.",
+  "This account has a positive balance. It will stay positive and will not count as debt. Transactions, budget status and other settings are unchanged.":
+    "رصيد هذا الحساب موجب. سيبقى موجباً ولن يُحتسب كدين. لن تتغير المعاملات أو حالة الميزانية أو الإعدادات الأخرى.",
+  "This changes only the loan classification. Its balance, transactions, budget status and other settings are unchanged.":
+    "يتغير تصنيف القرض فقط. يبقى الرصيد والمعاملات وحالة الميزانية والإعدادات الأخرى دون تغيير.",
+  "Other account debt": "ديون الحسابات الأخرى",
+  "· Loan accounts": "· حسابات القروض",
+  "· Tracked liabilities": "· الالتزامات المتتبعة",
   "Account name": "اسم الحساب",
   "Account type": "نوع الحساب",
   Accounts: "الحسابات",

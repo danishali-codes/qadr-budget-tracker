@@ -54,6 +54,8 @@ export interface NetWorthSnapshot {
 export interface NetWorthSummary {
   cashAssets: number;
   accountLiabilities: number;
+  /** Portion of account liabilities classified as loans; do not add it to the total again. */
+  loanAccountLiabilities: number;
   trackedAssets: number;
   trackedLiabilities: number;
   totalAssets: number;
@@ -212,6 +214,7 @@ export function computeNetWorthSummary(
   const rateLookup = options?.rateLookup ?? defaultRateLookup;
   let cashAssets = 0;
   let accountLiabilities = 0;
+  let loanAccountLiabilities = 0;
   let estimatedCount = 0;
   for (const acc of accounts) {
     const rawBal = accountBalanceAsOf(acc, transactions, asOfDate);
@@ -227,6 +230,7 @@ export function computeNetWorthSummary(
       cashAssets += conv.amount;
     } else {
       accountLiabilities += Math.abs(conv.amount);
+      if (acc.is_loan) loanAccountLiabilities += Math.abs(conv.amount);
     }
   }
 
@@ -246,6 +250,7 @@ export function computeNetWorthSummary(
   return {
     cashAssets,
     accountLiabilities,
+    loanAccountLiabilities,
     trackedAssets,
     trackedLiabilities,
     totalAssets,

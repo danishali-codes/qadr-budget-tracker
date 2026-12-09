@@ -1020,6 +1020,11 @@ export class SupabaseBackend implements QadrBackend {
     return !error;
   }
 
+  async supportsAccountLoanClassification(): Promise<boolean> {
+    const { error } = await this.client.from("qadr_accounts").select("is_loan").limit(0);
+    return !error;
+  }
+
   async probeCollection(table: Table): Promise<boolean> {
     if (!this.session) throw new Error("Please sign in.");
     const { error, status } = await this.client

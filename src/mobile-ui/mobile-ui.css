@@ -510,7 +510,9 @@ body.is-apk-mode dialog.modal .modal-actions {
   color: var(--m-text);
   display: flex;
   flex-direction: column;
-  overflow-x: hidden;
+  /* clip, not hidden: hidden turns .m-app into a scroll container, which
+     stops the sticky title bars from sticking to the viewport. */
+  overflow-x: clip;
 }
 
 .m-page {
@@ -987,11 +989,18 @@ body.is-apk-mode dialog.modal .modal-actions {
 
 .m-sms-body {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
   padding: 14px 16px;
   display: flex;
   flex-direction: column;
   gap: 13px;
+}
+
+/* Children keep their full height so the body scrolls; otherwise flex
+   squeezes a long list (like 5+ bank links) and clips its bottom rows. */
+.m-sms-body > * {
+  flex-shrink: 0;
 }
 
 .m-sms-footer {
@@ -1264,13 +1273,21 @@ body.is-apk-mode dialog.modal .modal-actions {
 /* ---------- FLOATING GLASS PILL DOCK + DETACHED + FAB (NEVER SQUISHES) ---------- */
 
 .m-companion-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  width: min(100%, 520px);
-  margin-inline: auto;
-  padding: calc(12px + env(safe-area-inset-top, 0px)) 16px 0;
+  /* Full-width background so content never shows behind the title while
+     scrolling; the side padding keeps the title in the 520px column. */
+  width: 100%;
+  min-height: calc(60px + env(safe-area-inset-top, 0px));
+  padding: calc(6px + env(safe-area-inset-top, 0px)) max(16px, calc((100% - 520px) / 2 + 16px)) 6px;
+  background: var(--m-bg);
+  border-bottom: 1px solid var(--m-border);
+  box-sizing: border-box;
 }
 .m-companion-header .m-page-title { font-size: 1.75rem; line-height: 1.2; }
 .m-add-action {
@@ -1936,3 +1953,10 @@ body.is-apk-mode dialog.modal :is(input:not([type=checkbox]):not([type=radio]), 
 .m-sms-link-actions > button, .m-sms-link-confirm > button { min-block-size: 40px; }
 .m-sms-link-confirm { border-block-start: 1px solid var(--m-line); padding-block-start: 8px; }
 .m-sms-link-confirm > p { inline-size: 100%; margin: 0; font-size: 12px; }
+
+/* Accounts: on-budget list, then a separate off-budget section. */
+.m-acc-list { display: flex; flex-direction: column; gap: 10px; }
+.m-acc-section { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.m-acc-section .m-section-head { align-items: baseline; }
+.m-acc-section .m-section-title { margin: 0; }
+.m-acc-section > .m-page-sub { margin: 0; }

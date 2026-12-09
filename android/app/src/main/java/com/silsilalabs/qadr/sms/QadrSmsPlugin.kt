@@ -144,7 +144,7 @@ class QadrSmsPlugin : Plugin() {
             val s = sendersArr.optString(i, "")
             if (s.isNotBlank()) senders.add(s)
         }
-        val sinceTs = call.getLong("sinceTimestampMs") ?: 0L
+        val sinceTs = (call.data.opt("sinceTimestampMs") as? Number)?.toLong() ?: 0L
         val limit = (call.getInt("limit") ?: 500).coerceIn(1, 2000)
         val offset = (call.getInt("offset") ?: 0).coerceAtLeast(0)
 
@@ -468,7 +468,10 @@ class QadrSmsPlugin : Plugin() {
     @PluginMethod
     fun dismissUnparsedSms(call: PluginCall) {
         val ownerKey = resolveOwnerKey(call)
-        val id = call.getLong("id") ?: -1L
+        // PluginCall.getLong only accepts values already stored as Long, but a
+        // small JS number like 5 arrives as an Integer, so it always fell back
+        // to -1 and Dismiss did nothing. Read any number instead.
+        val id = (call.data.opt("id") as? Number)?.toLong() ?: -1L
         val hash = call.getString("smsHash").orEmpty()
         val ok = if (hash.isNotBlank()) db.finishTaughtSms(hash, ownerKey) else db.dismissUnparsedSms(id, ownerKey)
         call.resolve(JSObject().put("ok", ok))

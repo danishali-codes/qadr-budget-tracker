@@ -1,6 +1,7 @@
 export const ARABIC_UI: Record<string, string> = {
   Account: "الحساب",
   "Create household account": "إنشاء حساب للأسرة",
+  "An account in this space already has that name.": "يوجد حساب بهذا الاسم في هذه المساحة بالفعل.",
   "Account name": "اسم الحساب",
   "Account type": "نوع الحساب",
   Accounts: "الحسابات",

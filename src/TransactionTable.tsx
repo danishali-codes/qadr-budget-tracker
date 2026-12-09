@@ -1,3 +1,5 @@
+import { OwnedExpenseCategoryDialog, ownedExpenseHome } from "./OwnedExpenseCategory";
+import type { QadrBackend } from "./backendTypes";
 import { AccountOptions } from "./AccountOptions";
 import { translateText as uiText } from "./i18n";
 import React, { useEffect, useMemo, useState } from "react";
@@ -25,6 +27,7 @@ import {
   accountCurrency,
   reportingCurrency,
   today,
+  type Category,
   type Ledger,
   type Transaction,
 } from "./domain";
@@ -101,6 +104,9 @@ export function TransactionsPanel({
   onEdit,
   onDelete,
   onCategorize,
+  ownedCategoryReader,
+  ownedCategoryHomes,
+  onAssignOwnedCategory,
 }: {
   ledger: Ledger;
   /** Only list these (balances still come from the whole ledger). */
@@ -130,7 +136,41 @@ export function TransactionsPanel({
   onEdit: (t: Transaction) => void;
   onDelete: (t: Transaction) => void;
   onCategorize: (t: Transaction, categoryId: string) => void;
+  ownedCategoryReader?: QadrBackend["loadOwnedCategories"];
+  ownedCategoryHomes?: { id: string }[];
+  onAssignOwnedCategory?: (home: string, tx: Transaction, category: Category | null) => Promise<void>;
 }) {
+  const [categoryTargetId, setCategoryTargetId] = useState<string | null>(null);
+  const categoryTarget = ledger.transactions.find((tx) => tx.id === categoryTargetId);
+  const homeKey = JSON.stringify((ownedCategoryHomes ?? []).map((home) => home.id)
+    .filter((id) => ledger.accounts.some((account) => account.household_owned && account.household_id === id)));
+  const [ownedChoices, setOwnedChoices] = useState<{ key: string; choices: Map<string, Category[]> }>();
+  useEffect(() => {
+    if (!ownedCategoryReader) return;
+    let active = true;
+    void Promise.all((JSON.parse(homeKey) as string[]).map(async (home) => {
+      try {
+        const data = await ownedCategoryReader(home);
+        return [home, data?.enabled === true && data.can_assign_expenses === true
+          ? data.categories.filter((c) => c.household_owned === true && c.household_id === home) : []] as const;
+      } catch {
+        return [home, []] as const;
+      }
+    })).then((choices) => {
+      if (active) setOwnedChoices({ key: homeKey, choices: new Map(choices.map(([home, cats]) => [home, [...cats]])) });
+    });
+    return () => { active = false; };
+  }, [homeKey, ownedCategoryReader]);
+  const assignmentChoices = (tx: Transaction) => {
+    const home = ownedExpenseHome(tx, ledger.accounts.find((a) => a.id === tx.account_id));
+    const current = ledger.categories.find((c) => c.id === tx.category_id);
+    if (!home || !ownedCategoryReader || !onAssignOwnedCategory || ownedChoices?.key !== homeKey ||
+      (current?.household_owned && current.household_id !== home)) return null;
+    const choices = ownedChoices.choices.get(home);
+    return choices?.length ? { home, choices } : null;
+  };
+  const assignment = categoryTarget ? assignmentChoices(categoryTarget) : null;
+  const legacyCategories = ledger.categories.filter((category) => !category.household_owned);
   const [categoryFilter, setCategoryFilter] = useState("");
   const [tagFilter, setTagFilter] = useState("");
   const [sort, setSort] = useState<{ key: SortKey; dir: SortDir }>({
@@ -346,6 +386,13 @@ export function TransactionsPanel({
       );
     }
     const category = ledger.categories.find((c) => c.id === e.tx.category_id);
+    if (assignmentChoices(e.tx)) return (
+      <button type="button" className="tx-categorize" disabled={busy}
+        aria-label={`${uiText("Change household category")}: ${e.tx.payee || e.tx.notes || uiText("Expense")}`}
+        onClick={(ev) => { ev.stopPropagation(); setCategoryTargetId(e.tx.id); }}>
+        {category?.name ?? uiText("Choose household category")}
+      </button>
+    );
     if (category)
       return (
         <span className="tx-category">
@@ -353,7 +400,7 @@ export function TransactionsPanel({
           {category.name}
         </span>
       );
-    if (categorizing === e.key && ledger.categories.length)
+    if (categorizing === e.key && legacyCategories.length)
       return (
         <select
           className="tx-categorize-select"
@@ -376,7 +423,7 @@ export function TransactionsPanel({
             {" "}
             {uiText("Choose a category…")}{" "}
           </option>
-          {ledger.categories.map((c) => (
+          {legacyCategories.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
             </option>
@@ -390,7 +437,7 @@ export function TransactionsPanel({
         disabled={busy}
         onClick={(ev) => {
           ev.stopPropagation();
-          if (ledger.categories.length) setCategorizing(e.key);
+          if (legacyCategories.length) setCategorizing(e.key);
           else onEdit(e.tx);
         }}
       >
@@ -1067,6 +1114,10 @@ export function TransactionsPanel({
           </p>
         </div>
       )}
+      {assignment && categoryTarget && <OwnedExpenseCategoryDialog
+        key={categoryTarget.id} transaction={categoryTarget} categories={assignment.choices}
+        save={(category) => onAssignOwnedCategory!(assignment.home, categoryTarget, category)}
+        close={() => setCategoryTargetId(null)} />}
     </section>
   );
 }

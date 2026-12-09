@@ -158,11 +158,18 @@ export function AccountsPage({
       </span>
     );
 
-  const onBudgetAccounts = accounts.filter((a) => !isOffBudget(a));
-  // The on-budget list (with the empty state and "Add an account") or the
-  // off-budget list below it.
-  const renderList = (list: Account[], main: boolean) => {
-    const group = main ? "accounts-on" : "accounts-off";
+  const onBudgetAccounts = accounts.filter((a) => !isOffBudget(a) && !a.is_loan);
+  const trackingAccounts = offBudgetAccounts.filter((a) => !a.is_loan);
+  const loanAccounts = accounts.filter((a) => a.is_loan);
+  const trackingTotal = trackingAccounts.length
+    ? totalNetBalanceInReporting(trackingAccounts, ledger.transactions, repCurr).total
+    : 0;
+  // Only the main list carries the empty state and the add-account control.
+  const renderList = (
+    list: Account[],
+    main: boolean,
+    group = main ? "accounts-on" : "accounts-off",
+  ) => {
     return density === "compact" ? (
         <section className="panel compact-list">
           <div className="compact-head accounts" aria-hidden>
@@ -492,17 +499,25 @@ export function AccountsPage({
         </div>
       </div>
       {renderList(onBudgetAccounts, true)}
-      {offBudgetAccounts.length > 0 && (
+      {trackingAccounts.length > 0 && (
         <>
           <div className="accounts-section-head">
             <h2>{uiText("Off budget")}</h2>
             <span className="muted">
               {uiText("Not in net worth, totals or reports")} ·{" "}
-              {concealed(offBudgetTotal, repCurr)}
+              {concealed(trackingTotal, repCurr)}
             </span>
           </div>
-          {renderList(offBudgetAccounts, false)}
+          {renderList(trackingAccounts, false)}
         </>
+      )}
+      {loanAccounts.length > 0 && (
+        <section aria-label={uiText("Loans")}>
+          <div className="accounts-section-head">
+            <h2>{uiText("Loans")}</h2>
+          </div>
+          {renderList(loanAccounts, false, "accounts-loan")}
+        </section>
       )}
       {actionAccount && (
         <AccountActionSheet name={actionAccount.name} description={ACCOUNT_TYPES[actionAccount.type]}

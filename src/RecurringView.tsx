@@ -2,6 +2,7 @@ import { translateText as uiText } from "./i18n";
 import { useEffect, useMemo, useState } from "react";
 import {
   ArrowDownLeft,
+  ArrowLeftRight,
   ArrowRight,
   ArrowUpRight,
   Calendar,
@@ -355,6 +356,8 @@ export function DashboardRecurring({
                       {category?.emoji ||
                         (item.schedule.type === "income" ? (
                           <ArrowDownLeft size={19} />
+                        ) : item.schedule.type === "transfer" ? (
+                          <ArrowLeftRight size={19} />
                         ) : (
                           <Repeat size={18} />
                         ))}
@@ -369,7 +372,7 @@ export function DashboardRecurring({
                         )}
                       </b>
                       <small>
-                        {account?.name ?? "Account"} ·{" "}
+                        {account?.name ?? uiText("Account")}{item.schedule.type === "transfer" ? ` → ${ledger.accounts.find((a) => a.id === item.schedule.to_account_id)?.name ?? uiText("Account")}` : ""} ·{" "}
                         {item.status === "due_today"
                           ? uiText("Due today")
                           : `Due ${formatShortDate(item.date)}`}{" "}
@@ -383,7 +386,7 @@ export function DashboardRecurring({
                         }
                       >
                         {item.schedule.amount_type === "variable" ? "~" : ""}
-                        {item.schedule.type === "income" ? "+" : "−"}
+                        {item.schedule.type === "income" ? "+" : item.schedule.type === "expense" ? "−" : ""}
                         {concealed(
                           profile?.expectedAmount ?? item.schedule.amount,
                         )}
@@ -406,7 +409,7 @@ export function DashboardRecurring({
                     onClick={() => onConfirm(item.schedule, item.date)}
                   >
                     {" "}
-                    {uiText("Mark paid")}{" "}
+                    {uiText(item.schedule.type === "transfer" ? "Link transfer" : "Mark paid")}{" "}
                   </button>
                 </div>
               );

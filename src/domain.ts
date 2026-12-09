@@ -15,7 +15,7 @@ export type { FxSource, FxStatus } from "./currency.ts";
 export type AccountType =
   "current" | "savings" | "credit_card" | "cash" | "other";
 export type Kind = "expense" | "income" | "transfer";
-export type RecurringKind = "expense" | "income";
+export type RecurringKind = Kind;
 export type RecurringFrequency =
   "daily" | "weekly" | "monthly" | "quarterly" | "yearly";
 export type RecurringAmountType = "fixed" | "variable";
@@ -57,6 +57,8 @@ export interface Account {
   household_id?: string | null;
   /** Off-budget (tracking) account: left out of net worth and stats. */
   off_budget?: boolean;
+  /** Display this same ledger account under Loans without changing its balance or budget flag. */
+  is_loan?: boolean;
   /** Owned by the household (not by the member who created it). */
   household_owned?: boolean;
   /** Who holds the account (the creator, for a household-owned one). */
@@ -152,6 +154,8 @@ export interface RecurringSchedule {
   currency?: string;
   amount_type: RecurringAmountType;
   account_id: string;
+  /** Receiving account for a transfer schedule. */
+  to_account_id?: string | null;
   category_id: string | null;
   frequency: RecurringFrequency;
   start_date: string;
@@ -169,6 +173,7 @@ export interface RecurringOccurrenceRecord {
 }
 export interface Budget {
   id: string;
+  household_owned?: boolean;
   category_id: string;
   amount: number;
   start_month: string;

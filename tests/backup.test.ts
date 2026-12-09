@@ -432,6 +432,141 @@ test("executeRestore batches via PocketBase backend across >100 transactions wit
   );
 });
 
+test("backup round-trips loan classification without changing history or tracking flags", () => {
+  const ledger = sampleLedger();
+  ledger.accounts[0] = { ...ledger.accounts[0], is_loan: true, off_budget: true };
+  const backup = createBackup(ledger);
+  const { backup: parsed } = parseAndValidateBackup(serializeBackup(backup));
+  assert.equal(parsed.data.accounts[0].is_loan, true);
+  assert.equal(parsed.data.accounts[0].off_budget, true);
+  assert.deepEqual(parsed.data.transactions.map(({ id, account_id, to_account_id }) => [id, account_id, to_account_id]),
+    ledger.transactions.map(({ id, account_id, to_account_id }) => [id, account_id, to_account_id]));
+});
+
+test("personal restore never chooses a same-named joint or peer account", async () => {
+  const source = sampleLedger();
+  const [first, second] = source.accounts;
+  first.name = "Café";
+  const existingLedger: Ledger = {
+    ...emptyLedger,
+    accounts: [
+      { ...first, id: "joint", household_owned: true, household_id: "home" },
+      { ...first, id: "peer", user_id: "elsewhere", household_id: "home" },
+      { ...second, id: "mine", user_id: "viewer" },
+    ],
+  };
+  let seq = 0;
+  const { ledger, result } = await executeRestore({
+    backup: createBackup(source),
+    mode: "merge",
+    existingLedger,
+    existingPresets: [],
+    presetStore: { save: async () => ({ presets: [], replaced: false }) },
+    demo: true,
+    demoId: () => `scoped_${++seq}`,
+    viewerId: "viewer",
+  });
+  assert.equal(result.accountsCreated, 1);
+  assert.equal(result.skipped.accounts, 1);
+  const imported = ledger.accounts.find((a) => a.id.startsWith("scoped_"))!;
+  assert.equal(imported.name, "Café");
+  const transfer = ledger.transactions.find((t) => t.type === "transfer")!;
+  assert.equal(transfer.account_id, imported.id);
+  assert.equal(transfer.to_account_id, "mine");
+});
+
+test("restore preflight rejects joint, multi-owner, new and ambiguous duplicate accounts before writing", async () => {
+  const source = sampleLedger();
+  const [first, second] = source.accounts;
+  first.name = "Café";
+  const cases: [Ledger, Ledger, RegExp][] = [
+    [
+      { ...source, accounts: [{ ...first, household_id: "home" }, second] },
+      emptyLedger,
+      /shared with a household/,
+    ],
+    [
+      { ...source, accounts: [{ ...first, household_owned: true, household_id: "home" }, second] },
+      emptyLedger,
+      /household-owned accounts/,
+    ],
+    [
+      { ...source, accounts: [{ ...first, user_id: "owner-a" }, { ...second, user_id: "owner-b" }] },
+      emptyLedger,
+      /different owners/,
+    ],
+    [
+      { ...source, accounts: [first, { ...second, name: " CAFE\u0301 " }] },
+      emptyLedger,
+      /nothing was imported/,
+    ],
+    [
+      source,
+      { ...emptyLedger, accounts: [{ ...first, id: "legacy-a" }, { ...first, id: "legacy-b" }] },
+      /nothing was imported/,
+    ],
+    [
+      source,
+      { ...emptyLedger, accounts: [{ ...first, id: "wrong-kind", type: "credit_card" }] },
+      /nothing was imported/,
+    ],
+  ];
+  let writes = 0;
+  const backend: RestoreBackend = {
+    async save() { writes++; throw new Error("Unexpected write"); },
+    async createMany() { writes++; throw new Error("Unexpected write"); },
+  };
+  for (const [input, existingLedger, expected] of cases) {
+    const { backup } = parseAndValidateBackup(serializeBackup(createBackup(input)));
+    await assert.rejects(
+      () => executeRestore({
+        backup,
+        mode: "merge",
+        existingLedger,
+        existingPresets: [],
+        presetStore: { async save() { writes++; return { presets: [], replaced: false }; } },
+        demo: false,
+        backend,
+        demoId: () => "unused",
+        viewerId: "viewer",
+      }),
+      expected,
+    );
+  }
+  assert.equal(writes, 0);
+});
+
+test("restore fails before any writes for loans on old servers or mismatched accounts", async () => {
+  const source = sampleLedger();
+  const original = source.accounts[0];
+  source.accounts.push(...Array.from({ length: IMPORT_BATCH_SIZE + 1 }, (_, i) => ({
+    ...original, id: `ordinary-${i}`, name: `Ordinary ${i}`,
+  })));
+  source.accounts.push({ ...original, id: "loan-backup", name: "Car loan", is_loan: true });
+  const backup = createBackup(source);
+  let writes = 0;
+  const backend: RestoreBackend = {
+    async save() { writes++; throw new Error("Unexpected save"); },
+    async createMany() { writes++; throw new Error("Unexpected create"); },
+  };
+  const params = {
+    backup,
+    mode: "merge" as const,
+    existingPresets: [],
+    presetStore: { async save() { writes++; return { presets: [], replaced: false }; } },
+    demo: false,
+    demoId: () => "unused",
+    viewerId: "viewer",
+  };
+  await assert.rejects(executeRestore({ ...params, backend, existingLedger: emptyLedger }), /does not support loan classification/);
+  await assert.rejects(executeRestore({
+    ...params,
+    backend: { ...backend, async supportsAccountLoanClassification() { return true; } },
+    existingLedger: { ...emptyLedger, accounts: [{ ...original, id: "present", name: "Car loan" }] },
+  }), /matches an account that is not classified as a loan/);
+  assert.equal(writes, 0);
+});
+
 test("unsupported owned category backup never reaches portable restore writes", async () => {
   const ledger = sampleLedger();
   const original = createBackup(ledger);
@@ -454,4 +589,19 @@ test("unsupported owned category backup never reaches portable restore writes", 
     ...params, backup: original, demo: false,
     backend: { save: write, createMany: write, canRoundTripPortableBackup: async () => false },
   }), expected);
+});
+
+test("portable format refuses a flagged household budget even if its category has no ownership flag", async () => {
+  const source = sampleLedger();
+  const backup = createBackup(source);
+  const owned = { ...source.budgets?.[0]!, household_owned: true };
+  const incompatible = { ...backup, data: { ...backup.data, budgets: [owned] } };
+  const error = /cannot safely copy this household workspace/;
+  assert.throws(() => createBackup({ ...source, budgets: [owned] }), error);
+  assert.throws(() => parseAndValidateBackup(serializeBackup(incompatible)), error);
+  const write = () => { throw new Error("unexpected write"); };
+  await assert.rejects(executeRestore({
+    backup: incompatible, mode: "merge", existingLedger: emptyLedger, existingPresets: [],
+    presetStore: { save: write }, demo: true, demoId: write,
+  }), error);
 });

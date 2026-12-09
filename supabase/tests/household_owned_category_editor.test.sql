@@ -29,6 +29,9 @@ select pg_temp.fails($$select public.qadr_save_owned_category('10000000-0000-000
 select pg_temp.fails($$update public.qadr_owned_category_rollout set enabled = true$$,'42501','API user cannot enable the rollout');
 reset role;
 -- Enable ONLY in disposable test DB.
+insert into public.qadr_owned_household_allowlist
+  (household_id, verified_clients_at, verified_backups_at, expense_assignment_allowed, budgets_allowed) values
+  ('10000000-0000-0000-0000-000000000001',now(),now(),false,false);
 update public.qadr_owned_category_rollout set enabled = true;
 set role authenticated;
 select pg_temp.as_user('0a');

@@ -99,8 +99,9 @@ export function MobileAccounts({
     hidden ? "••••••" : money(minorVal, curr);
 
   const sorted = sortByBudget(ledger.accounts);
-  const onBudgetAccounts = sorted.filter((a) => !isOffBudget(a));
-  const offBudgetAccounts = sorted.filter((a) => isOffBudget(a));
+  const onBudgetAccounts = sorted.filter((a) => !isOffBudget(a) && !a.is_loan);
+  const offBudgetAccounts = sorted.filter((a) => isOffBudget(a) && !a.is_loan);
+  const loanAccounts = sorted.filter((a) => a.is_loan);
   const offBudgetTotal = offBudgetAccounts.length
     ? totalNetBalanceInReporting(offBudgetAccounts, ledger.transactions, repCurr)
         .total
@@ -132,8 +133,12 @@ export function MobileAccounts({
         className="m-acc-matte"
         onClick={() => setSelectedAcc(acc)}
         {...itemMenuProps(() => {
-          // Move within its own section (on budget / off budget).
-          const section = isOffBudget(acc) ? offBudgetAccounts : onBudgetAccounts;
+          // Move within its own section (on budget / off budget / loans).
+          const section = acc.is_loan
+            ? loanAccounts
+            : isOffBudget(acc)
+              ? offBudgetAccounts
+              : onBudgetAccounts;
           return standardItemMenu(
             itemActions,
             "account",
@@ -285,6 +290,16 @@ export function MobileAccounts({
               </div>
               <p className="m-page-sub">{uiText("Not in net worth, totals or reports")}</p>
               <div className="m-acc-list">{offBudgetAccounts.map(renderAccount)}</div>
+            </section>
+          )}
+          {loanAccounts.length > 0 && (
+            <section className="m-acc-section" aria-labelledby="m-account-loans-title">
+              <div className="m-section-head">
+                <h2 id="m-account-loans-title" className="m-section-title">
+                  {uiText("Loans")}
+                </h2>
+              </div>
+              <div className="m-acc-list">{loanAccounts.map(renderAccount)}</div>
             </section>
           )}
         </>

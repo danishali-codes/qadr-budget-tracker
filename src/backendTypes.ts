@@ -243,6 +243,8 @@ export interface QadrBackend {
   readonly kind: BackendKind;
   readonly mfaMethod: MfaMethod;
   readonly url: string;
+  supportsRecurringTransfers?(): Promise<boolean>;
+  supportsAccountLoanClassification?(): Promise<boolean>;
   subscribe(listener: (session: Session | null) => void): () => void;
   signOut(): void;
   getSession(): Promise<Session | null>;
@@ -448,10 +450,20 @@ export interface QadrBackend {
   loadOwnedCategories?(householdId: string): Promise<{
     enabled: boolean;
     can_write: boolean;
+    can_assign_expenses?: boolean;
     categories: Category[];
   } | null>;
+  assignOwnedExpenseCategory?(householdId: string, transactionId: string, categoryId: string | null): Promise<Transaction>;
   saveOwnedCategory?(householdId: string, name: string, id?: string): Promise<Category>;
   canRoundTripPortableBackup?(): Promise<boolean>;
+  loadOwnedBudgets?(householdId: string): Promise<{
+    enabled: boolean;
+    can_write: boolean;
+    currency: string;
+    categories: Category[];
+    budgets: Budget[];
+  } | null>;
+  saveOwnedBudget?(householdId: string, currency: string, value: Omit<Budget, "id">, id?: string): Promise<Budget>;
   shareBudgetWithHousehold(
     budgetId: string,
     householdId: string | null,
@@ -619,6 +631,8 @@ export function normalizeRecord<K extends Table>(
     }
     if (acc.off_budget === true) acc.off_budget = true;
     else delete acc.off_budget;
+    // A false value still advertises the additive loan column to the editor.
+    if (typeof acc.is_loan !== "boolean") delete acc.is_loan;
     if (acc.household_owned === true && acc.household_id) {
       acc.household_owned = true;
     } else {
@@ -800,6 +814,7 @@ export function normalizeRecord<K extends Table>(
       amount: Math.trunc(Number(r.amount ?? 0)),
       ...(currency ? { currency } : {}),
       notes: r.notes ?? "",
+      ...(r.type === "transfer" ? { to_account_id: r.to_account_id || null } : {}),
       category_id: r.category_id || null,
       end_date: r.end_date || null,
     } as RecordTypes[K];

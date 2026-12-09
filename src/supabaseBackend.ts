@@ -1015,6 +1015,16 @@ export class SupabaseBackend implements QadrBackend {
     return this.rows<CsvPresetRecord>("csv_presets");
   }
 
+  async supportsRecurringTransfers(): Promise<boolean> {
+    const { error } = await this.client.from("qadr_recurring").select("to_account_id").limit(0);
+    return !error;
+  }
+
+  async supportsAccountLoanClassification(): Promise<boolean> {
+    const { error } = await this.client.from("qadr_accounts").select("is_loan").limit(0);
+    return !error;
+  }
+
   async probeCollection(table: Table): Promise<boolean> {
     if (!this.session) throw new Error("Please sign in.");
     const { error, status } = await this.client
@@ -2398,7 +2408,7 @@ export class SupabaseBackend implements QadrBackend {
   async loadOwnedCategories(householdId: string) {
     const args = { p_household_id: householdId };
     try {
-      const capability = await this.rpc<{ enabled: boolean; can_write: boolean }>(
+      const capability = await this.rpc<{ enabled: boolean; can_write: boolean; can_assign_expenses?: boolean }>(
         "qadr_owned_category_capability", args,
       );
       const categories = await this.rpc<Category[]>("qadr_list_owned_categories", args);
@@ -2409,11 +2419,46 @@ export class SupabaseBackend implements QadrBackend {
     }
   }
 
+  async assignOwnedExpenseCategory(householdId: string, transactionId: string, categoryId: string | null) {
+    const expense = await this.rpc<Transaction>("qadr_assign_owned_expense_category", {
+      p_household_id: householdId, p_transaction_id: transactionId, p_category_id: categoryId,
+    });
+    return normalizeRecord("transactions", expense);
+  }
+
   async saveOwnedCategory(householdId: string, name: string, id?: string) {
     const category = await this.rpc<Category>("qadr_save_owned_category", {
       p_household_id: householdId, p_name: name, p_id: id ?? null,
     });
     return normalizeRecord("categories", category);
+  }
+
+  async loadOwnedBudgets(householdId: string) {
+    const args = { p_household_id: householdId };
+    try {
+      const [capability, categories, budgets] = await Promise.all([
+        this.rpc<{ enabled: boolean; can_write: boolean; currency: string }>("qadr_owned_budget_capability", args),
+        this.rpc<Category[]>("qadr_list_owned_categories", args),
+        this.rpc<Budget[]>("qadr_list_owned_budgets", args),
+      ]);
+      return {
+        ...capability,
+        categories: categories.map((category) => normalizeRecord("categories", category)),
+        budgets: budgets.map((budget) => normalizeRecord("budgets", budget)),
+      };
+    } catch (error) {
+      if (error instanceof MissingCollectionError) return null;
+      throw error;
+    }
+  }
+
+  async saveOwnedBudget(householdId: string, currency: string, value: Omit<Budget, "id">, id?: string) {
+    const budget = await this.rpc<Budget>("qadr_save_owned_budget_in_currency", {
+      p_household_id: householdId, p_currency: currency, p_category_id: value.category_id,
+      p_amount: value.amount, p_start_month: value.start_month, p_end_month: value.end_month,
+      p_id: id ?? null,
+    });
+    return normalizeRecord("budgets", budget);
   }
 
   async canRoundTripPortableBackup() {

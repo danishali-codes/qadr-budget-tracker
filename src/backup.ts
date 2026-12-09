@@ -1,4 +1,6 @@
+import { matchesRecurringTransfer } from "./recurring.ts";
 import type { QadrBackend } from "./backendTypes.ts";
+import { accountNameKey } from "./accountNames.ts";
 import { validateSavingsGoal, validateGoalContribution } from "./goals.ts";
 import {
   validateNetWorthItem,
@@ -88,7 +90,7 @@ const ACCOUNT_TYPES = new Set<AccountType>([
   "other",
 ]);
 const TX_KINDS = new Set<Kind>(["expense", "income", "transfer"]);
-const RECURRING_KINDS = new Set<RecurringKind>(["expense", "income"]);
+const RECURRING_KINDS = new Set<RecurringKind>(["expense", "income", "transfer"]);
 const RECURRING_FREQUENCIES = new Set<RecurringFrequency>([
   "daily",
   "weekly",
@@ -257,8 +259,8 @@ function optionalEmoji(value: unknown, label: string): string | undefined {
 const OWNED_CATEGORY_BACKUP_ERROR =
   "JSON backup and restore cannot safely copy this household workspace yet. Keep it in place until ownership-aware backups are available.";
 
-function assertNoOwnedCategories(categories: readonly { household_owned?: unknown }[]) {
-  if (categories.some((category) => category.household_owned === true)) {
+function assertNoOwnedRecords(records: readonly { household_owned?: unknown }[]) {
+  if (records.some((record) => record?.household_owned === true)) {
     throw new BackupValidationError(OWNED_CATEGORY_BACKUP_ERROR);
   }
 }
@@ -276,7 +278,8 @@ export function createBackup(
   csvPresets: CsvPreset[] = [],
   exportedAt = new Date().toISOString(),
 ): QadrBackup {
-  assertNoOwnedCategories(ledger.categories);
+  assertNoOwnedRecords(ledger.categories);
+  assertNoOwnedRecords(ledger.budgets ?? []);
   return {
     format_version: BACKUP_FORMAT_VERSION,
     app: "qadr",
@@ -479,13 +482,16 @@ export function parseAndValidateBackup(rawText: string): {
         ? { household_id: raw.household_id }
         : {}),
       ...(raw.off_budget === true ? { off_budget: true } : {}),
+      ...(raw.is_loan === true ? { is_loan: true } : {}),
+      ...(raw.household_owned === true ? { household_owned: true } : {}),
+      ...(typeof raw.user_id === "string" && raw.user_id ? { user_id: raw.user_id } : {}),
     };
   });
 
   const categoryIds = new Set<string>();
   const categories: Category[] = (d.categories as unknown[]).map((raw, i) => {
     if (!isPlainObject(raw)) fail(`Category #${i + 1} must be an object.`);
-    assertNoOwnedCategories([raw]);
+    assertNoOwnedRecords([raw]);
     const id = requireId(raw.id, `Category #${i + 1}`, categoryIds);
     const name = requireString(raw.name, `Category #${i + 1} name`, {
       min: 1,
@@ -829,6 +835,19 @@ export function parseAndValidateBackup(rawText: string): {
         }
         recCurrency = normalizeCurrencyCode(raw.currency);
       }
+      let destination: string | undefined;
+      if (raw.type === "transfer") {
+        const source = accounts.find((a) => a.id === raw.account_id);
+        const receiving = accounts.find((a) => a.id === raw.to_account_id);
+        if (!source || !receiving || source.id === receiving.id ||
+            normalizeCurrencyCode(source.currency) !== normalizeCurrencyCode(receiving.currency) ||
+            (recCurrency && recCurrency !== normalizeCurrencyCode(source.currency)) ||
+            categoryId || raw.amount_type !== "fixed")
+          fail(`Recurring transfer "${name}" requires two different same-currency accounts and no category.`);
+        destination = receiving.id;
+      } else if (raw.to_account_id) {
+        fail(`Recurring schedule "${name}" cannot have a receiving account.`);
+      }
       const schedule: RecurringSchedule = {
         id,
         name,
@@ -837,6 +856,7 @@ export function parseAndValidateBackup(rawText: string): {
         ...(recCurrency ? { currency: recCurrency } : {}),
         amount_type: raw.amount_type as RecurringAmountType,
         account_id: raw.account_id,
+        ...(destination ? { to_account_id: destination } : {}),
         category_id: categoryId,
         frequency: raw.frequency as RecurringFrequency,
         start_date,
@@ -886,6 +906,8 @@ export function parseAndValidateBackup(rawText: string): {
         `Recurring occurrence #${i + 1} links a ${tx.type} transaction to a ${schedule.type} schedule.`,
       );
     }
+    if (schedule.type === "transfer" && !matchesRecurringTransfer(schedule, tx))
+      fail(`Recurring occurrence #${i + 1} does not match the scheduled transfer accounts.`);
     const schedDateKey = `${raw.recurring_id}|${occurrence_date}`;
     if (seenScheduleDate.has(schedDateKey)) {
       fail(
@@ -923,6 +945,7 @@ export function parseAndValidateBackup(rawText: string): {
   const budgetsByCategory = new Map<string, Budget[]>();
   const budgets: Budget[] = (d.budgets as unknown[]).map((raw, i) => {
     if (!isPlainObject(raw)) fail(`Budget #${i + 1} must be an object.`);
+    assertNoOwnedRecords([raw]);
     const id = requireId(raw.id, `Budget #${i + 1}`, budgetIds);
     if (
       typeof raw.category_id !== "string" ||
@@ -1114,7 +1137,7 @@ export function isLedgerEmpty(ledger: Ledger): boolean {
 function accountMatchKey(
   a: Pick<Account, "name" | "type" | "currency">,
 ): string {
-  return `${a.name.trim().toLowerCase()}|${a.type}|${a.currency || "AED"}`;
+  return JSON.stringify([accountNameKey(a.name), a.type, normalizeCurrencyCode(a.currency)]);
 }
 
 function categoryMatchKey(c: Pick<Category, "name">): string {
@@ -1124,13 +1147,14 @@ function categoryMatchKey(c: Pick<Category, "name">): string {
 function recurringMatchKey(
   r: Pick<
     RecurringSchedule,
-    "name" | "type" | "account_id" | "frequency" | "start_date"
+    "name" | "type" | "account_id" | "to_account_id" | "frequency" | "start_date"
   >,
 ): string {
   return JSON.stringify([
     r.name.trim().toLowerCase(),
     r.type,
     r.account_id,
+    r.to_account_id ?? null,
     r.frequency,
     r.start_date,
   ]);
@@ -1152,7 +1176,7 @@ function transactionFingerprint(t: Omit<Transaction, "id">): string {
   ]);
 }
 
-export type RestoreBackend = Pick<QadrBackend, "save" | "createMany"> &
+export type RestoreBackend = Pick<QadrBackend, "save" | "createMany" | "supportsRecurringTransfers" | "supportsAccountLoanClassification"> &
   Partial<
     Pick<
       QadrBackend,
@@ -1197,6 +1221,7 @@ export async function executeRestore(params: {
   backend?: RestoreBackend;
   demo: boolean;
   demoId: () => string;
+  viewerId?: string;
   shouldContinue?: () => boolean;
   onProgress?: (done: number, total: number) => void;
 }): Promise<{ ledger: Ledger; result: RestoreResult }> {
@@ -1209,12 +1234,15 @@ export async function executeRestore(params: {
     backend,
     demo,
     demoId,
+    viewerId,
     shouldContinue = () => true,
     onProgress,
   } = params;
 
-  assertNoOwnedCategories(backup.data.categories);
-  assertNoOwnedCategories(existingLedger.categories);
+  assertNoOwnedRecords(backup.data.categories);
+  assertNoOwnedRecords(existingLedger.categories);
+  assertNoOwnedRecords(backup.data.budgets);
+  assertNoOwnedRecords(existingLedger.budgets ?? []);
   if (!demo) await assertPortableBackupSupported(backend);
 
   if (mode === "empty" && !isLedgerEmpty(existingLedger)) {
@@ -1224,6 +1252,19 @@ export async function executeRestore(params: {
   }
   if (!demo && !backend) {
     throw new Error("Please sign in.");
+  }
+  if (!demo && backup.data.recurring.some((s) => s.type === "transfer") &&
+      !(await backend?.supportsRecurringTransfers?.())) {
+    throw new BackupValidationError(
+      "This server does not support recurring transfers yet. No backup data was restored.",
+    );
+  }
+
+  if (!demo && backup.data.accounts.some((account) => account.is_loan === true) &&
+      !(await backend?.supportsAccountLoanClassification?.())) {
+    throw new BackupValidationError(
+      "This server does not support loan classification yet. No backup data was restored.",
+    );
   }
 
   const totalSteps =
@@ -1249,26 +1290,70 @@ export async function executeRestore(params: {
     }
   };
 
+  // The portable restore protocol does not yet recreate joint ownership or
+  // preserve the author of a member's transactions. Refuse rather than
+  // flattening accounts into the importing user's personal workspace.
+  if (backup.data.accounts.some((a) => a.household_owned)) {
+    throw new BackupValidationError(
+      "This backup contains household-owned accounts. Qadr cannot restore their ownership and history safely yet. Nothing was imported.",
+    );
+  }
+  if (backup.data.accounts.some((a) => a.household_id)) {
+    throw new BackupValidationError(
+      "This backup contains accounts shared with a household. Qadr cannot safely recreate access or transaction authorship yet; nothing was imported.",
+    );
+  }
+  if (new Set(backup.data.accounts.map((a) => a.user_id).filter(Boolean)).size > 1) {
+    throw new BackupValidationError(
+      "This backup contains personal accounts from different owners. Nothing was imported.",
+    );
+  }
+
   const accountIdMap = new Map<string, string>();
-  const existingAccountsByKey = new Map(
-    existingLedger.accounts.map((a) => [accountMatchKey(a), a.id]),
-  );
+  const existingByName = new Map<string, Account[]>();
+  for (const a of existingLedger.accounts) {
+    if (a.household_owned || (a.user_id && a.user_id !== viewerId)) continue;
+    const key = accountNameKey(a.name);
+    const group = existingByName.get(key);
+    if (group) group.push(a);
+    else existingByName.set(key, [a]);
+  }
+  const plannedNames = new Set<string>();
+  const usedTargets = new Set<string>();
   const accountsToCreate: { oldId: string; value: Omit<Account, "id"> }[] = [];
   let accountsSkipped = 0;
+  function failAccountMatch(name: string): never {
+    throw new BackupValidationError(
+      `Account "${name}" conflicts with another personal account. Rename one before importing; nothing was imported.`,
+    );
+  }
 
   for (const a of backup.data.accounts) {
-    const existingId =
-      mode === "merge"
-        ? existingAccountsByKey.get(accountMatchKey(a))
-        : undefined;
-    if (existingId) {
-      accountIdMap.set(a.id, existingId);
+    const key = accountNameKey(a.name);
+    if (!key) throw new BackupValidationError("Enter a name for each imported account.");
+    const candidates = mode === "merge" ? existingByName.get(key) ?? [] : [];
+    if (candidates.length) {
+      const existing = candidates.find((candidate) => candidate.id === a.id) ??
+        (candidates.length === 1 ? candidates[0] : undefined);
+      if (!existing || accountMatchKey(existing) !== accountMatchKey(a) || usedTargets.has(existing.id))
+        failAccountMatch(a.name);
+      if (a.is_loan === true && existing.is_loan !== true) {
+        throw new BackupValidationError(
+          `The loan "${a.name}" matches an account that is not classified as a loan. Check the account or rename it before restoring.`,
+        );
+      }
+      usedTargets.add(existing.id);
+      accountIdMap.set(a.id, existing.id);
       accountsSkipped++;
-    } else {
-      const { id: oldId, ...value } = a;
-      delete value.household_id;
-      accountsToCreate.push({ oldId, value });
+      continue;
     }
+    if (plannedNames.has(key)) failAccountMatch(a.name);
+    plannedNames.add(key);
+    const { id: oldId, ...value } = a;
+    delete value.household_id;
+    delete value.household_owned;
+    delete value.user_id;
+    accountsToCreate.push({ oldId, value });
   }
 
   const categoryIdMap = new Map<string, string>();
@@ -1470,6 +1555,7 @@ export async function executeRestore(params: {
       ...(r.currency ? { currency: r.currency } : {}),
       amount_type: r.amount_type,
       account_id: accountIdMap.get(r.account_id) ?? r.account_id,
+      ...(r.to_account_id ? { to_account_id: accountIdMap.get(r.to_account_id) ?? r.to_account_id } : {}),
       category_id: r.category_id
         ? (categoryIdMap.get(r.category_id) ?? r.category_id)
         : null,

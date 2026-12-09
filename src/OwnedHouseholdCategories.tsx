@@ -38,7 +38,7 @@ export function OwnedHouseholdCategories({ backend, householdId }: {
     <section aria-label={uiText("Household-owned categories")}>
       <div className="household-section-label">{uiText("Household-owned categories")}</div>
       <p className="muted small">
-        {uiText("These categories belong to this household, not to a member. They are not available for assigning to transactions yet.")}
+        {uiText("These categories belong to this household, not to a member. When available, assign them to eligible household expenses from Activity.")}
       </p>
       {canWrite && (
         <button type="button" className="secondary" disabled={busy} onClick={() => { setTarget("new"); setError(""); }}>

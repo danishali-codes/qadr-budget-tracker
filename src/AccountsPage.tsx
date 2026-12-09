@@ -59,6 +59,8 @@ function utilFillClass(pct: number): string {
 
 export function AccountsPage({
   ledger,
+  visibleAccounts = ledger.accounts,
+  canAdd = true,
   net,
   density,
   busy,
@@ -71,6 +73,8 @@ export function AccountsPage({
   onOpenSmsAutoCapture,
 }: {
   ledger: Ledger;
+  visibleAccounts?: Account[];
+  canAdd?: boolean;
   net: number;
   density: "compact" | "relaxed";
   busy: boolean;
@@ -138,7 +142,7 @@ export function AccountsPage({
   }
   const todayIso = today();
   const repCurr = reportingCurrency(ledger);
-  const accounts = sortByBudget(ledger.accounts);
+  const accounts = sortByBudget(visibleAccounts);
   const offBudgetAccounts = accounts.filter((a) => isOffBudget(a));
   const offBudgetTotal = offBudgetAccounts.length
     ? totalNetBalanceInReporting(offBudgetAccounts, ledger.transactions, repCurr)
@@ -271,7 +275,7 @@ export function AccountsPage({
               </div>
             );
           })}
-          {main && !ledger.accounts.length && (
+          {main && !visibleAccounts.length && (
             <Empty
               title={uiText("No accounts yet")}
               text="Add a current, savings, credit card or cash account."
@@ -428,7 +432,7 @@ export function AccountsPage({
               </article>
             );
           })}
-          {main && (
+          {main && canAdd && (
           <button
             className="add-account-card"
             onClick={() => onOpenModal({ kind: "account" })}

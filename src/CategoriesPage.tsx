@@ -1,5 +1,18 @@
 import { translateText as uiText, useLocale } from "./i18n";
-import { Pencil, Plus, Sparkles, Tags, Trash2, Wand2 } from "lucide-react";
+import {
+  GripVertical,
+  ListPlus,
+  Pencil,
+  Plus,
+  Sparkles,
+  Tags,
+  Trash2,
+  Wand2,
+} from "lucide-react";
+import type { Category } from "./domain";
+import { standardItemMenu, stepMoves, useItemActions } from "./itemActions";
+import { itemMenuProps } from "./ui/ItemMenu";
+import { reorderHandleProps, reorderRowProps } from "./ui/reorder";
 import { plural, type Ledger } from "./domain";
 import type { EditorModalState } from "./EditorModal";
 import { Empty } from "./TransactionList";
@@ -16,6 +29,7 @@ export function CategoriesPage({
   onOpenModal,
   onOpenRules,
   onOpenRecommendedCategories,
+  onBulkAdd,
 }: {
   ledger: Ledger;
   density: "compact" | "relaxed";
@@ -28,11 +42,41 @@ export function CategoriesPage({
   onOpenModal: (modal: EditorModalState) => void;
   onOpenRules?: () => void;
   onOpenRecommendedCategories?: () => void;
+  onBulkAdd?: () => void;
 }) {
   const { t } = useLocale();
+  const actions = useItemActions();
+  const list = ledger.categories;
+  const group = "categories";
+  const rowProps = (c: Category, index: number) => ({
+    ...reorderRowProps(c.id, group),
+    ...itemMenuProps(() =>
+      standardItemMenu(actions, "category", c, c.name, stepMoves(actions, "category", list, index)),
+    ),
+  });
+  const handle = (c: Category, index: number, size: number, axis: "y" | "grid") =>
+    actions.canReorder && list.length > 1 ? (
+      <button
+        {...reorderHandleProps({
+          id: c.id,
+          group,
+          axis,
+          label: `${uiText("Drag to reorder")} ${c.name}`,
+          disabled: busy,
+          onDrop: (targetId, position) =>
+            actions.reorder("category", list, c.id, targetId, position),
+          onStep: (delta) => {
+            const m = stepMoves(actions, "category", list, index);
+            (delta < 0 ? m.moveUp : m.moveDown)?.();
+          },
+        })}
+      >
+        <GripVertical size={size} aria-hidden />
+      </button>
+    ) : null;
   return (
     <>
-      {(onOpenRules || onOpenRecommendedCategories) && (
+      {(onOpenRules || onOpenRecommendedCategories || onBulkAdd) && (
         <div className="panel bulk-toolbar category-toolbar">
           <span className="muted small">
             {" "}
@@ -41,6 +85,16 @@ export function CategoriesPage({
             )}{" "}
           </span>
           <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+            {onBulkAdd && (
+              <button
+                type="button"
+                className="secondary"
+                disabled={busy}
+                onClick={onBulkAdd}
+              >
+                <ListPlus size={15} /> {uiText("Add several")}
+              </button>
+            )}
             {onOpenRecommendedCategories && (
               <button
                 type="button"
@@ -131,12 +185,14 @@ export function CategoriesPage({
             <span className="num">{uiText("Transactions")}</span>
             <span />
           </div>
-          {ledger.categories.map((c) => (
+          {ledger.categories.map((c, index) => (
             <div
               className={`compact-row categories ${selectedCategories.has(c.id) ? "is-selected" : ""}`}
               key={c.id}
+              {...rowProps(c, index)}
             >
               <span className="compact-name">
+                {handle(c, index, 14, "y")}
                 <input
                   type="checkbox"
                   className="transaction-select category-select"
@@ -185,12 +241,14 @@ export function CategoriesPage({
         </section>
       ) : (
         <div className="account-grid full category-cards">
-          {ledger.categories.map((c) => (
+          {ledger.categories.map((c, index) => (
             <article
               className={`account-card ${selectedCategories.has(c.id) ? "is-selected" : ""}`}
               key={c.id}
+              {...rowProps(c, index)}
             >
               <div className="account-top">
+                {handle(c, index, 16, "grid")}
                 <input
                   type="checkbox"
                   className="transaction-select category-select"

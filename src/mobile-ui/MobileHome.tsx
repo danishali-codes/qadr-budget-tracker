@@ -1,3 +1,4 @@
+import { compareTxNewestFirst } from "../ordering";
 import { sortByBudget } from "../offBudget";
 import { useMemo, useState, type ReactNode } from "react";
 import {
@@ -118,7 +119,7 @@ export function MobileHome({
       : 0;
 
   const recentTx = useMemo(
-    () => [...monthly].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5),
+    () => [...monthly].sort(compareTxNewestFirst).slice(0, 5),
     [monthly],
   );
 

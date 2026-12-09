@@ -3,6 +3,8 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { PeriodPicker } from "./PeriodPicker";
 import {
   ArrowRight,
+  GripVertical,
+  ListPlus,
   Pencil,
   PiggyBank,
   Plus,
@@ -28,6 +30,10 @@ import {
   type Ledger,
 } from "./domain";
 import { HelpContextButton } from "./help/ContextualHelp";
+import { standardItemMenu, stepMoves, useItemActions } from "./itemActions";
+import { compareOrder } from "./ordering";
+import { itemMenuProps } from "./ui/ItemMenu";
+import { reorderHandleProps, reorderRowProps } from "./ui/reorder";
 
 export type BudgetDraft = Omit<Budget, "id">;
 
@@ -67,16 +73,21 @@ function BudgetRow({
   concealed,
   caption,
   actions,
+  lead,
+  rowProps,
 }: {
   row: BudgetProgress;
   concealed: (v: number) => string;
   caption?: string;
   actions?: React.ReactNode;
+  lead?: React.ReactNode;
+  rowProps?: React.HTMLAttributes<HTMLDivElement>;
 }) {
   const pct = Number.isFinite(row.ratio) ? Math.round(row.ratio * 100) : null;
   const fill = row.budget > 0 ? Math.min(row.actual / row.budget, 1) : 1;
   return (
-    <div className={`category-item budget-row ${row.status}`}>
+    <div className={`category-item budget-row ${row.status}`} {...rowProps}>
+      {lead}
       <CategoryIcon category={row.category} />
       <div>
         <div className="budget-row-head">
@@ -127,6 +138,7 @@ export function BudgetsPage({
   onAdd,
   onEdit,
   onDelete,
+  onBulkAdd,
   onOpenHelpArticle,
 }: {
   ledger: Ledger;
@@ -137,8 +149,10 @@ export function BudgetsPage({
   onAdd: (draft?: Partial<BudgetDraft>) => void;
   onEdit: (budget: Budget) => void;
   onDelete: (budget: Budget) => void;
+  onBulkAdd?: () => void;
   onOpenHelpArticle?: (articleId: string) => void;
 }) {
+  const actions = useItemActions();
   const repCurr = reportingCurrency(ledger);
   const report = useMemo(
     () => budgetReport(ledger, month, month, { reportingCurrency: repCurr }),
@@ -168,6 +182,19 @@ export function BudgetsPage({
     }
     return set;
   }, [budgets, month]);
+  // This month's rows in their manual order (category order until moved).
+  const monthRows = useMemo(
+    () =>
+      report.rows
+        .map((row, i) => ({
+          row,
+          i,
+          budget: budgetForMonth(budgets, row.category.id, month)!,
+        }))
+        .sort((a, b) => compareOrder(a.budget, b.budget) || a.i - b.i),
+    [report.rows, budgets, month],
+  );
+  const monthBudgets = monthRows.map((x) => x.budget);
   const left = report.totalBudget - report.totalActual;
   const overCount = report.rows.filter((r) => r.status === "over").length;
 
@@ -243,16 +270,56 @@ export function BudgetsPage({
               <h2>{monthLabel(month)}</h2>
               <p>{uiText("Spending against each category's monthly limit")}</p>
             </div>
+            {onBulkAdd && (
+              <button
+                type="button"
+                className="secondary"
+                disabled={busy}
+                onClick={onBulkAdd}
+              >
+                <ListPlus size={15} /> {uiText("Add several")}
+              </button>
+            )}
             <span className="count">{report.rows.length}</span>
           </div>
-          {report.rows.map((row) => {
-            const budget = budgetForMonth(budgets, row.category.id, month)!;
+          {monthRows.map(({ row, budget }, index) => {
+            const moves = stepMoves(actions, "budget", monthBudgets, index);
             return (
               <BudgetRow
                 key={row.category.id}
                 row={row}
                 concealed={concealed}
                 caption={budgetPeriod(budget)}
+                rowProps={{
+                  ...reorderRowProps(budget.id, "budgets-month"),
+                  ...itemMenuProps(() =>
+                    standardItemMenu(
+                      actions,
+                      "budget",
+                      budget,
+                      `${row.category.name} ${uiText("budget")}`,
+                      moves,
+                    ),
+                  ),
+                }}
+                lead={
+                  actions.canReorder && monthBudgets.length > 1 ? (
+                    <button
+                      {...reorderHandleProps({
+                        id: budget.id,
+                        group: "budgets-month",
+                        label: `${uiText("Drag to reorder")} ${row.category.name}`,
+                        disabled: busy,
+                        onDrop: (targetId, position) =>
+                          actions.reorder("budget", monthBudgets, budget.id, targetId, position),
+                        onStep: (delta) =>
+                          (delta < 0 ? moves.moveUp : moves.moveDown)?.(),
+                      })}
+                    >
+                      <GripVertical size={15} aria-hidden />
+                    </button>
+                  ) : null
+                }
                 actions={
                   <>
                     <button
@@ -349,7 +416,18 @@ export function BudgetsPage({
               const category = categoryById.get(b.category_id);
               if (!category) return null;
               return (
-                <div className="category-item" key={b.id}>
+                <div
+                  className="category-item"
+                  key={b.id}
+                  {...itemMenuProps(() =>
+                    standardItemMenu(
+                      actions,
+                      "budget",
+                      b,
+                      `${category.name} · ${budgetPeriod(b)}`,
+                    ),
+                  )}
+                >
                   <CategoryIcon category={category} />
                   <div>
                     <b>

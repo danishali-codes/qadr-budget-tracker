@@ -9,6 +9,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronsUpDown,
+  GripVertical,
   Paperclip,
   Pencil,
   ReceiptText,
@@ -44,6 +45,10 @@ import {
 import { useDensity } from "./density";
 import { useLocale } from "./i18n";
 import "./transactionTable.css";
+import { standardItemMenu, useItemActions } from "./itemActions";
+import type { DropPosition } from "./ordering";
+import { itemMenuProps } from "./ui/ItemMenu";
+import { reorderHandleProps, reorderRowProps } from "./ui/reorder";
 
 const DEFAULT_PAGE_SIZE = 100;
 const PAGE_SIZE_OPTIONS = [50, 100, 250] as const;
@@ -207,6 +212,73 @@ export function TransactionsPanel({
     [shown],
   );
   const selectedOnPage = pageIds.filter((id) => selected.has(id)).length;
+  const actions = useItemActions();
+  // Manual order only makes sense in date order, inside one day.
+  const canDrag = actions.canReorder && sort.key === "date";
+  const flip = (p: DropPosition): DropPosition =>
+    p === "before" ? "after" : "before";
+  /** Display position to chronological position (newest-first lists flip). */
+  const chrono = (p: DropPosition) => (sort.dir === "desc" ? flip(p) : p);
+  /** The neighbouring row on the same day, skipping the other side of a transfer. */
+  const neighbour = (index: number, step: -1 | 1) => {
+    const e = rows[index];
+    for (let i = index + step; i >= 0 && i < rows.length; i += step) {
+      const other = rows[i];
+      if (other.tx.date !== e.tx.date) return null;
+      if (other.tx.id !== e.tx.id) return other.tx;
+    }
+    return null;
+  };
+  const moveStep = (index: number, step: -1 | 1) => {
+    const target = neighbour(index, step);
+    if (!target) return null;
+    const id = rows[index].tx.id;
+    return () =>
+      actions.reorderTransaction(
+        id,
+        target.id,
+        chrono(step < 0 ? "before" : "after"),
+      );
+  };
+  const rowIndex = new Map(rows.map((r, i) => [r.key, i]));
+  const txRowProps = (e: RegisterEntry, label: string) => {
+    const index = rowIndex.get(e.key) ?? -1;
+    return {
+      ...reorderRowProps(e.tx.id, `day-${e.tx.date}`),
+      ...itemMenuProps(() =>
+        standardItemMenu(
+          actions,
+          "transaction",
+          e.tx,
+          label,
+          canDrag && index >= 0
+            ? { moveUp: moveStep(index, -1), moveDown: moveStep(index, 1) }
+            : {},
+        ),
+      ),
+    };
+  };
+  const dragHandle = (e: RegisterEntry, label: string) => {
+    if (!canDrag) return null;
+    const index = rowIndex.get(e.key) ?? -1;
+    if (index < 0 || (!neighbour(index, -1) && !neighbour(index, 1)))
+      return <span className="reorder-spacer" aria-hidden />;
+    return (
+      <button
+        {...reorderHandleProps({
+          id: e.tx.id,
+          group: `day-${e.tx.date}`,
+          label: `${uiText("Drag to reorder")} ${label}`,
+          disabled: busy,
+          onDrop: (targetId, position) =>
+            actions.reorderTransaction(e.tx.id, targetId, chrono(position)),
+          onStep: (delta) => moveStep(index, delta)?.(),
+        })}
+      >
+        <GripVertical size={14} aria-hidden />
+      </button>
+    );
+  };
   const showAccount = !account;
   const fmt = (v: number, curr = repCurr) =>
     hidden ? `${curr} ••••` : formatCurrency(v, curr);
@@ -409,8 +481,10 @@ export function TransactionsPanel({
         key={e.key}
         className={`tx-card ${isSelected ? "is-selected" : ""} ${e.direction ? "is-transfer" : ""}`}
         onClick={() => !busy && onEdit(t)}
+        {...txRowProps(e, label)}
       >
         <span className="tx-card-check" onClick={(ev) => ev.stopPropagation()}>
+          {dragHandle(e, label)}
           <input
             type="checkbox"
             aria-label={`Select ${label} on ${t.date}`}
@@ -781,7 +855,9 @@ export function TransactionsPanel({
         relaxedView
       ) : rows.length ? (
         <div className="panel-bleed tx-table-wrap">
-          <table className={`tx-table ${showAccount ? "with-account" : ""}`}>
+          <table
+            className={`tx-table ${showAccount ? "with-account" : ""}${canDrag ? " has-reorder" : ""}`}
+          >
             <thead>
               <tr>
                 <th className="tx-check">
@@ -824,11 +900,13 @@ export function TransactionsPanel({
                     key={e.key}
                     className={`${isSelected ? "is-selected" : ""} ${e.direction ? "is-transfer" : ""}`}
                     onClick={() => !busy && onEdit(t)}
+                    {...txRowProps(e, label)}
                   >
                     <td
                       className="tx-check"
                       onClick={(ev) => ev.stopPropagation()}
                     >
+                      {dragHandle(e, label)}
                       <input
                         type="checkbox"
                         aria-label={`Select ${label} on ${t.date}`}

@@ -4,6 +4,8 @@ import {
   ArrowRight,
   Calculator,
   Ellipsis,
+  GripVertical,
+  List,
   MessageSquareText,
   Pencil,
   Plus,
@@ -26,6 +28,9 @@ import type { SmsAccountLink } from "./mobile/smsLinks";
 import { Empty } from "./TransactionList";
 import { isOffBudget, sortByBudget } from "./offBudget";
 import { totalNetBalanceInReporting } from "./multiCurrency";
+import { standardItemMenu, stepMoves, useItemActions } from "./itemActions";
+import { itemMenuProps } from "./ui/ItemMenu";
+import { reorderHandleProps, reorderRowProps } from "./ui/reorder";
 
 function formatShortWindow(start: string, end: string): string {
   return `${start.slice(5)} – ${end.slice(5)}`;
@@ -79,6 +84,49 @@ export function AccountsPage({
 }) {
   const [debtToolsOpen, setDebtToolsOpen] = useState(false);
   const [actionAccount, setActionAccount] = useState<Account | null>(null);
+  const actions = useItemActions();
+  const rowProps = (a: Account, list: Account[], index: number, group: string) => ({
+    ...reorderRowProps(a.id, group),
+    ...itemMenuProps(() =>
+      standardItemMenu(actions, "account", a, a.name, {
+        ...stepMoves(actions, "account", list, index),
+        before: [
+          {
+            label: "View transactions",
+            icon: List,
+            onSelect: () => onSelectAccount(a.id),
+          },
+        ],
+      }),
+    ),
+  });
+  const handle = (
+    a: Account,
+    list: Account[],
+    index: number,
+    group: string,
+    size: number,
+    axis: "y" | "grid",
+  ) =>
+    actions.canReorder && list.length > 1 ? (
+      <button
+        {...reorderHandleProps({
+          id: a.id,
+          group,
+          axis,
+          label: `${uiText("Drag to reorder")} ${a.name}`,
+          disabled: busy,
+          onDrop: (targetId, position) =>
+            actions.reorder("account", list, a.id, targetId, position),
+          onStep: (delta) => {
+            const m = stepMoves(actions, "account", list, index);
+            (delta < 0 ? m.moveUp : m.moveDown)?.();
+          },
+        })}
+      >
+        <GripVertical size={size} aria-hidden />
+      </button>
+    ) : null;
   function phoneActions(account: Account) {
     return (
       <button className="icon-button phone-account-trigger" type="button"
@@ -109,8 +157,9 @@ export function AccountsPage({
   const onBudgetAccounts = accounts.filter((a) => !isOffBudget(a));
   // The on-budget list (with the empty state and "Add an account") or the
   // off-budget list below it.
-  const renderList = (list: Account[], main: boolean) =>
-    density === "compact" ? (
+  const renderList = (list: Account[], main: boolean) => {
+    const group = main ? "accounts-on" : "accounts-off";
+    return density === "compact" ? (
         <section className="panel compact-list">
           <div className="compact-head accounts" aria-hidden>
             <span>{uiText("Account")}</span>
@@ -119,7 +168,7 @@ export function AccountsPage({
             <span className="num">{uiText("Balance")}</span>
             <span />
           </div>
-          {list.map((a) => {
+          {list.map((a, index) => {
             const value = balance(a, ledger.transactions);
             const accCurr = accountCurrency(a);
             const cardSummary =
@@ -131,7 +180,10 @@ export function AccountsPage({
               <div
                 className={`compact-row accounts${isOffBudget(a) ? " is-off-budget" : ""}`}
                 key={a.id}
+                {...rowProps(a, list, index, group)}
               >
+                <span className="compact-lead">
+                {handle(a, list, index, group, 14, "y")}
                 <button
                   className="compact-name"
                   onClick={() => onSelectAccount(a.id)}
@@ -176,6 +228,7 @@ export function AccountsPage({
                       )}
                   </span>
                 </button>
+                </span>
                 <span className="muted">
                   {ACCOUNT_TYPES[a.type]} · {accCurr}
                 </span>
@@ -227,7 +280,7 @@ export function AccountsPage({
         </section>
       ) : (
         <div className="account-grid full">
-          {list.map((a) => {
+          {list.map((a, index) => {
             const value = balance(a, ledger.transactions);
             const accCurr = accountCurrency(a);
             const linked = smsLinks.filter((l) => l.account_id === a.id);
@@ -240,8 +293,10 @@ export function AccountsPage({
               <article
                 className={`account-card${isOffBudget(a) ? " is-off-budget" : ""}`}
                 key={a.id}
+                {...rowProps(a, list, index, group)}
               >
                 <div className="account-top">
+                  {handle(a, list, index, group, 16, "grid")}
                   <span
                     className="account-symbol"
                     style={{ background: a.color + "18", color: a.color }}
@@ -387,6 +442,7 @@ export function AccountsPage({
           )}
         </div>
       );
+  };
 
   return (
     <>

@@ -749,10 +749,10 @@ export function Editor({
 
         const activeSplits =
           kind !== "transfer" && splits.length > 0 ? parsedSplits : [];
-        const value: Record<string, unknown> = {
+        const value = {
           type: kind,
           amount: txAmount,
-          ...(toAmount !== undefined ? { to_amount: toAmount } : { to_amount: null }),
+          to_amount: toAmount ?? null,
           original_amount: origAmount,
           original_currency: origCurrency,
           fx_rate: finalRate,
@@ -786,7 +786,7 @@ export function Editor({
           ),
         };
         validateTransaction(
-          { ...(value as Omit<Transaction, "id">), id: editId },
+          { ...value, id: editId },
           ledger,
         );
         await save("transactions", value, editId, {

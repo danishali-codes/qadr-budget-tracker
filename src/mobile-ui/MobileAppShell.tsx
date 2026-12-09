@@ -213,21 +213,25 @@ export function MobileAppShell({
   const isSmsReview = page === "SmsReview";
   const isSubpage =
     isSecondaryPage || isSmsReview || page === "Accounts" || page === "Profile";
+  // The five bottom-nav tabs get the sticky title bar; sub-pages have their own.
+  const isTabPage = !isSecondaryPage && !isSmsReview && page !== "Profile";
   const accountsById = new Map(ledger.accounts.map((a) => [a.id, a]));
   const categoriesById = new Map(ledger.categories.map((c) => [c.id, c]));
   const owner = demo ? "demo" : session?.user.id ?? "demo";
 
   return (
     <div className="m-app">
-      {!isSmsReview && (
+      {isTabPage && (
         <header className="m-companion-header">
-          {(!isSubpage || page === "Accounts") && (
-            <h1 className="m-page-title">{uiText(mobileTabs.find(tab => tab.id === activeTab)!.label)}</h1>
+          <h1 className="m-page-title">{uiText(mobileTabs.find(tab => tab.id === activeTab)!.label)}</h1>
+          {/* Adding a transaction belongs to Home and Activity; the other tabs
+              have their own add action (new account, add budget). */}
+          {(page === "Overview" || page === "Transactions") && (
+            <button type="button" className="m-add-action" data-tour="apk-quick-add" disabled={busy}
+              aria-label={uiText("Add transaction")} onClick={() => onOpenQuickAdd({})}>
+              <Plus size={18} aria-hidden /> {uiText("Add")}
+            </button>
           )}
-          <button type="button" className="m-add-action" data-tour="apk-quick-add" disabled={busy}
-            aria-label={uiText("Add transaction")} onClick={() => onOpenQuickAdd({})}>
-            <Plus size={18} aria-hidden /> {uiText("Add")}
-          </button>
         </header>
       )}
       <div

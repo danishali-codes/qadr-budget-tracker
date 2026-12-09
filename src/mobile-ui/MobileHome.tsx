@@ -81,7 +81,7 @@ export function MobileHome({
   onOpenActivity: () => void;
   onOpenInsights: () => void;
   onOpenAccounts: () => void;
-  onAddAccount: () => void;
+  onAddAccount?: () => void;
   onOpenSmsReview: () => void;
   onOpenConfirmAmounts?: () => void;
   onSelectTransaction: (tx: Transaction) => void;
@@ -394,9 +394,9 @@ export function MobileHome({
             <span className="m-section-title">{uiText("Accounts")}</span>
             <div className="home-account-actions">
               <button type="button" className="m-link-btn" onClick={onOpenAccounts}>{uiText("Manage")}</button>
-              <button type="button" className="m-pill-btn is-soft" aria-label={t("home.addAccount")} onClick={onAddAccount}>
+              {onAddAccount && <button type="button" className="m-pill-btn is-soft" aria-label={t("home.addAccount")} onClick={onAddAccount}>
                 <Plus size={14} aria-hidden /> {t("home.add")}
-              </button>
+              </button>}
               <button type="button" className="m-pill-btn is-soft" aria-label={t("home.editAccounts")}
                 aria-expanded={editingAccounts} disabled={!ledger.accounts.length}
                 onClick={() => setEditingAccountsFor(editingAccounts ? null : homeScopeKey)}>

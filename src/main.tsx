@@ -1978,11 +1978,16 @@ function App() {
       (scopeUserId
         ? appStorage?.getItem(`${SCOPE_STORAGE_KEY}.${scopeUserId}`)
         : null),
-    // The mobile shell has no switch yet, so it always shows everything.
-    demo || apkMobile ? [] : scopeHouseholds,
+    demo ? [] : scopeHouseholds,
   );
   const changeScope = (next: LedgerScope) => {
-    if (next !== scope) setSelectedCategories(new Set());
+    if (next !== scope) {
+      setSelectedCategories(new Set());
+      if (apkMobile) {
+        setAccountFilter("");
+        setMobileSelectedTx(null);
+      }
+    }
     setScopeChoice(next);
     if (scopeUserId) {
       try {
@@ -2894,10 +2899,12 @@ function App() {
           fallback={<div className="loading-inline">{uiText("Loading…")}</div>}
         >
           <NetWorthPage
-            ledger={statsLedger}
+            ledger={apkMobile && householdScope
+              ? { ...statsLedger, net_worth_items: [], net_worth_snapshots: [] }
+              : statsLedger}
             concealed={concealed}
             busy={busy}
-            onAddItem={() => setNetWorthModal({ open: true })}
+            onAddItem={apkMobile && householdScope ? undefined : () => setNetWorthModal({ open: true })}
             onEditItem={(item) => setNetWorthModal({ open: true, item })}
             onDeleteItem={(item) => void deleteNetWorthItem(item)}
             onUpdateValuation={setNetWorthValuationTarget}
@@ -2947,7 +2954,7 @@ function App() {
         <CategoriesPage
           ledger={ledger}
           visibleCategories={visibleCategories}
-          showScopeGroups={!apkMobile && scopeHouseholds.length > 0}
+          showScopeGroups={scopeHouseholds.length > 0}
           canAdd={!householdScope}
           density={density}
           busy={busy}
@@ -3261,7 +3268,11 @@ function App() {
               <MobileAppShell
                 page={page}
                 ledger={ledger}
+                displayLedger={overviewLedger}
                 statsLedger={statsLedger}
+                scope={scope}
+                scopeHouseholds={demo ? [] : scopeHouseholds}
+                onScopeChange={changeScope}
                 statsMonthly={statsMonthly}
                 homeScopeKey={homeScopeKey}
                 fxRevision={fxRevision}
@@ -3272,7 +3283,7 @@ function App() {
                 month={month}
                 net={net}
                 summary={summary}
-                monthly={monthly}
+                monthly={scopedMonthly}
                 spending={spending}
                 hidden={hidden}
                 busy={busy}
@@ -3316,9 +3327,10 @@ function App() {
                 onSaveTransaction={save}
                 onSaveProfile={saveUserProfile}
                 onAddAccount={() => setModal({ kind: "account" })}
+                onAddScopedAccount={canAddScopedAccount ? openScopedAccount : undefined}
                 onEditAccount={(acc) => setModal({ kind: "account", item: acc })}
                 onDeleteAccount={setAccountToDelete}
-                onAddBudget={(categoryId) =>
+                onAddBudget={householdScope ? undefined : (categoryId) =>
                   setBudgetModal({
                     draft: {
                       start_month: month,
@@ -3327,7 +3339,7 @@ function App() {
                   })
                 }
                 onEditBudget={(item) => setBudgetModal({ item })}
-                onBulkAddBudgets={() => setBulkAddKind("budgets")}
+                onBulkAddBudgets={householdScope ? undefined : () => setBulkAddKind("budgets")}
                 onOpenSmsAutoCapture={(accountId) => openSmsAutoCapture(accountId)}
                 onSmsLinkAction={(action) => openSmsAutoCapture(undefined, action)}
                 onSmsLinksChange={handleSmsLinksChange}
@@ -3354,6 +3366,9 @@ function App() {
                   }
                 }}
                 onRetry={() => void load()}
+                showPrimarySubpageAction={
+                  !householdScope || (page !== "Categories" && page !== "Net Worth")
+                }
                 onPrimarySubpageAction={() => {
                   if (page === "Recurring") setRecurringModal({ open: true });
                   else if (page === "Goals") setGoalModal({ open: true });
@@ -3524,6 +3539,7 @@ function App() {
               onOpenConfirmAmounts={openConfirmAmounts}
               onNavigate={setPage}
               onSelectAccount={setAccountFilter}
+              onAddAccount={canAddScopedAccount ? openScopedAccount : undefined}
               onOpenModal={setModal}
               onOpenRecurring={(tab = "schedules", filter = "all") => {
                 setRecurringTab(tab);

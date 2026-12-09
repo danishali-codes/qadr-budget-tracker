@@ -1,7 +1,8 @@
 import { ArrowRight, Plus, Settings as SettingsIcon } from "lucide-react";
 import type { Session } from "./client";
+import { LedgerScopeSwitch } from "./LedgerScopeSwitch";
 import { today } from "./domain";
-import { translateText as uiText, useLocale, type TranslationKey } from "./i18n";
+import { useLocale, type TranslationKey } from "./i18n";
 import { LanguageToggle } from "./LanguageToggle";
 import { PeriodPicker } from "./PeriodPicker";
 import { periodDates, type PeriodSpan } from "./period";
@@ -82,17 +83,6 @@ export function AppTopbar({
     </header>
   );
 }
-
-/** Pages the Me / Home / Everything switch applies to. */
-const SCOPED_PAGES = new Set([
-  "Overview",
-  "Transactions",
-  "Accounts",
-  "Categories",
-  "Budgets",
-  "Reports",
-  "Net Worth",
-]);
 
 export function AppPageHeader({
   page,
@@ -195,29 +185,7 @@ export function AppPageHeader({
           {t("common.loadingWorkspace")}
         </div>
       )}
-      {scopes.length > 0 && onScopeChange && SCOPED_PAGES.has(page) && (
-        <div
-          className="segmented household-scope"
-          role="group"
-          aria-label={uiText("Show money for")}
-        >
-          {[
-            { id: "me", label: uiText("Me") },
-            ...scopes.map((h) => ({ id: h.id, label: h.name })),
-            { id: "all", label: uiText("Everything") },
-          ].map((option) => (
-            <button
-              key={option.id}
-              type="button"
-              aria-pressed={scope === option.id}
-              className={`segmented-btn ${scope === option.id ? "active" : ""}`}
-              onClick={() => onScopeChange(option.id)}
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
-      )}
+      <LedgerScopeSwitch page={page} households={scopes} scope={scope} onChange={onScopeChange} />
       {(page === "Overview" ||
         page === "Transactions" ||
         page === "Reports") && (

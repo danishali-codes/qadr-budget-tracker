@@ -46,7 +46,7 @@ export function MobileInsights({
   hidden: boolean;
   initialSubTab?: "analytics" | "budgets";
   onChangeMonth: (next: string) => void;
-  onAddBudget: (categoryId?: string) => void;
+  onAddBudget?: (categoryId?: string) => void;
   onEditBudget: (budget: Budget) => void;
   onBulkAddBudgets?: () => void;
   onOpenHelpArticle?: (articleId: string) => void;
@@ -191,13 +191,13 @@ export function MobileInsights({
                 <ListPlus size={14} /> {uiText("Several")}
               </button>
             )}
-            <button
+            {onAddBudget && <button
               type="button"
               className="m-pill-btn is-brand"
               onClick={() => onAddBudget()}
             >
               <Plus size={14} /> {uiText("Add Budget")}
-            </button>
+            </button>}
           </div>
         )}
       </div>
@@ -502,13 +502,13 @@ export function MobileInsights({
               <div style={{ fontSize: 14, fontWeight: 800, color: "var(--m-text)" }}>
                 {uiText("No budgets set for this month")}
               </div>
-              <button
+              {onAddBudget && <button
                 type="button"
                 className="m-pill-btn is-brand"
                 onClick={() => onAddBudget()}
               >
                 <Plus size={14} /> {uiText("Create first budget")}
-              </button>
+              </button>}
             </div>
           ) : (
             <div className="m-list-card">
@@ -617,13 +617,13 @@ export function MobileInsights({
                         {fmt(actual)} {uiText("spent")}
                       </div>
                     </div>
-                    <button
+                    {onAddBudget && <button
                       type="button"
                       className="m-pill-btn is-soft"
                       onClick={() => onAddBudget(category.id)}
                     >
                       + {uiText("Budget")}
-                    </button>
+                    </button>}
                   </div>
                 ))}
               </div>

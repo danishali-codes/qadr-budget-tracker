@@ -1955,8 +1955,8 @@ body.is-apk-mode dialog.modal :is(input:not([type=checkbox]):not([type=radio]), 
 .m-sms-link-confirm > p { inline-size: 100%; margin: 0; font-size: 12px; }
 
 /* Accounts: on-budget list, then a separate off-budget section. */
-.m-acc-list { display: flex; flex-direction: column; gap: 10px; }
-.m-acc-section { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.m-acc-list { display: flex; flex-direction: column; gap: var(--sl-space-3); }
+.m-acc-section { display: flex; flex-direction: column; gap: var(--sl-space-2); margin-block-start: var(--sl-space-2); }
 .m-acc-section .m-section-head { align-items: baseline; }
-.m-acc-section .m-section-title { margin: 0; }
-.m-acc-section > .m-page-sub { margin: 0; }
+.m-acc-section .m-section-title { margin-block: 0; }
+.m-acc-section > .m-page-sub { margin-block: 0; }

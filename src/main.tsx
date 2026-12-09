@@ -96,7 +96,14 @@ import {
   NetWorthValuationModal,
   type NetWorthItemDraft,
 } from "./NetWorthView";
-import type { NetWorthItem, NetWorthSnapshot } from "./netWorth";
+import { LoanPayoffPlanModal } from "./LoanPayoffSection";
+import {
+  accountBalanceAsOf,
+  type NetWorthAccountInclusion,
+  type NetWorthItem,
+  type NetWorthSnapshot,
+} from "./netWorth";
+import type { LoanPayoffPlan, LoanPayoffPlanDraft } from "./loanPayoff";
 import { applyContributionAmount } from "./goals";
 import { useRecurringActions } from "./useRecurringActions";
 import { useDeletionActions } from "./useDeletionActions";
@@ -109,7 +116,11 @@ import { AppPageHeader, AppTopbar } from "./AppHeader";
 import { HouseholdPage, householdSectionFor } from "./HouseholdPage";
 import { pendingCapturedAlerts } from "./captureAlerts";
 import type { ImportTransaction } from "./csv";
-import type { CapturedAlert, EncryptedSmsClusterRecord } from "./domain";
+import type {
+  CapturedAlert,
+  EncryptedSmsClusterRecord,
+  RecurringSchedule,
+} from "./domain";
 import {
   platformBridge,
   type UnparsedSmsItem,
@@ -368,6 +379,10 @@ function App() {
   } | null>(null);
   const [netWorthValuationTarget, setNetWorthValuationTarget] =
     useState<NetWorthItem | null>(null);
+  const [loanPlanModal, setLoanPlanModal] = useState<{
+    account: Account;
+    plan?: LoanPayoffPlan | null;
+  } | null>(null);
   const online = useOnlineStatus();
   const { canInstall, promptInstall } = useInstallPrompt();
   const [swUpdate, setSwUpdate] = useState<(() => void) | null>(null);
@@ -692,13 +707,16 @@ function App() {
     setOnboardingReady(false);
     setError("");
     try {
-      const [data, alertsRes, hhRes] = await Promise.all([
+      const [data, alertsRes, hhRes, nwPlanRes] = await Promise.all([
         backend.load(),
         backend
           .loadCapturedAlerts()
           .catch(() => ({ alerts: [], supported: false })),
         typeof backend.loadHouseholds === "function"
           ? backend.loadHouseholds().catch(() => null)
+          : Promise.resolve(null),
+        typeof backend.loadNetWorthPlanning === "function"
+          ? backend.loadNetWorthPlanning().catch(() => null)
           : Promise.resolve(null),
       ]);
       if (current === generation.current) {
@@ -783,6 +801,12 @@ function App() {
           ...data,
           user_settings: mergedSettings,
           captured_alerts: alertsRes.alerts,
+          net_worth_account_inclusions: nwPlanRes?.supported
+            ? nwPlanRes.inclusions
+            : (data.net_worth_account_inclusions ?? []),
+          loan_payoff_plans: nwPlanRes?.supported
+            ? nwPlanRes.loanPlans
+            : (data.loan_payoff_plans ?? []),
         });
         setLoadedWorkspaceOwner(session.user.id);
         setOnboardingReady(true);
@@ -1517,6 +1541,161 @@ function App() {
       }));
     } catch (e) {
       setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function toggleAccountNetWorthInclusion(
+    account: Account,
+    include: boolean,
+  ) {
+    setBusy(true);
+    setError("");
+    try {
+      let saved: NetWorthAccountInclusion = {
+        account_id: account.id,
+        include_in_net_worth: include,
+      };
+      if (!demo) {
+        if (!backend || !session) throw new Error("Please sign in.");
+        if (!backend.saveNetWorthAccountInclusion) {
+          throw new Error(
+            "Including tracking accounts in Net Worth requires the latest database migration.",
+          );
+        }
+        const current = generation.current;
+        saved = await backend.saveNetWorthAccountInclusion(account.id, include);
+        if (current !== generation.current) return;
+      }
+      setLedger((l) => {
+        const rest = (l.net_worth_account_inclusions ?? []).filter(
+          (x) => x.account_id !== account.id,
+        );
+        return {
+          ...l,
+          net_worth_account_inclusions: include ? [...rest, saved] : rest,
+        };
+      });
+    } catch (e) {
+      setError(errorMessage(e));
+      throw e;
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function saveLoanPayoffPlan(draft: LoanPayoffPlanDraft) {
+    setBusy(true);
+    setError("");
+    try {
+      let saved: LoanPayoffPlan;
+      if (demo) {
+        const existing = (ledgerRef.current.loan_payoff_plans ?? []).find(
+          (p) => p.account_id === draft.account_id,
+        );
+        saved = { ...draft, id: existing?.id ?? demoId() };
+      } else {
+        if (!backend || !session) throw new Error("Please sign in.");
+        if (!backend.saveLoanPayoffPlan) {
+          throw new Error(
+            "Loan payoff plans require the latest database migration.",
+          );
+        }
+        const current = generation.current;
+        saved = await backend.saveLoanPayoffPlan(draft);
+        if (current !== generation.current) return;
+      }
+      setLedger((l) => ({
+        ...l,
+        loan_payoff_plans: [
+          ...(l.loan_payoff_plans ?? []).filter(
+            (p) => p.account_id !== saved.account_id,
+          ),
+          saved,
+        ],
+      }));
+      setLoanPlanModal(null);
+    } catch (e) {
+      setError(errorMessage(e));
+      throw e;
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function deleteLoanPayoffPlan(account: Account) {
+    setBusy(true);
+    setError("");
+    try {
+      if (!demo) {
+        if (!backend || !session) throw new Error("Please sign in.");
+        if (!backend.deleteLoanPayoffPlan) {
+          throw new Error(
+            "Loan payoff plans require the latest database migration.",
+          );
+        }
+        const current = generation.current;
+        await backend.deleteLoanPayoffPlan(account.id);
+        if (current !== generation.current) return;
+      }
+      setLedger((l) => ({
+        ...l,
+        loan_payoff_plans: (l.loan_payoff_plans ?? []).filter(
+          (p) => p.account_id !== account.id,
+        ),
+      }));
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function createTransferAndSaveLoanPlan(input: {
+    transfer: Omit<RecurringSchedule, "id">;
+    plan: Omit<LoanPayoffPlanDraft, "recurring_schedule_id">;
+  }) {
+    setBusy(true);
+    setError("");
+    try {
+      let createdSchedule: RecurringSchedule;
+      let savedPlan: LoanPayoffPlan;
+      if (demo) {
+        createdSchedule = { ...input.transfer, id: demoId() };
+        const existing = (ledgerRef.current.loan_payoff_plans ?? []).find(
+          (p) => p.account_id === input.plan.account_id,
+        );
+        savedPlan = {
+          ...input.plan,
+          recurring_schedule_id: createdSchedule.id,
+          id: existing?.id ?? demoId(),
+        };
+      } else {
+        if (!backend || !session) throw new Error("Please sign in.");
+        if (!backend.saveLoanPayoffPlan) {
+          throw new Error(
+            "Loan payoff plans require the latest database migration.",
+          );
+        }
+        const current = generation.current;
+        createdSchedule = await backend.save("recurring", input.transfer);
+        savedPlan = await backend.saveLoanPayoffPlan({
+          ...input.plan,
+          recurring_schedule_id: createdSchedule.id,
+        });
+        if (current !== generation.current) return;
+      }
+      setLedger((l) => ({
+        ...l,
+        recurring: [...(l.recurring ?? []), createdSchedule],
+        loan_payoff_plans: [
+          ...(l.loan_payoff_plans ?? []).filter(
+            (p) => p.account_id !== savedPlan.account_id,
+          ),
+          savedPlan,
+        ],
+      }));
+      setLoanPlanModal(null);
+    } catch (e) {
+      setError(errorMessage(e));
+      throw e;
     } finally {
       setBusy(false);
     }
@@ -2744,6 +2923,7 @@ function App() {
       goalContributeTarget ||
       netWorthModal ||
       netWorthValuationTarget ||
+      loanPlanModal ||
       recurringModal ||
       confirmOcc ||
       recommendedCatOpen ||
@@ -2783,6 +2963,7 @@ function App() {
       else if (goalContributeTarget) setGoalContributeTarget(null);
       else if (netWorthModal) setNetWorthModal(null);
       else if (netWorthValuationTarget) setNetWorthValuationTarget(null);
+      else if (loanPlanModal) setLoanPlanModal(null);
       else if (recurringModal) setRecurringModal(null);
       else if (confirmOcc) setConfirmOcc(null);
       else if (deleteOpen) setDeleteOpen(false);
@@ -2926,6 +3107,17 @@ function App() {
             onUpdateValuation={setNetWorthValuationTarget}
             onDeleteSnapshot={(snap) => void deleteNetWorthSnapshot(snap)}
             onNavigateAccounts={() => setPage("Accounts")}
+            onToggleAccountInclusion={(acc, include) =>
+              void toggleAccountNetWorthInclusion(acc, include)
+            }
+            onEditLoanPlan={(acc, plan) =>
+              setLoanPlanModal({ account: acc, plan })
+            }
+            onDeleteLoanPlan={(acc) => void deleteLoanPayoffPlan(acc)}
+            onNavigateCashFlow={() => {
+              setRecurringTab("insights");
+              setPage("Recurring");
+            }}
           />
         </Suspense>
       )}
@@ -3204,11 +3396,19 @@ function App() {
       {netWorthModal && (
         <NetWorthItemEditorModal
           item={netWorthModal.item}
+          accounts={overviewLedger.accounts}
+          existingItems={ledger.net_worth_items ?? []}
+          inclusions={ledger.net_worth_account_inclusions ?? []}
+          transactions={overviewLedger.transactions}
+          concealed={concealed}
           busy={busy}
           onClose={() => {
             if (!busy) setNetWorthModal(null);
           }}
           onSave={saveNetWorthItem}
+          onIncludeAccountInNetWorth={async (acc) => {
+            await toggleAccountNetWorthInclusion(acc, true);
+          }}
         />
       )}
       {netWorthValuationTarget && (
@@ -3219,6 +3419,26 @@ function App() {
             if (!busy) setNetWorthValuationTarget(null);
           }}
           onSave={updateNetWorthValuation}
+        />
+      )}
+      {loanPlanModal && (
+        <LoanPayoffPlanModal
+          loanAccount={loanPlanModal.account}
+          currentBalanceFils={accountBalanceAsOf(
+            loanPlanModal.account,
+            overviewLedger.transactions,
+            today(),
+          )}
+          existingPlan={loanPlanModal.plan}
+          accounts={overviewLedger.accounts}
+          schedules={ledger.recurring ?? []}
+          concealed={concealed}
+          busy={busy}
+          onClose={() => {
+            if (!busy) setLoanPlanModal(null);
+          }}
+          onSavePlan={saveLoanPayoffPlan}
+          onCreateTransferAndSavePlan={createTransferAndSaveLoanPlan}
         />
       )}
       {recommendedCatOpen && (

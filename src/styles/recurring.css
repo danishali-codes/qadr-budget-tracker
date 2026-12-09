@@ -951,3 +951,55 @@
   color: #8edaa8;
 }
 
+.mini-tag.housing {
+  background: var(--sl-info-bg);
+  color: var(--sl-info-fg);
+  border-color: transparent;
+}
+.mini-tag.debt {
+  background: var(--sl-warning-bg);
+  color: var(--sl-warning-fg);
+  border-color: transparent;
+}
+.commitment-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--sl-space-4);
+  border-top: 1px solid var(--line);
+  padding-top: var(--sl-space-4);
+}
+.commitment-column {
+  display: grid;
+  gap: var(--sl-space-2);
+  align-content: start;
+}
+.commitment-column h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.commitment-schedule-list {
+  display: grid;
+  gap: var(--sl-space-2);
+}
+.commitment-schedule-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--sl-space-3);
+  padding: var(--sl-space-2) var(--sl-space-3);
+  border-radius: var(--sl-radius-control);
+  background: var(--soft-surface);
+  border: 1px solid var(--line);
+  font-size: 13px;
+}
+.commitment-schedule-row > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.commitment-schedule-row > strong {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+

@@ -1946,6 +1946,7 @@ function validateBackupExtensions(
       "color",
       "emoji",
       "notes",
+      "linked_account_id",
     ],
     validateNetWorthItem,
   );
@@ -2214,7 +2215,12 @@ async function restoreBackupExtensions(
     "net_worth_items",
     backup.data.net_worth_items ?? [],
     existing.net_worth_items ?? [],
-    (i) => ({ ...clean(i) }),
+    (i) => ({
+      ...clean(i),
+      ...(i.linked_account_id
+        ? { linked_account_id: remap(accounts, i.linked_account_id) }
+        : {}),
+    }),
   );
   const snapshots = await rows(
     "net_worth_snapshots",

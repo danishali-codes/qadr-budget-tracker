@@ -25,12 +25,14 @@ import type {
   ForecastItem,
   IntelligentForecast,
 } from "./recurringAutomation.ts";
+import type { CommitmentBucket } from "./cashFlowCommitments.ts";
 import { formatFullDate, formatShortDate, statusLabels } from "./RecurringView";
 
 export function RecurringUpcomingTab({
   ledger,
   asOf,
   forecast,
+  scheduleBuckets,
   concealed,
   busy,
   onConfirmOccurrence,
@@ -39,6 +41,7 @@ export function RecurringUpcomingTab({
   ledger: Ledger;
   asOf: string;
   forecast: IntelligentForecast;
+  scheduleBuckets?: Record<string, CommitmentBucket>;
   concealed: (v: number) => string;
   busy: boolean;
   onConfirmOccurrence: (s: RecurringSchedule, date: string) => void;
@@ -191,6 +194,18 @@ export function RecurringUpcomingTab({
                         <span className={`status-pill ${item.status}`}>
                           {statusLabels[item.status]}
                         </span>
+                        {scheduleBuckets?.[item.schedule.id] ===
+                          "housing_rent" && (
+                          <span className="mini-tag housing">
+                            {uiText("Housing / Rent")}
+                          </span>
+                        )}
+                        {scheduleBuckets?.[item.schedule.id] ===
+                          "debt_payment" && (
+                          <span className="mini-tag debt">
+                            {uiText("Debt payment")}
+                          </span>
+                        )}
                         {item.schedule.amount_type === "variable" &&
                           !item.isConfirmed && (
                             <span className="mini-tag variable">

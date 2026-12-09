@@ -44,6 +44,8 @@ export function MobileAppShell({
   ledger,
   statsLedger,
   statsMonthly,
+  homeScopeKey,
+  fxRevision,
   session,
   userProfile,
   demo,
@@ -115,6 +117,8 @@ export function MobileAppShell({
   /** Ledger without off-budget accounts, for totals and charts. */
   statsLedger?: Ledger;
   statsMonthly?: Transaction[];
+  homeScopeKey: string;
+  fxRevision: number;
   session: Session | null;
   userProfile: UserProfile;
   demo: boolean;
@@ -247,7 +251,8 @@ export function MobileAppShell({
           demo={demo}
           online={online}
           month={month}
-          net={net}
+          homeScopeKey={homeScopeKey}
+          fxRevision={fxRevision}
           summary={summary}
           monthly={monthly}
           spending={spending}
@@ -262,6 +267,7 @@ export function MobileAppShell({
           onOpenActivity={() => onNavigate("Transactions")}
           onOpenInsights={() => onNavigate("Insights")}
           onOpenAccounts={() => onNavigate("Accounts")}
+          onAddAccount={onAddAccount}
           onOpenSmsReview={() => onNavigate("SmsReview")}
           onOpenConfirmAmounts={
             onOpenConfirmAmounts ? () => onOpenConfirmAmounts() : undefined

@@ -117,21 +117,16 @@
   margin-block-end: 15px;
   align-items: start;
 }
-.web-workspace :is(.web-spending-card, .web-review-card) {
+.web-workspace :is(.web-net-worth-card, .web-review-card) {
   padding: 18px 20px;
   border: 1px solid var(--web-line);
   border-radius: var(--web-radius);
   background: var(--surface);
   min-inline-size: 0;
 }
-.web-workspace :is(.web-spending-card, .web-review-card) h2 { font-size: 1.05rem; color: var(--text); font-weight: 750; }
-.web-workspace :is(.web-spending-card, .web-review-card) p { color: var(--web-muted); font-size: .83rem; line-height: 1.5; }
-.web-workspace .web-spent-amount { display: block; margin-block: 4px; font: 800 clamp(25px, 3.7vw, 51px)/1.08 var(--sl-font-ui); letter-spacing: -.055em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.web-workspace .web-trend { margin: 11px 0 0; }
-.web-workspace .web-trend svg { display: block; inline-size: 100%; block-size: 96px; }
-.web-workspace .web-trend svg path { fill: none; stroke: var(--web-line); stroke-dasharray: 4 4; vector-effect: non-scaling-stroke; }
-.web-workspace .web-trend svg polyline { fill: none; stroke: var(--accent); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
-.web-workspace .web-trend figcaption { display: flex; gap: 5px; justify-content: space-between; font-size: .72rem; color: var(--web-muted); }
+.web-workspace :is(.web-net-worth-card, .web-review-card) h2 { font-size: 1.05rem; color: var(--text); font-weight: 750; }
+.web-workspace :is(.web-net-worth-card, .web-review-card) p { color: var(--web-muted); font-size: .83rem; line-height: 1.5; }
+.web-workspace .web-net-worth-amount { display: block; margin-block: 4px; font: 800 clamp(25px, 3.7vw, 51px)/1.08 var(--sl-font-ui); letter-spacing: -.055em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .web-workspace .web-review-heading { display: flex; align-items: center; gap: 8px; }
 .web-workspace .web-review-heading svg { flex: none; color: var(--accent); }
 .web-workspace .web-review-card p { margin-block: 7px 12px; }
@@ -148,7 +143,6 @@
 .web-workspace .recent .transaction-row { border-radius: 0; border-color: var(--web-line); }
 .web-workspace .mobile-bottom-nav { height: auto; box-shadow: none; }
 [dir="rtl"] :is(.web-auth .auth-story h1, .web-workspace .page-heading h1, .web-workspace .topbar, .web-workspace .sidebar .workspace-label) { letter-spacing: 0; }
-[dir="rtl"] .web-workspace .web-trend svg { transform: scaleX(-1); }
 @media (max-width: 1000px) {
   .web-workspace { --web-rail-width: 185px; }
   .web-workspace .overview-bottom { grid-template-columns: 1fr; }
@@ -172,7 +166,6 @@
 @media (max-width: 400px) {
   .web-workspace .topbar > span .slash, .web-workspace .topbar .currency-pill { display: none; }
   .web-workspace .page-heading { flex-wrap: wrap; }
-  .web-workspace .web-trend figcaption { font-size: .66rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   .web-auth *, .web-workspace * { scroll-behavior: auto!important; animation-duration: .001ms!important; transition-duration: .001ms!important; }

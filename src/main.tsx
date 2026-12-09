@@ -1561,6 +1561,7 @@ function App() {
             backend: api,
             demo: false,
             demoId,
+            viewerId: session.user.id,
             shouldContinue: stillOwner,
             onProgress: (done) => ctx.progress(done),
           });

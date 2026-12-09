@@ -1,5 +1,6 @@
 import { matchesRecurringTransfer } from "./recurring.ts";
 import type { QadrBackend } from "./backendTypes.ts";
+import { accountNameKey } from "./accountNames.ts";
 import { validateSavingsGoal, validateGoalContribution } from "./goals.ts";
 import {
   validateNetWorthItem,
@@ -463,6 +464,8 @@ export function parseAndValidateBackup(rawText: string): {
         : {}),
       ...(raw.off_budget === true ? { off_budget: true } : {}),
       ...(raw.is_loan === true ? { is_loan: true } : {}),
+      ...(raw.household_owned === true ? { household_owned: true } : {}),
+      ...(typeof raw.user_id === "string" && raw.user_id ? { user_id: raw.user_id } : {}),
     };
   });
 
@@ -1113,7 +1116,7 @@ export function isLedgerEmpty(ledger: Ledger): boolean {
 function accountMatchKey(
   a: Pick<Account, "name" | "type" | "currency">,
 ): string {
-  return `${a.name.trim().toLowerCase()}|${a.type}|${a.currency || "AED"}`;
+  return JSON.stringify([accountNameKey(a.name), a.type, normalizeCurrencyCode(a.currency)]);
 }
 
 function categoryMatchKey(c: Pick<Category, "name">): string {
@@ -1196,6 +1199,7 @@ export async function executeRestore(params: {
   backend?: RestoreBackend;
   demo: boolean;
   demoId: () => string;
+  viewerId?: string;
   shouldContinue?: () => boolean;
   onProgress?: (done: number, total: number) => void;
 }): Promise<{ ledger: Ledger; result: RestoreResult }> {
@@ -1208,6 +1212,7 @@ export async function executeRestore(params: {
     backend,
     demo,
     demoId,
+    viewerId,
     shouldContinue = () => true,
     onProgress,
   } = params;
@@ -1257,31 +1262,70 @@ export async function executeRestore(params: {
     }
   };
 
+  // The portable restore protocol does not yet recreate joint ownership or
+  // preserve the author of a member's transactions. Refuse rather than
+  // flattening accounts into the importing user's personal workspace.
+  if (backup.data.accounts.some((a) => a.household_owned)) {
+    throw new BackupValidationError(
+      "This backup contains household-owned accounts. Qadr cannot restore their ownership and history safely yet. Nothing was imported.",
+    );
+  }
+  if (backup.data.accounts.some((a) => a.household_id)) {
+    throw new BackupValidationError(
+      "This backup contains accounts shared with a household. Qadr cannot safely recreate access or transaction authorship yet; nothing was imported.",
+    );
+  }
+  if (new Set(backup.data.accounts.map((a) => a.user_id).filter(Boolean)).size > 1) {
+    throw new BackupValidationError(
+      "This backup contains personal accounts from different owners. Nothing was imported.",
+    );
+  }
+
   const accountIdMap = new Map<string, string>();
-  const existingAccountsByKey = new Map(
-    existingLedger.accounts.map((a) => [accountMatchKey(a), a]),
-  );
+  const existingByName = new Map<string, Account[]>();
+  for (const a of existingLedger.accounts) {
+    if (a.household_owned || (a.user_id && a.user_id !== viewerId)) continue;
+    const key = accountNameKey(a.name);
+    const group = existingByName.get(key);
+    if (group) group.push(a);
+    else existingByName.set(key, [a]);
+  }
+  const plannedNames = new Set<string>();
+  const usedTargets = new Set<string>();
   const accountsToCreate: { oldId: string; value: Omit<Account, "id"> }[] = [];
   let accountsSkipped = 0;
+  function failAccountMatch(name: string): never {
+    throw new BackupValidationError(
+      `Account "${name}" conflicts with another personal account. Rename one before importing; nothing was imported.`,
+    );
+  }
 
   for (const a of backup.data.accounts) {
-    const existing =
-      mode === "merge"
-        ? existingAccountsByKey.get(accountMatchKey(a))
-        : undefined;
-    if (existing) {
+    const key = accountNameKey(a.name);
+    if (!key) throw new BackupValidationError("Enter a name for each imported account.");
+    const candidates = mode === "merge" ? existingByName.get(key) ?? [] : [];
+    if (candidates.length) {
+      const existing = candidates.find((candidate) => candidate.id === a.id) ??
+        (candidates.length === 1 ? candidates[0] : undefined);
+      if (!existing || accountMatchKey(existing) !== accountMatchKey(a) || usedTargets.has(existing.id))
+        failAccountMatch(a.name);
       if (a.is_loan === true && existing.is_loan !== true) {
         throw new BackupValidationError(
           `The loan "${a.name}" matches an account that is not classified as a loan. Check the account or rename it before restoring.`,
         );
       }
+      usedTargets.add(existing.id);
       accountIdMap.set(a.id, existing.id);
       accountsSkipped++;
-    } else {
-      const { id: oldId, ...value } = a;
-      delete value.household_id;
-      accountsToCreate.push({ oldId, value });
+      continue;
     }
+    if (plannedNames.has(key)) failAccountMatch(a.name);
+    plannedNames.add(key);
+    const { id: oldId, ...value } = a;
+    delete value.household_id;
+    delete value.household_owned;
+    delete value.user_id;
+    accountsToCreate.push({ oldId, value });
   }
 
   const categoryIdMap = new Map<string, string>();

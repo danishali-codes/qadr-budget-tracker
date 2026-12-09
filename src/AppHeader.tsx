@@ -182,7 +182,7 @@ export function AppPageHeader({
       )}
       {loading && (
         <div className="loading-inline" role="status">
-          {t("common.loadingWorkspace")}
+          {t("common.refreshingWorkspace")}
         </div>
       )}
       <LedgerScopeSwitch page={page} households={scopes} scope={scope} onChange={onScopeChange} />

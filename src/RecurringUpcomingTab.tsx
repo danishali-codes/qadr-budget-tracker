@@ -2,6 +2,7 @@ import { translateText as uiText } from "./i18n";
 import { useMemo, useState } from "react";
 import {
   ArrowDownLeft,
+  ArrowLeftRight,
   Calendar,
   Check,
   List,
@@ -178,6 +179,8 @@ export function RecurringUpcomingTab({
                         <Check size={18} />
                       ) : item.schedule.type === "income" ? (
                         <ArrowDownLeft size={18} />
+                      ) : item.schedule.type === "transfer" ? (
+                        <ArrowLeftRight size={18} />
                       ) : (
                         <ReceiptText size={18} />
                       )}
@@ -210,7 +213,7 @@ export function RecurringUpcomingTab({
                             )
                           </span>
                         )}{" "}
-                        · {account?.name ?? "Account"} · {item.explanation}
+                        · {account?.name ?? uiText("Account")}{item.schedule.type === "transfer" ? ` → ${accountById.get(item.schedule.to_account_id ?? "")?.name ?? uiText("Account")}` : ""} · {item.explanation}
                       </small>
                     </span>
                     <span className="transaction-value">
@@ -220,7 +223,7 @@ export function RecurringUpcomingTab({
                         }
                       >
                         {item.hasRange ? "~" : ""}
-                        {item.schedule.type === "income" ? "+" : "−"}
+                        {item.schedule.type === "income" ? "+" : item.schedule.type === "expense" ? "−" : ""}
                         {concealed(item.expectedAmount)}
                       </b>
                       <small>
@@ -256,7 +259,7 @@ export function RecurringUpcomingTab({
                         }
                       >
                         {" "}
-                        {uiText("Mark paid")}{" "}
+                        {uiText(item.schedule.type === "transfer" ? "Link transfer" : "Mark paid")}{" "}
                       </button>
                     )}
                   </div>

@@ -1,3 +1,4 @@
+import { WorkspaceItemEditor, type WorkspaceItemOperations } from "./WorkspaceItemEditor";
 import { translateText as uiText } from "./i18n";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { QadrBackend } from "./backendTypes";
@@ -142,6 +143,7 @@ function BudgetRow({
 
 export function BudgetsPage({
   ledger,
+  workspaceItemOperations,
   month,
   onMonthChange,
   concealed,
@@ -158,6 +160,7 @@ export function BudgetsPage({
   scope = "all",
 }: {
   ledger: Ledger;
+  workspaceItemOperations?: WorkspaceItemOperations;
   month: string;
   onMonthChange: (month: string) => void;
   concealed: (v: number, currency?: string) => string;
@@ -177,6 +180,14 @@ export function BudgetsPage({
   const repCurr = reportingCurrency(ledger);
   const [owned, setOwned] = useState<Record<string, OwnedBudgetData>>({});
   const [ownedError, setOwnedError] = useState("");
+  const [moving, setMoving] = useState<{ budget: Budget; categoryName: string } | null>(null);
+  const [ownedRevision, reloadOwned] = useState(0);
+  const moveButton = (budget: Budget, categoryName: string) => workspaceItemOperations && (
+    <button className="text-button" aria-label={`${uiText("Move budget")}: ${categoryName}`} disabled={busy}
+      onClick={() => setMoving({ budget, categoryName })}>
+      {uiText("Move")}
+    </button>
+  );
   useEffect(() => {
     let active = true;
     setOwned({});
@@ -195,7 +206,7 @@ export function BudgetsPage({
       setOwned(records);
     });
     return () => { active = false; };
-  }, [ownedBackend, households, scope]);
+  }, [ownedBackend, households, scope, ownedRevision]);
 
   const inHouseholdWorkspace = isHouseholdScope(scope);
   const visibleHomes = useMemo(() => (households ?? []).filter((h) =>
@@ -267,6 +278,15 @@ export function BudgetsPage({
 
   return (
     <>
+      {moving && workspaceItemOperations && (
+        <WorkspaceItemEditor kind="budget" budget={moving.budget} categoryName={moving.categoryName}
+          homes={households ?? []}
+          operations={{ ...workspaceItemOperations, moveBudget: async (...args) => {
+            await workspaceItemOperations.moveBudget(...args);
+            reloadOwned((value) => value + 1);
+          }}}
+          onClose={() => setMoving(null)} />
+      )}
       <div className="period-row">
         <PeriodPicker
           label="Budget month"
@@ -297,6 +317,7 @@ export function BudgetsPage({
             householdExpenses={openHouseholdExpensesInRange(householdExpenses, house.id)}
             includePart={(tx, categoryId) => routeOwnedPart(tx, categoryId) === house.id}
             concealed={concealed}
+            renderMove={moveButton}
             createSignal={ownedCreateSignal}
             onSave={ownedBackend?.saveOwnedBudget ? async (value, id) => {
               const saved = await ownedBackend.saveOwnedBudget!(house.id, data.currency, value, id);
@@ -373,6 +394,7 @@ export function BudgetsPage({
             householdExpenses={openHouseholdExpensesInRange(householdExpenses, house.id)}
             includePart={(tx, categoryId) => routeOwnedPart(tx, categoryId) === house.id}
             concealed={concealed}
+            renderMove={moveButton}
             onSave={ownedBackend?.saveOwnedBudget ? async (value, id) => {
               const saved = await ownedBackend.saveOwnedBudget!(house.id, data.currency, value, id);
               setOwned((previous) => !previous[house.id] ? previous : ({
@@ -446,6 +468,7 @@ export function BudgetsPage({
                 }
                 actions={
                   <>
+                    {moveButton(budget, row.category.name)}
                     <button
                       className="icon-button"
                       aria-label={`Edit ${row.category.name} budget`}
@@ -565,6 +588,7 @@ export function BudgetsPage({
                       {budgetPeriod(b)}
                     </p>
                   </div>
+                  {moveButton(b, category.name)}
                   <button
                     className="icon-button"
                     aria-label={`Edit ${category.name} budget ${budgetPeriod(b)}`}
@@ -709,6 +733,7 @@ function OwnedBudgetPanel({
   concealed,
   createSignal = 0,
   onSave,
+  renderMove,
 }: {
   name: string;
   month: string;
@@ -719,6 +744,7 @@ function OwnedBudgetPanel({
   concealed: (v: number, c?: string) => string;
   createSignal?: number;
   onSave?: (value: BudgetDraft, id?: string) => Promise<void>;
+  renderMove?: (budget: Budget, categoryName: string) => React.ReactNode;
 }) {
   const [form, setForm] = useState<{ item?: Budget; ending?: boolean } | null>(null);
   const [saving, setSaving] = useState(false);
@@ -776,6 +802,7 @@ function OwnedBudgetPanel({
             </p>
           </div>
           {canWrite && <div className="row-actions">
+            {renderMove?.(budget, names.get(budget.category_id) ?? uiText("Category"))}
             <button className="text-button" onClick={() => setForm({ item: budget })}>{uiText("Edit period")}</button>
             {!budget.end_month && <button className="text-button" onClick={() => setForm({ item: budget, ending: true })}>
               {uiText("End budget")}

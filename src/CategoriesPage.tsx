@@ -18,9 +18,11 @@ import type { EditorModalState } from "./EditorModal";
 import { Empty } from "./TransactionList";
 import { isHouseholdScope, type LedgerScope, type ScopeHousehold } from "./scope";
 import type { OwnedHouseholdData } from "./householdWorkspaces";
+import { WorkspaceItemEditor, type WorkspaceItemOperations } from "./WorkspaceItemEditor";
 
 export function CategoriesPage({
   ledger,
+  workspaceItemOperations,
   visibleCategories = ledger.categories,
   showScopeGroups = false,
   canAdd = true,
@@ -42,6 +44,7 @@ export function CategoriesPage({
   onBulkAdd,
 }: {
   ledger: Ledger;
+  workspaceItemOperations?: WorkspaceItemOperations;
   visibleCategories?: Category[];
   showScopeGroups?: boolean;
   canAdd?: boolean;
@@ -68,6 +71,7 @@ export function CategoriesPage({
     householdId: string;
     category: Category | "new";
   } | null>(null);
+  const [bulkEditing, setBulkEditing] = useState<Category[] | null>(null);
   const [ownedSaving, setOwnedSaving] = useState(false);
   const [ownedError, setOwnedError] = useState("");
   const inHouseholdWorkspace = isHouseholdScope(scope);
@@ -83,6 +87,7 @@ export function CategoriesPage({
   );
   useEffect(() => {
     setOwnedTarget(null);
+    setBulkEditing(null);
     setOwnedError("");
   }, [scope]);
   useEffect(() => {
@@ -91,7 +96,19 @@ export function CategoriesPage({
       setOwnedError("");
     }
   }, [ownedCreateSignal, inHouseholdWorkspace, canWriteActiveHomeOwned, scope]);
-  const selected = visibleCategories.filter((c) => selectedCategories.has(c.id));
+  const canEditPersonal = (c: Category) => !workspaceItemOperations || c.user_id === workspaceItemOperations.userId;
+  const selected = visibleCategories.filter((c) => canEditPersonal(c) && selectedCategories.has(c.id));
+  const editableCategories = [
+    ...visibleCategories.filter(canEditPersonal),
+    ...households.flatMap((home) => {
+      const data = ownedByHome[home.id];
+      return workspaceItemOperations && scope !== "me" &&
+        (!inHouseholdWorkspace || scope === home.id) && data?.enabled && data.can_write
+        ? data.categories : [];
+    }),
+  ];
+  const batchSelection = editableCategories.filter((c) => selectedCategories.has(c.id));
+  const includesOwnedSelection = batchSelection.some((c) => c.household_owned);
   const rowProps = (c: Category, index: number, list: Category[], group: string) => ({
     ...reorderRowProps(c.id, group),
     ...itemMenuProps(() =>
@@ -139,7 +156,7 @@ export function CategoriesPage({
                   type="checkbox"
                   className="transaction-select category-select"
                   aria-label={`Select ${c.name}`}
-                  disabled={busy}
+                  disabled={busy || !canEditPersonal(c)}
                   checked={selectedCategories.has(c.id)}
                   onChange={() => toggleCategory(c.id)}
                 />
@@ -189,7 +206,7 @@ export function CategoriesPage({
                   type="checkbox"
                   className="transaction-select category-select"
                   aria-label={`Select ${c.name}`}
-                  disabled={busy}
+                  disabled={busy || !canEditPersonal(c)}
                   checked={selectedCategories.has(c.id)}
                   onChange={() => toggleCategory(c.id)}
                 />
@@ -296,6 +313,13 @@ export function CategoriesPage({
                 data.categories.map((category) => (
                   <div className="household-share-item" key={category.id}>
                     <span>
+                      {canWrite && workspaceItemOperations && (
+                        <input type="checkbox" className="transaction-select category-select"
+                          aria-label={`${uiText("Select")} ${category.name}`}
+                          checked={selectedCategories.has(category.id)}
+                          disabled={busy || ownedSaving}
+                          onChange={() => toggleCategory(category.id)} />
+                      )}
                       <b>{category.name}</b>{" "}
                       <span className="shared-badge">
                         {uiText("Owned by this household")}
@@ -467,7 +491,7 @@ export function CategoriesPage({
           </div>
         </div>
       )}
-      {visibleCategories.length > 0 && (
+      {(visibleCategories.length > 0 || editableCategories.length > 0) && (
         <div className="panel bulk-toolbar category-toolbar">
           <label className="selection-label">
             <input
@@ -479,12 +503,12 @@ export function CategoriesPage({
               ref={(el) => {
                 if (el)
                   el.indeterminate =
-                    selected.length > 0 && selected.length < visibleCategories.length;
+                    batchSelection.length > 0 && batchSelection.length < editableCategories.length;
               }}
               onChange={(e) =>
                 setSelectedCategories(
                   e.target.checked
-                    ? new Set(visibleCategories.map((c) => c.id))
+                    ? new Set(editableCategories.map((c) => c.id))
                     : new Set(),
                 )
               }
@@ -492,11 +516,18 @@ export function CategoriesPage({
             {uiText("Select all")}{" "}
           </label>
           <span className="muted small">
-            {selected.length} {uiText("selected")}
+            {batchSelection.length} {uiText("selected")}
           </span>
+          {workspaceItemOperations && (
+            <button type="button" className="secondary" disabled={busy || !batchSelection.length || batchSelection.length > 100}
+              onClick={() => setBulkEditing(batchSelection)}>
+              <Pencil size={15} /> {uiText("Edit or move selected")}
+            </button>
+          )}
+          {batchSelection.length > 100 && <span className="muted small">{uiText("Select at most 100 categories to edit at once.")}</span>}
           <button
             className="secondary danger-outline"
-            disabled={busy || !selected.length}
+            disabled={busy || !selected.length || includesOwnedSelection}
             onClick={() =>
               onDeleteCategories(
                 selected.map((c) => c.id),
@@ -505,7 +536,7 @@ export function CategoriesPage({
           >
             <Trash2 size={15} /> {uiText("Delete selected")}{" "}
           </button>
-          {selected.length > 0 && (
+          {(selected.length > 0 || batchSelection.length > 0) && (
             <button
               className="text-button"
               disabled={busy}
@@ -528,6 +559,10 @@ export function CategoriesPage({
         </section>
       ))}
       {!inHouseholdWorkspace && ownedSections.map(({ home, data }) => renderOwnedSection(home, data))}
+      {bulkEditing && workspaceItemOperations && (
+        <WorkspaceItemEditor kind="categories" categories={bulkEditing} operations={workspaceItemOperations}
+          homes={households} onClose={() => setBulkEditing(null)} />
+      )}
       {!visibleCategories.length && !ownedSections.length && (
         <div className="panel">
           <div className="panel-body">

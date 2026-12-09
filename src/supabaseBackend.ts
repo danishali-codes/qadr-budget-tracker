@@ -2416,6 +2416,19 @@ export class SupabaseBackend implements QadrBackend {
     }
   }
 
+  async applyCategoryBatch(items: Array<{ id: string; name?: string; description?: string; color?: string }>,
+    move?: { destination: string | null }) {
+    await this.rpc("qadr_apply_category_batch", {
+      p_items: items, p_move: !!move, p_destination: move?.destination ?? null,
+    });
+  }
+
+  async moveWorkspaceBudget(id: string, destination: string | null, categoryId: string) {
+    await this.rpc("qadr_move_workspace_budget", {
+      p_id: id, p_destination: destination, p_category: categoryId,
+    });
+  }
+
   async loadOwnedCategories(householdId: string) {
     const args = { p_household_id: householdId };
     try {

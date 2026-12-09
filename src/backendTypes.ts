@@ -492,6 +492,9 @@ export interface QadrBackend {
     fxStatus?: string;
   }): Promise<Transaction>;
   saveOwnedCategory?(householdId: string, name: string, id?: string): Promise<Category>;
+  applyCategoryBatch?(items: Array<{ id: string; name?: string; description?: string; color?: string }>,
+    move?: { destination: string | null }): Promise<void>;
+  moveWorkspaceBudget?(id: string, destination: string | null, categoryId: string): Promise<void>;
   canRoundTripPortableBackup?(): Promise<boolean>;
   loadOwnedBudgets?(householdId: string): Promise<{
     enabled: boolean;

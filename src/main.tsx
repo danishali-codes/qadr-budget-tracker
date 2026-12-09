@@ -70,6 +70,7 @@ import {
 import { OverviewPage, type SpendingItem } from "./OverviewPage";
 import { AccountsPage } from "./AccountsPage";
 import { CategoriesPage } from "./CategoriesPage";
+import type { WorkspaceItemOperations } from "./WorkspaceItemEditor";
 import { SchemaBanner } from "./SchemaBanner";
 import { checkSchemaStatus, type SchemaStatus } from "./schemaStatus";
 import { AppLockScreen } from "./AppLock";
@@ -3489,6 +3490,28 @@ function App() {
       online &&
       session,
   );
+  const workspaceItemOperations: WorkspaceItemOperations | undefined =
+    !demo && online && session && backend?.applyCategoryBatch &&
+    backend.moveWorkspaceBudget && backend.loadOwnedCategories ? {
+      userId: session.user.id,
+      categoryBatch: async (items, move) => {
+        await backend!.applyCategoryBatch!(items, move);
+        await load();
+      },
+      moveBudget: async (id, destination, categoryId) => {
+        await backend!.moveWorkspaceBudget!(id, destination, categoryId);
+        await load();
+      },
+      destinationCategories: async (householdId) => {
+        if (!householdId) {
+          return ledger.categories.filter((c) => !c.household_owned && !c.household_id && c.user_id === session.user.id);
+        }
+        const data = await backend!.loadOwnedCategories!(householdId);
+        if (!data?.enabled || !data.can_write) throw new Error(uiText("You cannot edit this workspace."));
+        return data.categories;
+      },
+    } : undefined;
+
   const secondaryPages = (
     <>
       {page === "Recurring" && (
@@ -3627,6 +3650,7 @@ function App() {
       )}
       {page === "Categories" && (
         <CategoriesPage
+          workspaceItemOperations={workspaceItemOperations}
           ledger={ledger}
           visibleCategories={visibleCategories}
           scope={scope}
@@ -4312,6 +4336,7 @@ function App() {
               }
             >
               <BudgetsPage
+                workspaceItemOperations={workspaceItemOperations}
                 ledger={statsLedger}
                 ownedBackend={!demo && session ? backend : undefined}
                 households={scopeHouseholds}

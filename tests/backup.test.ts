@@ -431,3 +431,14 @@ test("executeRestore batches via PocketBase backend across >100 transactions wit
     ledger.transactions[120].id,
   );
 });
+
+test("backup round-trips loan classification without changing history or tracking flags", () => {
+  const ledger = sampleLedger();
+  ledger.accounts[0] = { ...ledger.accounts[0], is_loan: true, off_budget: true };
+  const backup = createBackup(ledger);
+  const { backup: parsed } = parseAndValidateBackup(serializeBackup(backup));
+  assert.equal(parsed.data.accounts[0].is_loan, true);
+  assert.equal(parsed.data.accounts[0].off_budget, true);
+  assert.deepEqual(parsed.data.transactions.map(({ id, account_id, to_account_id }) => [id, account_id, to_account_id]),
+    ledger.transactions.map(({ id, account_id, to_account_id }) => [id, account_id, to_account_id]));
+});

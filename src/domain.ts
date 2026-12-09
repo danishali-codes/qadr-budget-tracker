@@ -57,6 +57,8 @@ export interface Account {
   household_id?: string | null;
   /** Off-budget (tracking) account: left out of net worth and stats. */
   off_budget?: boolean;
+  /** Display this same ledger account under Loans without changing its balance or budget flag. */
+  is_loan?: boolean;
   /** Owned by the household (not by the member who created it). */
   household_owned?: boolean;
   /** Who holds the account (the creator, for a household-owned one). */

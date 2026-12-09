@@ -461,6 +461,7 @@ export function parseAndValidateBackup(rawText: string): {
         ? { household_id: raw.household_id }
         : {}),
       ...(raw.off_budget === true ? { off_budget: true } : {}),
+      ...(raw.is_loan === true ? { is_loan: true } : {}),
     };
   });
 

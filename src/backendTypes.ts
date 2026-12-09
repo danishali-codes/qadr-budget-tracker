@@ -612,6 +612,8 @@ export function normalizeRecord<K extends Table>(
     }
     if (acc.off_budget === true) acc.off_budget = true;
     else delete acc.off_budget;
+    // A false value still advertises the additive loan column to the editor.
+    if (typeof acc.is_loan !== "boolean") delete acc.is_loan;
     if (acc.household_owned === true && acc.household_id) {
       acc.household_owned = true;
     } else {

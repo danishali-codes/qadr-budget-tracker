@@ -28,6 +28,7 @@ import {
   type FxStatus,
 } from "./currency";
 import { CurrencyPicker } from "./CurrencyPicker";
+import { confirmDialog } from "./dialogStore";
 import {
   accountCurrency,
   balance,
@@ -96,6 +97,7 @@ interface SplitDraftRow {
 export function Editor({
   modal,
   accountHomes = [],
+  allowLoanClassification = false,
   userId,
   ledger,
   busy,
@@ -108,6 +110,7 @@ export function Editor({
   modal: NonNullable<EditorModalState>;
   /** Households the person can add accounts to (owner or editor). */
   accountHomes?: { id: string; name: string }[];
+  allowLoanClassification?: boolean;
   /** Signed-in user, to tell your own accounts from other members'. */
   userId?: string;
   ledger: Ledger;
@@ -798,6 +801,39 @@ export function Editor({
       setError(errorMessage(e));
     }
   }
+  const mayClassifyLoan =
+    allowLoanClassification &&
+    accItem?.id &&
+    (demo || typeof accItem.is_loan === "boolean") &&
+    (demo ||
+      (userId && !accItem.household_owned && accItem.user_id === userId) ||
+      accountHomes.some((home) => home.id === accItem.household_id));
+
+  async function changeLoanClassification() {
+    if (!accItem?.id || !mayClassifyLoan || busy) return;
+    const asLoan = accItem.is_loan !== true;
+    const action = uiText(asLoan ? "Move to Loans" : "Move out of Loans");
+    const positive = asLoan && balance(accItem, ledger.transactions) > 0;
+    const confirmed = await confirmDialog({
+      title: action,
+      confirmLabel: action,
+      cancelLabel: uiText("Cancel"),
+      message: uiText(
+        positive
+          ? "This account has a positive balance. It will stay positive and will not count as debt. Transactions, budget status and other settings are unchanged."
+          : "This changes only the loan classification. Its balance, transactions, budget status and other settings are unchanged.",
+      ),
+    });
+    if (!confirmed) return;
+    setError("");
+    try {
+      // This must stay a sparse update: not an account-editor submission.
+      await save("accounts", { is_loan: asLoan }, accItem.id);
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  }
+
   return (
     <dialog
       ref={dialog}
@@ -1768,6 +1804,22 @@ export function Editor({
                     )}
               </p>
             </div>
+            {mayClassifyLoan && (
+              <div className="field-block">
+                <span className="field-label">{uiText("Loan classification")}</span>
+                <p className="form-hint">
+                  {uiText("Loan classification saves separately. Other unsaved changes are not applied.")}
+                </p>
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={busy}
+                  onClick={() => void changeLoanClassification()}
+                >
+                  {uiText(accItem?.is_loan ? "Move out of Loans" : "Move to Loans")}
+                </button>
+              </div>
+            )}
             {accountType === "credit_card" && (
               <div className="enrichment-section">
                 <div className="enrichment-section-head">

@@ -64,3 +64,9 @@ test("off-budget accounts sort after on-budget ones and survive loading", () => 
   assert.equal(isOffBudget(normalizeRecord("accounts", { ...account("a"), off_budget: true })), true);
   assert.equal("off_budget" in normalizeRecord("accounts", { ...account("a"), off_budget: false }), false);
 });
+
+test("account loan capability is absent on old schemas and retained when false", () => {
+  assert.equal("is_loan" in normalizeRecord("accounts", account("a")), false);
+  assert.equal(normalizeRecord("accounts", { ...account("a"), is_loan: false }).is_loan, false);
+  assert.equal(normalizeRecord("accounts", { ...account("a"), is_loan: true }).is_loan, true);
+});

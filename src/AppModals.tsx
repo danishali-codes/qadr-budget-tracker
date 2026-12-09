@@ -654,6 +654,7 @@ export function AppModals({
         <Editor
           modal={modal}
           accountHomes={accountHomes}
+          allowLoanClassification={demo || backend?.kind === "supabase"}
           userId={demo ? undefined : session?.user.id}
           ledger={ledger}
           busy={busy}

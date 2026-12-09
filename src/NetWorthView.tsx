@@ -348,8 +348,10 @@ export function NetWorthPage({
           <h2>{concealed(summary.totalLiabilities)}</h2>
           <small>
             {" "}
-            {uiText("Cards")} {concealed(summary.accountLiabilities)}{" "}
-            {uiText("· Loans")} {concealed(summary.trackedLiabilities)}
+            {uiText("Other account debt")}{" "}
+            {concealed(summary.accountLiabilities - summary.loanAccountLiabilities)}{" "}
+            {uiText("· Loan accounts")} {concealed(summary.loanAccountLiabilities)}{" "}
+            {uiText("· Tracked liabilities")} {concealed(summary.trackedLiabilities)}
           </small>
         </article>
       </section>

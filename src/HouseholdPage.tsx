@@ -46,6 +46,7 @@ export function HouseholdPage({
   setLedger,
   busy,
   load,
+  onCreateAccount,
   onOpenBudgets,
 }: {
   /** Unset shows every part (the mobile app has one Household page). */
@@ -56,6 +57,7 @@ export function HouseholdPage({
   setLedger: (l: Ledger) => void;
   busy?: boolean;
   load: () => Promise<void>;
+  onCreateAccount: (home: { id: string; name: string }) => void;
   onOpenBudgets?: (householdId: string) => void;
 }) {
   const narrow = useNarrow();
@@ -127,6 +129,7 @@ export function HouseholdPage({
             await backend.save("categories", { household_id }, id);
             await load();
           }}
+          onCreateAccount={demo || backend?.kind === "supabase" ? onCreateAccount : undefined}
           onToggleAccountShare={async (accountId, householdId) => {
             if (demo) {
               setLedger({

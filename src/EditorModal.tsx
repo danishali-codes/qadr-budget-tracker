@@ -82,7 +82,7 @@ const COLORS = [
 ];
 
 export type EditorModalState =
-  | { kind: "account"; item?: Account }
+  | { kind: "account"; item?: Account; home?: { id: string; name: string } }
   | { kind: "category"; item?: Category }
   | { kind: "transaction"; item?: Transaction }
   | null;
@@ -146,7 +146,8 @@ export function Editor({
     accItem?.share_name_with_household === true,
   );
   // New accounts only: "" = mine, otherwise the household that will own it.
-  const [accountHome, setAccountHome] = useState("");
+  const fixedHome = modal.kind === "account" && !item ? modal.home : undefined;
+  const [accountHome, setAccountHome] = useState(fixedHome?.id ?? "");
   const [accountFormCurrency, setAccountFormCurrency] = useState<string>(() =>
     normalizeCurrencyCode(accItem?.currency),
   );
@@ -1644,7 +1645,10 @@ export function Editor({
                 </>
               )}
             </p>
-            {!editId && accountHomes.length > 0 && (
+            {fixedHome && (
+              <p>{uiText("Belongs to")} <strong>{fixedHome.name}</strong></p>
+            )}
+            {!editId && !fixedHome && accountHomes.length > 0 && (
               <div className="field-block">
                 <span className="field-label">{uiText("Belongs to")}</span>
                 <div

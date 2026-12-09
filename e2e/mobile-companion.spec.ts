@@ -67,6 +67,13 @@ test("native More opens the whole household page", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1, name: "Household", exact: true })).toBeVisible();
   await page.getByLabel("New household name", { exact: true }).fill("Phone home");
   await page.getByRole("button", { name: "Create household", exact: true }).click();
+  await page.getByRole("button", { name: "Create household account" }).click();
+  const accountDialog = page.getByRole("dialog");
+  await accountDialog.getByLabel(/Account name/i).fill("Joint groceries");
+  await accountDialog.getByRole("button", { name: "Add account", exact: true }).click();
+  const joint = page.locator(".household-share-item").filter({ hasText: "Joint groceries" });
+  await expect(joint).toContainText("Household account");
+  await expect(joint.getByRole("checkbox")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Generate invite code", exact: true })).toBeVisible();
   await expect(page.getByText("Shared categories", { exact: true })).toBeVisible();
 });

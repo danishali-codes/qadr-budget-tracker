@@ -2913,6 +2913,7 @@ function App() {
       )}
       {(page === "Household" || householdSectionFor(page)) && (
         <HouseholdPage
+          onCreateAccount={(home) => setModal({ kind: "account", home })}
           section={apkMobile ? undefined : householdSectionFor(page)}
           demo={demo}
           session={session}

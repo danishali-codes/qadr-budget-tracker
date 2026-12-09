@@ -1,4 +1,4 @@
-import { matchesRecurringTransfer } from "./recurring.ts";
+import { LOAN_EXPENSE_HISTORY_REASON, matchesRecurringTransfer } from "./recurring.ts";
 import type { QadrBackend } from "./backendTypes.ts";
 import { accountNameKey } from "./accountNames.ts";
 import { validateSavingsGoal, validateGoalContribution } from "./goals.ts";
@@ -1187,7 +1187,7 @@ function transactionFingerprint(t: Omit<Transaction, "id">): string {
   ]);
 }
 
-export type RestoreBackend = Pick<QadrBackend, "save" | "createMany" | "supportsRecurringTransfers" | "supportsAccountLoanClassification"> &
+export type RestoreBackend = Pick<QadrBackend, "save" | "createMany" | "supportsRecurringTransfers" | "supportsAccountLoanClassification" | "supportsLoanExpenseHistory"> &
   Partial<
     Pick<
       QadrBackend,
@@ -1275,6 +1275,13 @@ export async function executeRestore(params: {
       !(await backend?.supportsAccountLoanClassification?.())) {
     throw new BackupValidationError(
       "This server does not support loan classification yet. No backup data was restored.",
+    );
+  }
+
+  if (!demo && backup.data.recurring_occurrences.some((occ) => occ.match_reason === LOAN_EXPENSE_HISTORY_REASON) &&
+      !(await backend?.supportsLoanExpenseHistory?.())) {
+    throw new BackupValidationError(
+      "This server does not support linked loan expense history yet. No backup data was restored.",
     );
   }
 

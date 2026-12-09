@@ -321,7 +321,7 @@
 .modal label.candidate-item:hover {
   background: var(--hover-surface);
 }
-.candidate-item input[type="radio"] {
+.candidate-item input:is([type="radio"], [type="checkbox"]) {
   width: 16px;
   height: 16px;
   flex: 0 0 16px;

@@ -81,6 +81,26 @@ select pg_temp.fails($$update public.qadr_recurring set account_id=to_account_id
   where id='40000000-0000-0000-0000-000000000001'$$,'23514','linked schedule accounts cannot be changed');
 select pg_temp.fails($$update public.qadr_transactions set account_id=to_account_id,to_account_id=account_id
   where id='30000000-0000-0000-0000-000000000001'$$,'23514','linked transaction accounts cannot be changed');
+-- Bulk review links existing history without rewriting the schedule start or ledger.
+insert into public.qadr_transactions (type, amount, account_id, to_account_id, date, payee)
+select 'transfer', 5000,
+  '20000000-0000-0000-0000-0000000000a1'::uuid,
+  '20000000-0000-0000-0000-00000000000f'::uuid,
+  (date '2026-12-01' - make_interval(months => n))::date, 'Bulk loan history fixture'
+from generate_series(1, 42) n;
+insert into public.qadr_recurring_occurrences
+  (recurring_id, occurrence_date, transaction_id, match_source, match_reason)
+select '40000000-0000-0000-0000-000000000001'::uuid, date, id, 'manual', 'Linked from transfer payment history'
+from public.qadr_transactions where payee='Bulk loan history fixture';
+select pg_temp.expect(
+  (select count(*) from public.qadr_recurring_occurrences
+   where recurring_id='40000000-0000-0000-0000-000000000001'
+     and occurrence_date < date '2026-12-01' and transfer_link) = 42,
+  'the server accepts all 42 distinct historical payment links as one batch');
+select pg_temp.expect(
+  (select start_date from public.qadr_recurring where id='40000000-0000-0000-0000-000000000001') = date '2026-12-01'
+  and (select count(*) from public.qadr_transactions) = 46,
+  'bulk linking does not change the scheduled start or create another transaction');
 insert into public.qadr_recurring(name,type,account_id,amount) values
   ('Existing expense flow', 'expense', '20000000-0000-0000-0000-0000000000a1', 100),
   ('Existing income flow', 'income', '20000000-0000-0000-0000-0000000000a1', 100);

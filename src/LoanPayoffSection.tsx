@@ -503,10 +503,19 @@ export function LoanPayoffPlanModal({
   const [transferStartDate, setTransferStartDate] = useState(today());
   const [notes, setNotes] = useState(existingPlan?.notes ?? "");
   const [err, setErr] = useState("");
-  const firstRef = useRef<HTMLInputElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
-    firstRef.current?.focus();
+    const element = dialog.current;
+    if (!element) return;
+    const trigger = document.activeElement;
+    element.showModal();
+    return () => {
+      element.close();
+      if (trigger instanceof HTMLElement && trigger.isConnected) {
+        trigger.focus({ preventScroll: true });
+      }
+    };
   }, []);
 
   // Build live preview estimate without saving or mutating ledger state.
@@ -648,150 +657,244 @@ export function LoanPayoffPlanModal({
   }
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div
-        className="modal"
-        role="dialog"
-        aria-modal="true"
-        aria-label={
-          existingPlan
-            ? uiText("Edit loan payoff plan")
-            : uiText("Add loan payoff plan")
-        }
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="modal-head">
-          <div>
-            <h2>
-              {existingPlan
-                ? uiText("Edit payoff plan")
-                : uiText("Add payoff plan")}
-            </h2>
-            <p className="muted">
-              {loanAccount.name} · {uiText("Balance:")}{" "}
-              {concealed(currentBalanceFils, curr)}
-            </p>
+    <dialog
+      ref={dialog}
+      className="modal"
+      aria-label={
+        existingPlan
+          ? uiText("Edit loan payoff plan")
+          : uiText("Add loan payoff plan")
+      }
+      onCancel={(e) => {
+        e.preventDefault();
+        if (!busy) onClose();
+      }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !busy) onClose();
+      }}
+    >
+      <div className="modal-head">
+        <div>
+          <h2>
+            {existingPlan
+              ? uiText("Edit payoff plan")
+              : uiText("Add payoff plan")}
+          </h2>
+          <p className="muted">
+            {loanAccount.name} · {uiText("Balance:")}{" "}
+            {concealed(currentBalanceFils, curr)}
+          </p>
+        </div>
+        <button
+          type="button"
+          className="icon-button"
+          aria-label={uiText("Close")}
+          onClick={onClose}
+        >
+          <X size={18} />
+        </button>
+      </div>
+
+      <form onSubmit={submit} className="form-grid">
+        {err && (
+          <div className="error" role="alert">
+            {err}
           </div>
-          <button
-            type="button"
-            className="icon-button"
-            aria-label={uiText("Close")}
-            onClick={onClose}
+        )}
+
+        <div>
+          <span className="field-label">{uiText("Interest terms")}</span>
+          <div
+            className="segmented"
+            role="group"
+            aria-label={uiText("Interest terms")}
           >
-            <X size={18} />
-          </button>
+            <button
+              type="button"
+              className={`segmented-btn${rateType === "interest_free" ? " active" : ""}`}
+              aria-pressed={rateType === "interest_free"}
+              onClick={() => setRateType("interest_free")}
+            >
+              {uiText("Interest-free (0%)")}
+            </button>
+            <button
+              type="button"
+              className={`segmented-btn${rateType === "fixed_apr" ? " active" : ""}`}
+              aria-pressed={rateType === "fixed_apr"}
+              onClick={() => setRateType("fixed_apr")}
+            >
+              {uiText("Fixed rate (APR)")}
+            </button>
+          </div>
         </div>
 
-        <form onSubmit={submit} className="form-grid">
-          {err && (
-            <div className="error" role="alert">
-              {err}
-            </div>
-          )}
+        {rateType === "fixed_apr" && (
+          <label>
+            {uiText("Annual interest rate (APR %)")}
+            <input
+              inputMode="decimal"
+              placeholder="e.g. 4.5"
+              value={aprInput}
+              onChange={(e) => setAprInput(e.target.value)}
+            />
+          </label>
+        )}
 
-          <div>
-            <span className="field-label">{uiText("Interest terms")}</span>
-            <div
-              className="segmented"
-              role="group"
-              aria-label={uiText("Interest terms")}
+        <div>
+          <span className="field-label">{uiText("Payment source")}</span>
+          <div
+            className="segmented"
+            role="group"
+            aria-label={uiText("Payment source")}
+          >
+            <button
+              type="button"
+              className={`segmented-btn${paymentMode === "link_existing" ? " active" : ""}`}
+              aria-pressed={paymentMode === "link_existing"}
+              onClick={() => setPaymentMode("link_existing")}
             >
+              {uiText("Existing schedule")}
+            </button>
+            {canCreateRecurringTransfer && onCreateTransferAndSavePlan && (
               <button
                 type="button"
-                className={`segmented-btn${rateType === "interest_free" ? " active" : ""}`}
-                aria-pressed={rateType === "interest_free"}
-                onClick={() => setRateType("interest_free")}
+                className={`segmented-btn${paymentMode === "create_transfer" ? " active" : ""}`}
+                aria-pressed={paymentMode === "create_transfer"}
+                onClick={() => setPaymentMode("create_transfer")}
               >
-                {uiText("Interest-free (0%)")}
+                {uiText("New recurring payment")}
               </button>
-              <button
-                type="button"
-                className={`segmented-btn${rateType === "fixed_apr" ? " active" : ""}`}
-                aria-pressed={rateType === "fixed_apr"}
-                onClick={() => setRateType("fixed_apr")}
-              >
-                {uiText("Fixed rate (APR)")}
-              </button>
-            </div>
-          </div>
-
-          {rateType === "fixed_apr" && (
-            <label>
-              {uiText("Annual interest rate (APR %)")}
-              <input
-                ref={firstRef}
-                inputMode="decimal"
-                placeholder="e.g. 4.5"
-                value={aprInput}
-                onChange={(e) => setAprInput(e.target.value)}
-              />
-            </label>
-          )}
-
-          <div>
-            <span className="field-label">{uiText("Payment source")}</span>
-            <div
-              className="segmented"
-              role="group"
-              aria-label={uiText("Payment source")}
+            )}
+            <button
+              type="button"
+              className={`segmented-btn${paymentMode === "planned_only" ? " active" : ""}`}
+              aria-pressed={paymentMode === "planned_only"}
+              onClick={() => setPaymentMode("planned_only")}
             >
-              <button
-                type="button"
-                className={`segmented-btn${paymentMode === "link_existing" ? " active" : ""}`}
-                aria-pressed={paymentMode === "link_existing"}
-                onClick={() => setPaymentMode("link_existing")}
-              >
-                {uiText("Existing schedule")}
-              </button>
-              {canCreateRecurringTransfer && onCreateTransferAndSavePlan && (
-                <button
-                  type="button"
-                  className={`segmented-btn${paymentMode === "create_transfer" ? " active" : ""}`}
-                  aria-pressed={paymentMode === "create_transfer"}
-                  onClick={() => setPaymentMode("create_transfer")}
-                >
-                  {uiText("New recurring payment")}
-                </button>
-              )}
-              <button
-                type="button"
-                className={`segmented-btn${paymentMode === "planned_only" ? " active" : ""}`}
-                aria-pressed={paymentMode === "planned_only"}
-                onClick={() => setPaymentMode("planned_only")}
-              >
-                {uiText("Planned estimate")}
-              </button>
-            </div>
+              {uiText("Planned estimate")}
+            </button>
           </div>
+        </div>
 
-          {paymentMode === "link_existing" && (
+        {paymentMode === "link_existing" && (
+          <label>
+            {uiText("Recurring payment schedule")}
+            <select
+              value={scheduleId}
+              onChange={(e) => setScheduleId(e.target.value)}
+            >
+              <option value="">{uiText("None selected")}</option>
+              {eligibleSchedules.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name} ({concealed(s.amount, curr)} · {s.frequency}
+                  {s.status === "paused" ? ` · ${uiText("Paused")}` : ""})
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+
+        {paymentMode === "create_transfer" && (
+          <>
             <label>
-              {uiText("Recurring payment schedule")}
+              {uiText("Pay from account")}
               <select
-                value={scheduleId}
-                onChange={(e) => setScheduleId(e.target.value)}
+                required
+                value={sourceAccountId}
+                onChange={(e) => setSourceAccountId(e.target.value)}
               >
-                <option value="">{uiText("None selected")}</option>
-                {eligibleSchedules.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name} ({concealed(s.amount, curr)} · {s.frequency}
-                    {s.status === "paused" ? ` · ${uiText("Paused")}` : ""})
+                <option value="">{uiText("Choose account")}</option>
+                {eligibleSources.map((acc) => (
+                  <option key={acc.id} value={acc.id}>
+                    {acc.name} ({accountCurrency(acc)})
                   </option>
                 ))}
               </select>
             </label>
-          )}
-
-          {paymentMode === "create_transfer" && (
-            <>
+            <label>
+              {uiText("Schedule name")}
+              <input
+                required
+                maxLength={160}
+                value={transferName}
+                onChange={(e) => setTransferName(e.target.value)}
+              />
+            </label>
+            <div className="form-row">
               <label>
-                {uiText("Pay from account")}
-                <select
+                {uiText("Payment amount")} ({curr})
+                <input
                   required
+                  inputMode="decimal"
+                  placeholder={formatCurrencyInput(0, curr)}
+                  value={paymentInput}
+                  onChange={(e) => setPaymentInput(e.target.value)}
+                />
+              </label>
+              <label>
+                {uiText("Frequency")}
+                <select
+                  value={frequency}
+                  onChange={(e) =>
+                    setFrequency(e.target.value as LoanPaymentFrequency)
+                  }
+                >
+                  {LOAN_PAYMENT_FREQUENCIES.map((f) => (
+                    <option key={f} value={f}>
+                      {uiText(FREQUENCY_LABEL[f])}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <label>
+              {uiText("First scheduled date")}
+              <input
+                type="date"
+                required
+                value={transferStartDate}
+                onChange={(e) => setTransferStartDate(e.target.value)}
+              />
+            </label>
+          </>
+        )}
+
+        {paymentMode === "planned_only" && (
+          <>
+            <div className="form-row">
+              <label>
+                {uiText("Planned payment")} ({curr})
+                <input
+                  inputMode="decimal"
+                  placeholder={formatCurrencyInput(0, curr)}
+                  value={paymentInput}
+                  onChange={(e) => setPaymentInput(e.target.value)}
+                />
+              </label>
+              <label>
+                {uiText("Frequency")}
+                <select
+                  value={frequency}
+                  onChange={(e) =>
+                    setFrequency(e.target.value as LoanPaymentFrequency)
+                  }
+                >
+                  {LOAN_PAYMENT_FREQUENCIES.map((f) => (
+                    <option key={f} value={f}>
+                      {uiText(FREQUENCY_LABEL[f])}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            {eligibleSources.length > 0 && (
+              <label>
+                {uiText("Pay from account (optional)")}
+                <select
                   value={sourceAccountId}
                   onChange={(e) => setSourceAccountId(e.target.value)}
                 >
-                  <option value="">{uiText("Choose account")}</option>
+                  <option value="">{uiText("Not specified")}</option>
                   {eligibleSources.map((acc) => (
                     <option key={acc.id} value={acc.id}>
                       {acc.name} ({accountCurrency(acc)})
@@ -799,162 +902,70 @@ export function LoanPayoffPlanModal({
                   ))}
                 </select>
               </label>
-              <label>
-                {uiText("Schedule name")}
-                <input
-                  required
-                  maxLength={160}
-                  value={transferName}
-                  onChange={(e) => setTransferName(e.target.value)}
-                />
-              </label>
-              <div className="form-row">
-                <label>
-                  {uiText("Payment amount")} ({curr})
-                  <input
-                    required
-                    inputMode="decimal"
-                    placeholder={formatCurrencyInput(0, curr)}
-                    value={paymentInput}
-                    onChange={(e) => setPaymentInput(e.target.value)}
-                  />
-                </label>
-                <label>
-                  {uiText("Frequency")}
-                  <select
-                    value={frequency}
-                    onChange={(e) =>
-                      setFrequency(e.target.value as LoanPaymentFrequency)
-                    }
-                  >
-                    {LOAN_PAYMENT_FREQUENCIES.map((f) => (
-                      <option key={f} value={f}>
-                        {uiText(FREQUENCY_LABEL[f])}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-              <label>
-                {uiText("First scheduled date")}
-                <input
-                  type="date"
-                  required
-                  value={transferStartDate}
-                  onChange={(e) => setTransferStartDate(e.target.value)}
-                />
-              </label>
-            </>
-          )}
-
-          {paymentMode === "planned_only" && (
-            <>
-              <div className="form-row">
-                <label>
-                  {uiText("Planned payment")} ({curr})
-                  <input
-                    inputMode="decimal"
-                    placeholder={formatCurrencyInput(0, curr)}
-                    value={paymentInput}
-                    onChange={(e) => setPaymentInput(e.target.value)}
-                  />
-                </label>
-                <label>
-                  {uiText("Frequency")}
-                  <select
-                    value={frequency}
-                    onChange={(e) =>
-                      setFrequency(e.target.value as LoanPaymentFrequency)
-                    }
-                  >
-                    {LOAN_PAYMENT_FREQUENCIES.map((f) => (
-                      <option key={f} value={f}>
-                        {uiText(FREQUENCY_LABEL[f])}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-              {eligibleSources.length > 0 && (
-                <label>
-                  {uiText("Pay from account (optional)")}
-                  <select
-                    value={sourceAccountId}
-                    onChange={(e) => setSourceAccountId(e.target.value)}
-                  >
-                    <option value="">{uiText("Not specified")}</option>
-                    {eligibleSources.map((acc) => (
-                      <option key={acc.id} value={acc.id}>
-                        {acc.name} ({accountCurrency(acc)})
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-            </>
-          )}
-
-          <div className="nw-loan-live-preview" role="status">
-            <strong>{uiText("Forecast preview")}</strong>
-            {previewEstimate.status === "estimated" ? (
-              <p>
-                {uiText("Est. payoff:")}{" "}
-                <b>
-                  {previewEstimate.estimatedPayoffMonth
-                    ? formatMonthLong(previewEstimate.estimatedPayoffMonth)
-                    : "—"}
-                </b>{" "}
-                ({previewEstimate.paymentsRemaining}{" "}
-                {previewEstimate.paymentsRemaining === 1
-                  ? uiText("payment")
-                  : uiText("payments")}
-                ) · {uiText("Principal")}{" "}
-                {concealed(previewEstimate.totalPrincipalFils ?? 0, curr)} ·{" "}
-                {uiText("Interest")}{" "}
-                {concealed(previewEstimate.totalInterestFils ?? 0, curr)}
-              </p>
-            ) : previewEstimate.status === "insufficient_payment" ? (
-              <p className="terracotta-text">
-                {uiText(
-                  "Payment does not cover periodic interest — balance will not decrease.",
-                )}
-              </p>
-            ) : previewEstimate.warnings.length > 0 ? (
-              <p className="muted">{uiText(previewEstimate.warnings[0])}</p>
-            ) : (
-              <p className="muted">
-                {uiText("Missing:")}{" "}
-                {previewEstimate.missingTerms.map((m) => uiText(m)).join(" · ")}
-              </p>
             )}
-            <small className="muted">
+          </>
+        )}
+
+        <div className="nw-loan-live-preview" role="status">
+          <strong>{uiText("Forecast preview")}</strong>
+          {previewEstimate.status === "estimated" ? (
+            <p>
+              {uiText("Est. payoff:")}{" "}
+              <b>
+                {previewEstimate.estimatedPayoffMonth
+                  ? formatMonthLong(previewEstimate.estimatedPayoffMonth)
+                  : "—"}
+              </b>{" "}
+              ({previewEstimate.paymentsRemaining}{" "}
+              {previewEstimate.paymentsRemaining === 1
+                ? uiText("payment")
+                : uiText("payments")}
+              ) · {uiText("Principal")}{" "}
+              {concealed(previewEstimate.totalPrincipalFils ?? 0, curr)} ·{" "}
+              {uiText("Interest")}{" "}
+              {concealed(previewEstimate.totalInterestFils ?? 0, curr)}
+            </p>
+          ) : previewEstimate.status === "insufficient_payment" ? (
+            <p className="terracotta-text">
               {uiText(
-                "Forecast only — saving a plan never posts transactions or changes balances.",
+                "Payment does not cover periodic interest — balance will not decrease.",
               )}
-            </small>
-          </div>
+            </p>
+          ) : previewEstimate.warnings.length > 0 ? (
+            <p className="muted">{uiText(previewEstimate.warnings[0])}</p>
+          ) : (
+            <p className="muted">
+              {uiText("Missing:")}{" "}
+              {previewEstimate.missingTerms.map((m) => uiText(m)).join(" · ")}
+            </p>
+          )}
+          <small className="muted">
+            {uiText(
+              "Forecast only — saving a plan never posts transactions or changes balances.",
+            )}
+          </small>
+        </div>
 
-          <label>
-            {uiText("Notes")}
-            <textarea
-              rows={2}
-              maxLength={500}
-              placeholder={uiText("Optional loan notes or lender reference")}
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-            />
-          </label>
+        <label>
+          {uiText("Notes")}
+          <textarea
+            rows={2}
+            maxLength={500}
+            placeholder={uiText("Optional loan notes or lender reference")}
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+          />
+        </label>
 
-          <div className="modal-actions">
-            <button type="button" className="secondary" onClick={onClose}>
-              {uiText("Cancel")}
-            </button>
-            <button type="submit" className="primary" disabled={busy}>
-              {busy ? uiText("Saving…") : uiText("Save payoff plan")}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+        <div className="modal-actions">
+          <button type="button" className="secondary" onClick={onClose}>
+            {uiText("Cancel")}
+          </button>
+          <button type="submit" className="primary" disabled={busy}>
+            {busy ? uiText("Saving…") : uiText("Save payoff plan")}
+          </button>
+        </div>
+      </form>
+    </dialog>
   );
 }

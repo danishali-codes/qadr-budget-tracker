@@ -161,6 +161,7 @@ export function AppModals({
   setConfirmOcc,
   confirmCreateOccurrence,
   confirmLinkOccurrence,
+  confirmTransferHistory,
   modal,
   setModal,
   rulesOpen,
@@ -320,6 +321,10 @@ export function AppModals({
     occurrenceDate: string,
     transactionId: string,
     existingConfirmationId?: string,
+  ) => Promise<void>;
+  confirmTransferHistory: (
+    schedule: RecurringSchedule,
+    transactionIds: readonly string[],
   ) => Promise<void>;
   modal: EditorModalState;
   setModal: (v: EditorModalState) => void;
@@ -675,6 +680,7 @@ export function AppModals({
           schedule={confirmOcc.schedule}
           occurrenceDate={confirmOcc.occurrenceDate}
           existingConfirmation={confirmOcc.existingConfirmation}
+          demo={demo}
           ledger={ledger}
           busy={busy}
           onClose={() => {
@@ -682,6 +688,7 @@ export function AppModals({
           }}
           onConfirmCreate={confirmCreateOccurrence}
           onConfirmLink={confirmLinkOccurrence}
+          onConfirmTransferHistory={confirmTransferHistory}
         />
       )}
       {modal && (

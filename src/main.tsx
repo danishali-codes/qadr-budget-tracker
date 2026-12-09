@@ -2137,6 +2137,7 @@ function App() {
     togglePauseRecurring,
     confirmCreateOccurrence,
     confirmLinkOccurrence,
+    confirmTransferHistory,
     unlinkOccurrence,
   } = useRecurringActions({
     demo,
@@ -3867,6 +3868,7 @@ function App() {
         setConfirmOcc={setConfirmOcc}
         confirmCreateOccurrence={confirmCreateOccurrence}
         confirmLinkOccurrence={confirmLinkOccurrence}
+        confirmTransferHistory={confirmTransferHistory}
         modal={modal}
         setModal={setModal}
         rulesOpen={rulesOpen}

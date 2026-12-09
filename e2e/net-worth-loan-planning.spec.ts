@@ -128,9 +128,21 @@ test("Loan payoff plan supports insufficient payment flags, fixed-rate linked re
   // Negative-balance loan account: test insufficient payment warning first
   const debtCard = loansRegion.locator(".nw-loan-card").filter({ hasText: "Everyday credit card" });
   const balanceBefore = await debtCard.locator(".nw-loan-balance-col strong").textContent();
-  await debtCard.getByRole("button", { name: /Add payoff plan/i }).click();
+  await page.setViewportSize({ width: 1280, height: 620 });
+  const openPlan = debtCard.getByRole("button", { name: /Add payoff plan/i });
+  await openPlan.scrollIntoViewIfNeeded();
+  const scrollBefore = await page.evaluate(() => window.scrollY);
+  expect(scrollBefore).toBeGreaterThan(0);
+  await openPlan.click();
 
   let planModal = page.getByRole("dialog", { name: "Add loan payoff plan" });
+  await expect(planModal).toBeInViewport({ ratio: 0.95 });
+  await expect(planModal.locator(":focus")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(planModal).toBeHidden();
+  await expect(openPlan).toBeFocused();
+  expect(await page.evaluate(() => window.scrollY)).toBe(scrollBefore);
+  await openPlan.click();
   await planModal.getByRole("button", { name: "Fixed rate (APR)" }).click();
   await planModal.getByLabel("Annual interest rate (APR %)").fill("24");
   await planModal.getByRole("button", { name: "Planned estimate" }).click();

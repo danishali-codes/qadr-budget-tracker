@@ -73,6 +73,7 @@ export function HouseholdPage({
           accounts={ledger.accounts}
           budgets={ledger.budgets ?? []}
           categories={ledger.categories}
+          ownedCategoryBackend={!demo && backend?.loadOwnedCategories ? backend : undefined}
           busy={busy}
           onLoadHouseholds={
             !demo && backend ? () => backend!.loadHouseholds() : undefined

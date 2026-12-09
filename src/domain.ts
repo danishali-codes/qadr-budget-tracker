@@ -69,6 +69,7 @@ export interface Account {
 export type CategoryShareMode = "never" | "ask" | "always";
 export interface Category {
   id: string;
+  household_owned?: boolean;
   household_id?: string | null;
   user_id?: string;
   name: string;

@@ -254,11 +254,29 @@ function optionalEmoji(value: unknown, label: string): string | undefined {
   return value;
 }
 
+const OWNED_CATEGORY_BACKUP_ERROR =
+  "JSON backup and restore cannot safely copy this household workspace yet. Keep it in place until ownership-aware backups are available.";
+
+function assertNoOwnedCategories(categories: readonly { household_owned?: unknown }[]) {
+  if (categories.some((category) => category.household_owned === true)) {
+    throw new BackupValidationError(OWNED_CATEGORY_BACKUP_ERROR);
+  }
+}
+
+export async function assertPortableBackupSupported(
+  backend?: Pick<QadrBackend, "canRoundTripPortableBackup"> | null,
+) {
+  if (backend?.canRoundTripPortableBackup && !await backend.canRoundTripPortableBackup()) {
+    throw new BackupValidationError(OWNED_CATEGORY_BACKUP_ERROR);
+  }
+}
+
 export function createBackup(
   ledger: Ledger,
   csvPresets: CsvPreset[] = [],
   exportedAt = new Date().toISOString(),
 ): QadrBackup {
+  assertNoOwnedCategories(ledger.categories);
   return {
     format_version: BACKUP_FORMAT_VERSION,
     app: "qadr",
@@ -467,6 +485,7 @@ export function parseAndValidateBackup(rawText: string): {
   const categoryIds = new Set<string>();
   const categories: Category[] = (d.categories as unknown[]).map((raw, i) => {
     if (!isPlainObject(raw)) fail(`Category #${i + 1} must be an object.`);
+    assertNoOwnedCategories([raw]);
     const id = requireId(raw.id, `Category #${i + 1}`, categoryIds);
     const name = requireString(raw.name, `Category #${i + 1} name`, {
       min: 1,
@@ -1146,6 +1165,7 @@ export type RestoreBackend = Pick<QadrBackend, "save" | "createMany"> &
       | "saveUserSettings"
       | "loadHouseholds"
       | "getSession"
+      | "canRoundTripPortableBackup"
     >
   >;
 
@@ -1192,6 +1212,10 @@ export async function executeRestore(params: {
     shouldContinue = () => true,
     onProgress,
   } = params;
+
+  assertNoOwnedCategories(backup.data.categories);
+  assertNoOwnedCategories(existingLedger.categories);
+  if (!demo) await assertPortableBackupSupported(backend);
 
   if (mode === "empty" && !isLedgerEmpty(existingLedger)) {
     throw new BackupValidationError(

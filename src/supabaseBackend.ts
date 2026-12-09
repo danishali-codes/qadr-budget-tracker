@@ -2395,6 +2395,36 @@ export class SupabaseBackend implements QadrBackend {
     }
   }
 
+  async loadOwnedCategories(householdId: string) {
+    const args = { p_household_id: householdId };
+    try {
+      const capability = await this.rpc<{ enabled: boolean; can_write: boolean }>(
+        "qadr_owned_category_capability", args,
+      );
+      const categories = await this.rpc<Category[]>("qadr_list_owned_categories", args);
+      return { ...capability, categories: categories.map((c) => normalizeRecord("categories", c)) };
+    } catch (error) {
+      if (error instanceof MissingCollectionError) return null;
+      throw error;
+    }
+  }
+
+  async saveOwnedCategory(householdId: string, name: string, id?: string) {
+    const category = await this.rpc<Category>("qadr_save_owned_category", {
+      p_household_id: householdId, p_name: name, p_id: id ?? null,
+    });
+    return normalizeRecord("categories", category);
+  }
+
+  async canRoundTripPortableBackup() {
+    try {
+      return await this.rpc<boolean>("qadr_can_roundtrip_portable_backup");
+    } catch (error) {
+      if (error instanceof MissingCollectionError) return true; // Pre-feature server.
+      throw error;
+    }
+  }
+
   async shareBudgetWithHousehold(
     budgetId: string,
     householdId: string | null,

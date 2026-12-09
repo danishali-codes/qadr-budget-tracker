@@ -243,6 +243,7 @@ export interface QadrBackend {
   readonly kind: BackendKind;
   readonly mfaMethod: MfaMethod;
   readonly url: string;
+  supportsRecurringTransfers?(): Promise<boolean>;
   subscribe(listener: (session: Session | null) => void): () => void;
   signOut(): void;
   getSession(): Promise<Session | null>;
@@ -795,6 +796,7 @@ export function normalizeRecord<K extends Table>(
       amount: Math.trunc(Number(r.amount ?? 0)),
       ...(currency ? { currency } : {}),
       notes: r.notes ?? "",
+      ...(r.type === "transfer" ? { to_account_id: r.to_account_id || null } : {}),
       category_id: r.category_id || null,
       end_date: r.end_date || null,
     } as RecordTypes[K];

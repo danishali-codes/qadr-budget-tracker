@@ -1,3 +1,4 @@
+import { matchesRecurringTransfer } from "./recurring.ts";
 import type { QadrBackend } from "./backendTypes.ts";
 import { validateSavingsGoal, validateGoalContribution } from "./goals.ts";
 import {
@@ -88,7 +89,7 @@ const ACCOUNT_TYPES = new Set<AccountType>([
   "other",
 ]);
 const TX_KINDS = new Set<Kind>(["expense", "income", "transfer"]);
-const RECURRING_KINDS = new Set<RecurringKind>(["expense", "income"]);
+const RECURRING_KINDS = new Set<RecurringKind>(["expense", "income", "transfer"]);
 const RECURRING_FREQUENCIES = new Set<RecurringFrequency>([
   "daily",
   "weekly",
@@ -811,6 +812,19 @@ export function parseAndValidateBackup(rawText: string): {
         }
         recCurrency = normalizeCurrencyCode(raw.currency);
       }
+      let destination: string | undefined;
+      if (raw.type === "transfer") {
+        const source = accounts.find((a) => a.id === raw.account_id);
+        const receiving = accounts.find((a) => a.id === raw.to_account_id);
+        if (!source || !receiving || source.id === receiving.id ||
+            normalizeCurrencyCode(source.currency) !== normalizeCurrencyCode(receiving.currency) ||
+            (recCurrency && recCurrency !== normalizeCurrencyCode(source.currency)) ||
+            categoryId || raw.amount_type !== "fixed")
+          fail(`Recurring transfer "${name}" requires two different same-currency accounts and no category.`);
+        destination = receiving.id;
+      } else if (raw.to_account_id) {
+        fail(`Recurring schedule "${name}" cannot have a receiving account.`);
+      }
       const schedule: RecurringSchedule = {
         id,
         name,
@@ -819,6 +833,7 @@ export function parseAndValidateBackup(rawText: string): {
         ...(recCurrency ? { currency: recCurrency } : {}),
         amount_type: raw.amount_type as RecurringAmountType,
         account_id: raw.account_id,
+        ...(destination ? { to_account_id: destination } : {}),
         category_id: categoryId,
         frequency: raw.frequency as RecurringFrequency,
         start_date,
@@ -868,6 +883,8 @@ export function parseAndValidateBackup(rawText: string): {
         `Recurring occurrence #${i + 1} links a ${tx.type} transaction to a ${schedule.type} schedule.`,
       );
     }
+    if (schedule.type === "transfer" && !matchesRecurringTransfer(schedule, tx))
+      fail(`Recurring occurrence #${i + 1} does not match the scheduled transfer accounts.`);
     const schedDateKey = `${raw.recurring_id}|${occurrence_date}`;
     if (seenScheduleDate.has(schedDateKey)) {
       fail(
@@ -1106,13 +1123,14 @@ function categoryMatchKey(c: Pick<Category, "name">): string {
 function recurringMatchKey(
   r: Pick<
     RecurringSchedule,
-    "name" | "type" | "account_id" | "frequency" | "start_date"
+    "name" | "type" | "account_id" | "to_account_id" | "frequency" | "start_date"
   >,
 ): string {
   return JSON.stringify([
     r.name.trim().toLowerCase(),
     r.type,
     r.account_id,
+    r.to_account_id ?? null,
     r.frequency,
     r.start_date,
   ]);
@@ -1134,7 +1152,7 @@ function transactionFingerprint(t: Omit<Transaction, "id">): string {
   ]);
 }
 
-export type RestoreBackend = Pick<QadrBackend, "save" | "createMany"> &
+export type RestoreBackend = Pick<QadrBackend, "save" | "createMany" | "supportsRecurringTransfers"> &
   Partial<
     Pick<
       QadrBackend,
@@ -1201,6 +1219,12 @@ export async function executeRestore(params: {
   }
   if (!demo && !backend) {
     throw new Error("Please sign in.");
+  }
+  if (!demo && backup.data.recurring.some((s) => s.type === "transfer") &&
+      !(await backend?.supportsRecurringTransfers?.())) {
+    throw new BackupValidationError(
+      "This server does not support recurring transfers yet. No backup data was restored.",
+    );
   }
 
   const totalSteps =
@@ -1447,6 +1471,7 @@ export async function executeRestore(params: {
       ...(r.currency ? { currency: r.currency } : {}),
       amount_type: r.amount_type,
       account_id: accountIdMap.get(r.account_id) ?? r.account_id,
+      ...(r.to_account_id ? { to_account_id: accountIdMap.get(r.to_account_id) ?? r.to_account_id } : {}),
       category_id: r.category_id
         ? (categoryIdMap.get(r.category_id) ?? r.category_id)
         : null,

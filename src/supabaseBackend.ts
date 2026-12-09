@@ -1015,6 +1015,11 @@ export class SupabaseBackend implements QadrBackend {
     return this.rows<CsvPresetRecord>("csv_presets");
   }
 
+  async supportsRecurringTransfers(): Promise<boolean> {
+    const { error } = await this.client.from("qadr_recurring").select("to_account_id").limit(0);
+    return !error;
+  }
+
   async probeCollection(table: Table): Promise<boolean> {
     if (!this.session) throw new Error("Please sign in.");
     const { error, status } = await this.client

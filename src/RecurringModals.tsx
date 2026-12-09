@@ -3,6 +3,7 @@ import { translateText as uiText } from "./i18n";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDownLeft,
+  ArrowLeftRight,
   ArrowUpRight,
   Check,
   Link2,
@@ -36,6 +37,7 @@ import {
   MAX_RECURRING_DATE,
   MIN_RECURRING_DATE,
   buildConfirmTransaction,
+  matchesRecurringTransfer,
   validateOccurrenceConfirmation,
   validateRecurringSchedule,
 } from "./recurring.ts";
@@ -44,6 +46,7 @@ import { formatFullDate } from "./RecurringView";
 export function RecurringEditorModal({
   item,
   initialDraft,
+  allowTransfer = false,
   ledger,
   concealed,
   busy,
@@ -53,6 +56,7 @@ export function RecurringEditorModal({
 }: {
   item?: RecurringSchedule;
   initialDraft?: Partial<Omit<RecurringSchedule, "id">>;
+  allowTransfer?: boolean;
   ledger: Ledger;
   concealed: (v: number, currency?: string) => string;
   busy: boolean;
@@ -68,6 +72,8 @@ export function RecurringEditorModal({
   );
   const defaultAccountId =
     item?.account_id ?? initialDraft?.account_id ?? ledger.accounts[0]?.id ?? "";
+  const [accountId, setAccountId] = useState(defaultAccountId);
+  const sourceCurrency = accountCurrency(ledger.accounts.find((a) => a.id === accountId));
   const [scheduleCurrency, setScheduleCurrency] = useState<string>(() =>
     normalizeCurrencyCode(
       item?.currency ??
@@ -75,6 +81,7 @@ export function RecurringEditorModal({
         accountCurrency(ledger.accounts.find((a) => a.id === defaultAccountId)),
     ),
   );
+  const entryCurrency = kind === "transfer" ? sourceCurrency : scheduleCurrency;
   const [error, setError] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
 
@@ -103,11 +110,14 @@ export function RecurringEditorModal({
       const value: Omit<RecurringSchedule, "id"> = {
         name: s("name"),
         type: kind,
-        amount: parseCurrencyMinor(s("amount"), scheduleCurrency),
-        currency: scheduleCurrency,
-        amount_type: amountType,
+        amount: parseCurrencyMinor(s("amount"), entryCurrency),
+        currency: entryCurrency,
+        amount_type: kind === "transfer" ? "fixed" : amountType,
         account_id: s("account_id"),
-        category_id: s("category_id") || null,
+        ...(kind === "transfer" || item?.type === "transfer"
+          ? { to_account_id: kind === "transfer" ? s("to_account_id") || null : null }
+          : {}),
+        category_id: kind === "transfer" ? null : s("category_id") || null,
         frequency: s("frequency") as RecurringFrequency,
         start_date: s("start_date"),
         end_date: s("end_date") || null,
@@ -164,7 +174,7 @@ export function RecurringEditorModal({
           </div>
         )}
         <div className="type-switch">
-          {(["expense", "income"] as const).map((k) => (
+          {(["expense", "income", ...(allowTransfer || item?.type === "transfer" ? ["transfer"] : [])] as RecurringKind[]).map((k) => (
             <button
               type="button"
               key={k}
@@ -174,10 +184,12 @@ export function RecurringEditorModal({
             >
               {k === "expense" ? (
                 <ArrowUpRight size={16} />
-              ) : (
+              ) : k === "income" ? (
                 <ArrowDownLeft size={16} />
+              ) : (
+                <ArrowLeftRight size={16} />
               )}{" "}
-              {k}
+              {k === "transfer" ? uiText("Transfer") : k}
             </button>
           ))}
         </div>
@@ -201,25 +213,25 @@ export function RecurringEditorModal({
 
         <div className="form-row">
           <label>
-            {amountType === "variable"
+            {kind !== "transfer" && amountType === "variable"
               ? uiText("Expected amount")
               : uiText("Amount")}{" "}
-            <span className="muted">{scheduleCurrency}</span>
+            <span className="muted">{entryCurrency}</span>
             <input
               name="amount"
               required
               inputMode="decimal"
-              placeholder={formatCurrencyInput(0, scheduleCurrency)}
+              placeholder={formatCurrencyInput(0, entryCurrency)}
               defaultValue={
                 item
-                  ? formatCurrencyInput(item.amount, scheduleCurrency)
+                  ? formatCurrencyInput(item.amount, entryCurrency)
                   : initialDraft?.amount !== undefined
-                    ? formatCurrencyInput(initialDraft.amount, scheduleCurrency)
+                    ? formatCurrencyInput(initialDraft.amount, entryCurrency)
                     : ""
               }
             />
           </label>
-          <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+          {kind !== "transfer" && <><div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
             <span className="field-label">{uiText("Currency")}</span>
             <CurrencyPicker
               value={scheduleCurrency}
@@ -243,21 +255,18 @@ export function RecurringEditorModal({
                 {uiText("Variable (prompt when paid)")}
               </option>
             </select>
-          </label>
+          </label></>}
         </div>
 
         <div className="form-row">
           <label>
             {" "}
-            {uiText("Account")}{" "}
+            {uiText(kind === "transfer" ? "From account" : "Account")}{" "}
             <select
               name="account_id"
               required
-              defaultValue={
-                item?.account_id ??
-                initialDraft?.account_id ??
-                ledger.accounts[0]?.id
-              }
+              value={accountId}
+              onChange={(e) => setAccountId(e.target.value)}
             >
               <AccountOptions accounts={ledger.accounts} render={(a) => (
                 <option value={a.id} key={a.id}>
@@ -266,7 +275,17 @@ export function RecurringEditorModal({
               )} />
             </select>
           </label>
-          <label>
+          {kind === "transfer" ? (
+            <label>
+              {uiText("To account")}
+              <select name="to_account_id" required key={accountId}
+                defaultValue={item?.to_account_id ?? initialDraft?.to_account_id ?? ""}>
+                <option value="">{uiText("Choose account")}</option>
+                <AccountOptions accounts={ledger.accounts.filter((a) =>
+                  a.id !== accountId && accountCurrency(a) === sourceCurrency)} />
+              </select>
+            </label>
+          ) : <label>
             {" "}
             {uiText("Category")}{" "}
             <select
@@ -282,7 +301,7 @@ export function RecurringEditorModal({
                 </option>
               ))}
             </select>
-          </label>
+          </label>}
         </div>
 
         <div className="form-row">
@@ -461,7 +480,7 @@ export function ConfirmOccurrenceModal({
   ) => Promise<void>;
 }) {
   const [mode, setMode] = useState<"create" | "link">(
-    existingConfirmation ? "link" : "create",
+    existingConfirmation || schedule.type === "transfer" ? "link" : "create",
   );
   const [selectedTxId, setSelectedTxId] = useState(
     existingConfirmation?.transaction_id ?? "",
@@ -495,6 +514,7 @@ export function ConfirmOccurrenceModal({
     return ledger.transactions
       .filter((t) => {
         if (t.type !== schedule.type) return false;
+        if (schedule.type === "transfer" && !matchesRecurringTransfer(schedule, t)) return false;
         if (linkedIds.has(t.id)) return false;
         if (q) {
           const acc = accountById.get(t.account_id)?.name ?? "";
@@ -513,7 +533,7 @@ export function ConfirmOccurrenceModal({
   }, [
     ledger.transactions,
     accountById,
-    schedule.type,
+    schedule,
     linkedIds,
     linkSearch,
     occurrenceDate,
@@ -605,7 +625,7 @@ export function ConfirmOccurrenceModal({
 
       <form onSubmit={submit}>
         <div className="type-switch">
-          {!existingConfirmation && (
+          {!existingConfirmation && schedule.type !== "transfer" && (
             <button
               type="button"
               className={mode === "create" ? "selected" : ""}
@@ -759,7 +779,7 @@ export function ConfirmOccurrenceModal({
                       <strong
                         className={t.type === "income" ? "green-text" : ""}
                       >
-                        {t.type === "income" ? "+" : "−"}
+                        {t.type === "income" ? "+" : t.type === "expense" ? "−" : ""}
                         {money(t.amount)}
                       </strong>
                     </label>
@@ -769,8 +789,9 @@ export function ConfirmOccurrenceModal({
             ) : (
               <p className="form-hint">
                 {" "}
-                {uiText("No unlinked")} {schedule.type}{" "}
-                {uiText("transactions found.")}{" "}
+                {schedule.type === "transfer"
+                  ? uiText("Record the transfer in Activity, then link it here.")
+                  : <>{uiText("No unlinked")} {schedule.type}{" "}{uiText("transactions found.")}</>}{" "}
               </p>
             )}
             <p className="form-hint">

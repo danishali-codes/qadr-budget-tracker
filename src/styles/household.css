@@ -139,22 +139,38 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: var(--sl-space-2);
+  min-block-size: 46px;
   font-size: 13px;
-  padding: 6px 8px;
+  padding-inline: var(--sl-space-2);
   border-radius: 8px;
   background: var(--surface, #fff);
   border: 1px solid var(--line);
+}
+
+label.household-share-item,
+.household-share-item > label {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--sl-space-2);
+  margin: 0;
   cursor: pointer;
 }
 
-.household-share-item label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  cursor: pointer;
+.household-share-item > label {
+  min-block-size: 44px;
+  min-inline-size: 0;
   flex: 1;
+}
+
+.household-share-item > label > span,
+label.household-share-item > span {
+  overflow-wrap: anywhere;
+}
+
+.household-share-item > button {
+  min-block-size: 44px;
 }
 
 .shared-badge {
@@ -215,8 +231,16 @@
 .household-role-select {
   font-size: 12px;
   padding-block: 2px;
-  padding-inline: var(--sl-space-2, 8px);
+  padding-inline-start: var(--sl-space-2, 8px);
   min-height: 28px;
+}
+
+@media (max-width: 780px), (pointer: coarse) {
+  .household-role-select {
+    min-block-size: 44px;
+    max-inline-size: 100%;
+    font-size: 16px;
+  }
 }
 
 .household-invite-expiry {
@@ -318,6 +342,10 @@
   .household-page .household-section-label {
     display: none;
   }
+}
+
+.household-page > .panel-body {
+  padding-block-start: var(--panel-inset);
 }
 
 .household-page .household-settings {

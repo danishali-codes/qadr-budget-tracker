@@ -407,6 +407,8 @@ export function useRecurringActions({
     tx: Omit<Transaction, "id">,
   ) {
     if (busy) throw new Error("Another operation is running.");
+    if (schedule.type === "transfer")
+      throw new Error("Record the transfer in Activity, then link it here.");
     validateTransaction(tx, ledger);
     validateOccurrenceConfirmation(
       {

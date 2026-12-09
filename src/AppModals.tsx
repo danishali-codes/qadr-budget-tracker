@@ -311,6 +311,18 @@ export function AppModals({
 }) {
   const [savedGroup, setSavedGroup] = useState<{ items: UnparsedSmsItem[]; link: SmsAccountLink } | null>(null);
   useEffect(() => { if (!smsAutoCaptureOpen) setSavedGroup(null); }, [smsAutoCaptureOpen]);
+  const [transferScheduleOwner, setTransferScheduleOwner] = useState<string>();
+  const checkingTransferSchedules = Boolean(recurringModal?.open);
+  const sessionId = session?.user.id;
+  useEffect(() => {
+    if (demo || !sessionId || !checkingTransferSchedules || !backend?.supportsRecurringTransfers) return;
+    let canceled = false;
+    void backend.supportsRecurringTransfers().then(
+      (supported) => { if (!canceled) setTransferScheduleOwner(supported ? sessionId : undefined); },
+      () => { if (!canceled) setTransferScheduleOwner(undefined); },
+    );
+    return () => { canceled = true; };
+  }, [demo, sessionId, checkingTransferSchedules]);
   return (
     <>
       {settingsOpen && (
@@ -612,6 +624,7 @@ export function AppModals({
         <RecurringEditorModal
           item={recurringModal.item}
           initialDraft={recurringModal.initialDraft}
+          allowTransfer={demo || Boolean(sessionId && sessionId === transferScheduleOwner)}
           ledger={ledger}
           concealed={concealed}
           busy={busy}

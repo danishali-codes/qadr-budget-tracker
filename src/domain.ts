@@ -15,7 +15,7 @@ export type { FxSource, FxStatus } from "./currency.ts";
 export type AccountType =
   "current" | "savings" | "credit_card" | "cash" | "other";
 export type Kind = "expense" | "income" | "transfer";
-export type RecurringKind = "expense" | "income";
+export type RecurringKind = Kind;
 export type RecurringFrequency =
   "daily" | "weekly" | "monthly" | "quarterly" | "yearly";
 export type RecurringAmountType = "fixed" | "variable";
@@ -153,6 +153,8 @@ export interface RecurringSchedule {
   currency?: string;
   amount_type: RecurringAmountType;
   account_id: string;
+  /** Receiving account for a transfer schedule. */
+  to_account_id?: string | null;
   category_id: string | null;
   frequency: RecurringFrequency;
   start_date: string;

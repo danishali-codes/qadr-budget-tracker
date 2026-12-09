@@ -244,6 +244,7 @@ export interface QadrBackend {
   readonly mfaMethod: MfaMethod;
   readonly url: string;
   supportsRecurringTransfers?(): Promise<boolean>;
+  supportsAccountLoanClassification?(): Promise<boolean>;
   subscribe(listener: (session: Session | null) => void): () => void;
   signOut(): void;
   getSession(): Promise<Session | null>;

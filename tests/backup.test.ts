@@ -442,3 +442,33 @@ test("backup round-trips loan classification without changing history or trackin
   assert.deepEqual(parsed.data.transactions.map(({ id, account_id, to_account_id }) => [id, account_id, to_account_id]),
     ledger.transactions.map(({ id, account_id, to_account_id }) => [id, account_id, to_account_id]));
 });
+
+test("restore fails before any writes for loans on old servers or mismatched accounts", async () => {
+  const source = sampleLedger();
+  const original = source.accounts[0];
+  source.accounts.push(...Array.from({ length: IMPORT_BATCH_SIZE + 1 }, (_, i) => ({
+    ...original, id: `ordinary-${i}`, name: `Ordinary ${i}`,
+  })));
+  source.accounts.push({ ...original, id: "loan-backup", name: "Car loan", is_loan: true });
+  const backup = createBackup(source);
+  let writes = 0;
+  const backend: RestoreBackend = {
+    async save() { writes++; throw new Error("Unexpected save"); },
+    async createMany() { writes++; throw new Error("Unexpected create"); },
+  };
+  const params = {
+    backup,
+    mode: "merge" as const,
+    existingPresets: [],
+    presetStore: { async save() { writes++; return { presets: [], replaced: false }; } },
+    demo: false,
+    demoId: () => "unused",
+  };
+  await assert.rejects(executeRestore({ ...params, backend, existingLedger: emptyLedger }), /does not support loan classification/);
+  await assert.rejects(executeRestore({
+    ...params,
+    backend: { ...backend, async supportsAccountLoanClassification() { return true; } },
+    existingLedger: { ...emptyLedger, accounts: [{ ...original, id: "present", name: "Car loan" }] },
+  }), /matches an account that is not classified as a loan/);
+  assert.equal(writes, 0);
+});

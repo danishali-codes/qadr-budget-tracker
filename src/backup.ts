@@ -1152,7 +1152,7 @@ function transactionFingerprint(t: Omit<Transaction, "id">): string {
   ]);
 }
 
-export type RestoreBackend = Pick<QadrBackend, "save" | "createMany" | "supportsRecurringTransfers"> &
+export type RestoreBackend = Pick<QadrBackend, "save" | "createMany" | "supportsRecurringTransfers" | "supportsAccountLoanClassification"> &
   Partial<
     Pick<
       QadrBackend,
@@ -1227,6 +1227,13 @@ export async function executeRestore(params: {
     );
   }
 
+  if (!demo && backup.data.accounts.some((account) => account.is_loan === true) &&
+      !(await backend?.supportsAccountLoanClassification?.())) {
+    throw new BackupValidationError(
+      "This server does not support loan classification yet. No backup data was restored.",
+    );
+  }
+
   const totalSteps =
     backup.data.accounts.length +
     backup.data.categories.length +
@@ -1252,18 +1259,23 @@ export async function executeRestore(params: {
 
   const accountIdMap = new Map<string, string>();
   const existingAccountsByKey = new Map(
-    existingLedger.accounts.map((a) => [accountMatchKey(a), a.id]),
+    existingLedger.accounts.map((a) => [accountMatchKey(a), a]),
   );
   const accountsToCreate: { oldId: string; value: Omit<Account, "id"> }[] = [];
   let accountsSkipped = 0;
 
   for (const a of backup.data.accounts) {
-    const existingId =
+    const existing =
       mode === "merge"
         ? existingAccountsByKey.get(accountMatchKey(a))
         : undefined;
-    if (existingId) {
-      accountIdMap.set(a.id, existingId);
+    if (existing) {
+      if (a.is_loan === true && existing.is_loan !== true) {
+        throw new BackupValidationError(
+          `The loan "${a.name}" matches an account that is not classified as a loan. Check the account or rename it before restoring.`,
+        );
+      }
+      accountIdMap.set(a.id, existing.id);
       accountsSkipped++;
     } else {
       const { id: oldId, ...value } = a;

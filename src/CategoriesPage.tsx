@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { translateText as uiText, useLocale } from "./i18n";
 import {
   GripVertical,
@@ -9,19 +10,25 @@ import {
   Trash2,
   Wand2,
 } from "lucide-react";
-import type { Category } from "./domain";
+import { errorMessage, plural, type Category, type Ledger } from "./domain";
 import { standardItemMenu, stepMoves, useItemActions } from "./itemActions";
 import { itemMenuProps } from "./ui/ItemMenu";
 import { reorderHandleProps, reorderRowProps } from "./ui/reorder";
-import { plural, type Ledger } from "./domain";
 import type { EditorModalState } from "./EditorModal";
 import { Empty } from "./TransactionList";
+import { isHouseholdScope, type LedgerScope, type ScopeHousehold } from "./scope";
+import type { OwnedHouseholdData } from "./householdWorkspaces";
 
 export function CategoriesPage({
   ledger,
   visibleCategories = ledger.categories,
   showScopeGroups = false,
   canAdd = true,
+  scope = "all",
+  households = [],
+  ownedByHome = {},
+  onSaveOwnedCategory,
+  ownedCreateSignal = 0,
   density,
   busy,
   categoryCounts,
@@ -38,6 +45,11 @@ export function CategoriesPage({
   visibleCategories?: Category[];
   showScopeGroups?: boolean;
   canAdd?: boolean;
+  scope?: LedgerScope;
+  households?: ScopeHousehold[];
+  ownedByHome?: Record<string, OwnedHouseholdData>;
+  onSaveOwnedCategory?: (householdId: string, name: string, id?: string) => Promise<void>;
+  ownedCreateSignal?: number;
   density: "compact" | "relaxed";
   busy: boolean;
   categoryCounts: Map<string, number>;
@@ -52,6 +64,33 @@ export function CategoriesPage({
 }) {
   const { t } = useLocale();
   const actions = useItemActions();
+  const [ownedTarget, setOwnedTarget] = useState<{
+    householdId: string;
+    category: Category | "new";
+  } | null>(null);
+  const [ownedSaving, setOwnedSaving] = useState(false);
+  const [ownedError, setOwnedError] = useState("");
+  const inHouseholdWorkspace = isHouseholdScope(scope);
+  const activeHomeOwned = inHouseholdWorkspace ? ownedByHome[scope] : undefined;
+  const showActiveHomeOwned =
+    inHouseholdWorkspace &&
+    Boolean(activeHomeOwned?.enabled || activeHomeOwned?.categories.length);
+  const canWriteActiveHomeOwned = Boolean(
+    inHouseholdWorkspace &&
+      activeHomeOwned?.enabled &&
+      activeHomeOwned?.can_write &&
+      onSaveOwnedCategory,
+  );
+  useEffect(() => {
+    setOwnedTarget(null);
+    setOwnedError("");
+  }, [scope]);
+  useEffect(() => {
+    if (ownedCreateSignal > 0 && inHouseholdWorkspace && canWriteActiveHomeOwned) {
+      setOwnedTarget({ householdId: scope, category: "new" });
+      setOwnedError("");
+    }
+  }, [ownedCreateSignal, inHouseholdWorkspace, canWriteActiveHomeOwned, scope]);
   const selected = visibleCategories.filter((c) => selectedCategories.has(c.id));
   const rowProps = (c: Category, index: number, list: Category[], group: string) => ({
     ...reorderRowProps(c.id, group),
@@ -199,14 +238,190 @@ export function CategoriesPage({
           </button>}
         </div>
       );
-  const groups = showScopeGroups
+  const ownedSections = households.flatMap((home) => {
+    if (inHouseholdWorkspace && scope !== home.id) return [];
+    if (scope === "me") return [];
+    const data = ownedByHome[home.id];
+    if (!data?.enabled && !data?.categories.length) return [];
+    return [{ home, data }];
+  });
+
+  const renderOwnedSection = (home: ScopeHousehold, data: OwnedHouseholdData) => {
+    const canWrite = Boolean(data.enabled && data.can_write && onSaveOwnedCategory);
+    const sectionLabel = inHouseholdWorkspace
+      ? uiText("Owned by this household")
+      : `${home.name} · ${uiText("Owned by this household")}`;
+    const editingThisHome = ownedTarget?.householdId === home.id ? ownedTarget.category : null;
+    return (
+      <section key={`owned-${home.id}`} aria-label={sectionLabel}>
+        <div className="accounts-section-head">
+          <h2>{sectionLabel}</h2>
+          <span className="muted">
+            {uiText("Categories belonging to this household workspace")}
+          </span>
+        </div>
+        <div className="panel">
+          <div className="panel-body">
+            <div className="household-list">
+              {canWrite && (
+                <div className="household-card-actions">
+                  <button
+                    type="button"
+                    className="secondary"
+                    disabled={busy || ownedSaving}
+                    onClick={() => {
+                      setOwnedTarget({ householdId: home.id, category: "new" });
+                      setOwnedError("");
+                    }}
+                  >
+                    <Plus size={15} /> {uiText("Add household category")}
+                  </button>
+                </div>
+              )}
+              {!data.enabled && data.categories.length > 0 && (
+                <p className="muted small">
+                  {uiText("Household category editing is currently paused. Existing categories remain read-only.")}
+                </p>
+              )}
+              {data.enabled && !canWrite && (
+                <p className="muted small">
+                  {uiText("Only household owners and editors can create or rename household categories.")}
+                </p>
+              )}
+              {data.categories.length === 0 ? (
+                <p className="muted small">
+                  {uiText("No household categories yet. Create one to track shared spending separately from your personal categories.")}
+                </p>
+              ) : (
+                data.categories.map((category) => (
+                  <div className="household-share-item" key={category.id}>
+                    <span>
+                      <b>{category.name}</b>{" "}
+                      <span className="shared-badge">
+                        {uiText("Owned by this household")}
+                      </span>
+                    </span>
+                    <div className="household-member-actions">
+                      <span className="muted small">
+                        {plural(categoryCounts.get(category.id) ?? 0, "transaction")}
+                      </span>
+                      {canWrite && (
+                        <button
+                          type="button"
+                          className="text-button"
+                          disabled={busy || ownedSaving}
+                          aria-label={`${uiText("Rename household category")}: ${category.name}`}
+                          onClick={() => {
+                            setOwnedTarget({ householdId: home.id, category });
+                            setOwnedError("");
+                          }}
+                        >
+                          {uiText("Rename")}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))
+              )}
+              {canWrite && editingThisHome && (
+                <form
+                  key={editingThisHome === "new" ? "new" : editingThisHome.id}
+                  className="household-leave-panel"
+                  onSubmit={async (event) => {
+                    event.preventDefault();
+                    const field = new FormData(event.currentTarget).get("name");
+                    const name = String(field ?? "").trim().normalize("NFC");
+                    const id = editingThisHome === "new" ? undefined : editingThisHome.id;
+                    if (!name || name.length > 80) {
+                      setOwnedError(uiText("Enter a category name up to 80 characters."));
+                      return;
+                    }
+                    if (
+                      data.categories.some(
+                        (c) =>
+                          c.id !== id &&
+                          c.name.trim().normalize("NFC").toLowerCase() === name.toLowerCase(),
+                      )
+                    ) {
+                      setOwnedError(uiText("A category in this household already has that name."));
+                      return;
+                    }
+                    setOwnedSaving(true);
+                    setOwnedError("");
+                    try {
+                      await onSaveOwnedCategory!(home.id, name, id);
+                      setOwnedTarget(null);
+                    } catch (err) {
+                      setOwnedError(errorMessage(err));
+                    } finally {
+                      setOwnedSaving(false);
+                    }
+                  }}
+                >
+                  <label>
+                    {uiText("Category name")}{" "}
+                    <input
+                      name="name"
+                      autoFocus
+                      maxLength={80}
+                      required
+                      defaultValue={editingThisHome === "new" ? "" : editingThisHome.name}
+                    />
+                  </label>
+                  {ownedError && (
+                    <p className="error-text small" role="alert">
+                      {ownedError}
+                    </p>
+                  )}
+                  <div className="household-card-actions">
+                    <button
+                      type="submit"
+                      className="primary"
+                      disabled={busy || ownedSaving}
+                    >
+                      {uiText("Save category")}
+                    </button>
+                    <button
+                      type="button"
+                      className="secondary"
+                      disabled={ownedSaving}
+                      onClick={() => {
+                        setOwnedTarget(null);
+                        setOwnedError("");
+                      }}
+                    >
+                      {uiText("Cancel")}
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
+          </div>
+        </div>
+      </section>
+    );
+  };
+
+  const groups = inHouseholdWorkspace
     ? [
-        { id: "personal", label: uiText("Personal categories"), list: visibleCategories.filter((c) => !c.household_id) },
-        { id: "shared", label: uiText("Shared categories"), list: visibleCategories.filter((c) => !!c.household_id) },
+        {
+          id: "shared",
+          label: showActiveHomeOwned
+            ? uiText("Shared from a personal workspace")
+            : undefined,
+          list: visibleCategories,
+        },
       ]
-    : [{ id: "categories", label: undefined, list: visibleCategories }];
+    : showScopeGroups
+      ? [
+          { id: "personal", label: uiText("Personal categories"), list: visibleCategories.filter((c) => !c.household_id) },
+          { id: "shared", label: uiText("Shared categories"), list: visibleCategories.filter((c) => !!c.household_id) },
+        ]
+      : [{ id: "categories", label: undefined, list: visibleCategories }];
+
   return (
     <>
+      {inHouseholdWorkspace && ownedSections.map(({ home, data }) => renderOwnedSection(home, data))}
       {(onOpenRules || onOpenRecommendedCategories || onBulkAdd) && (
         <div className="panel bulk-toolbar category-toolbar">
           <span className="muted small">
@@ -312,7 +527,8 @@ export function CategoriesPage({
           {renderList(list, id, canAdd && id !== "shared")}
         </section>
       ))}
-      {!visibleCategories.length && (
+      {!inHouseholdWorkspace && ownedSections.map(({ home, data }) => renderOwnedSection(home, data))}
+      {!visibleCategories.length && !ownedSections.length && (
         <div className="panel">
           <div className="panel-body">
             <Empty

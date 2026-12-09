@@ -43,7 +43,10 @@ import { useDensity } from "./density";
 import { MfaRequiredError } from "./backend";
 import { Auth, type PendingMfaChallenge } from "./Auth";
 import { isPublicWebEntry, WebLanding } from "./WebLanding";
-import { type EditorModalState } from "./EditorModal";
+import {
+  type AttributedPersonalExpenseSave,
+  type EditorModalState,
+} from "./EditorModal";
 import { budgetLedger } from "./offBudget";
 import {
   SCOPE_STORAGE_KEY,
@@ -55,6 +58,15 @@ import {
   type LedgerScope,
   type ScopeHousehold,
 } from "./scope";
+import {
+  applyPersonalSpendingExclusion,
+  findOwnedCategory,
+  householdExpenseToVirtualTransaction,
+  mergeDisplayCategories,
+  openHouseholdExpensesInRange,
+  virtualHouseholdExpenseAccount,
+  type OwnedHouseholdData,
+} from "./householdWorkspaces";
 import { OverviewPage, type SpendingItem } from "./OverviewPage";
 import { AccountsPage } from "./AccountsPage";
 import { CategoriesPage } from "./CategoriesPage";
@@ -149,6 +161,7 @@ import {
   type Budget,
   type Category,
   type GoalContribution,
+  type HouseholdExpense,
   type HouseholdRole,
   type Ledger,
   type SavingsGoal,
@@ -280,6 +293,15 @@ function App() {
   // Households you belong to, for the Me / Home / Everything switch.
   const [scopeHouseholds, setScopeHouseholds] = useState<ScopeHousehold[]>([]);
   const [scopeChoice, setScopeChoice] = useState<string | null>(null);
+  const [ownedByHome, setOwnedByHome] = useState<
+    Record<string, OwnedHouseholdData>
+  >({});
+  const [sharedExpenses, setSharedExpenses] = useState<HouseholdExpense[]>([]);
+  const [attributionFilter, setAttributionFilter] = useState<
+    "all" | "personal" | "household"
+  >("all");
+  const [ownedCategoryCreateSignal, setOwnedCategoryCreateSignal] = useState(0);
+  const [ownedBudgetCreateSignal, setOwnedBudgetCreateSignal] = useState(0);
   const [onboardingState, setOnboardingState] = useState<OnboardingState>(() =>
     createInitialOnboardingState(),
   );
@@ -630,6 +652,9 @@ function App() {
         setWorkspaceLoadFailure(null);
         setLoading(false);
         setLedger(emptyLedger);
+        setOwnedByHome({});
+        setSharedExpenses([]);
+        setAttributionFilter("all");
         setLocked(false);
         setLockConfig(null);
       }
@@ -729,7 +754,7 @@ function App() {
         }
         setHouseholdRole(resolvedRole);
         setScopeChoice(null);
-        setScopeHouseholds(
+        const nextScopeHouseholds: ScopeHousehold[] =
           hhRes && hhRes.supported
             ? hhRes.households
                 .filter(
@@ -742,9 +767,9 @@ function App() {
                     ) !== null,
                 )
                 .map((h) => ({ id: h.id, name: h.name }))
-            : [],
-        );
-        setAccountHomes(
+            : [];
+        setScopeHouseholds(nextScopeHouseholds);
+        const nextAccountHomes =
           hhRes && hhRes.supported
             ? hhRes.households
                 .filter((h) =>
@@ -758,8 +783,47 @@ function App() {
                   ),
                 )
                 .map((h) => ({ id: h.id, name: h.name }))
-            : [],
-        );
+            : [];
+        setAccountHomes(nextAccountHomes);
+
+        const sharedRes =
+          typeof backend.loadSharedExpenses === "function" &&
+          nextScopeHouseholds.length > 0
+            ? await backend
+                .loadSharedExpenses()
+                .catch(() => ({ expenses: [], settlements: [], supported: false }))
+            : { expenses: [], settlements: [], supported: false };
+        if (current !== generation.current) return;
+        const legacyCatIds = new Set(data.categories.map((c) => c.id));
+        const homesToLoadOwned = new Set(nextAccountHomes.map((h) => h.id));
+        if (sharedRes.supported) {
+          for (const exp of sharedRes.expenses) {
+            if (exp.category_id && !legacyCatIds.has(exp.category_id)) {
+              homesToLoadOwned.add(exp.household_id);
+            }
+          }
+        }
+        const ownedEntries =
+          typeof backend.loadOwnedCategories === "function" &&
+          homesToLoadOwned.size > 0
+            ? await Promise.all(
+                [...homesToLoadOwned].map(async (homeId) => {
+                  try {
+                    const owned = await backend!.loadOwnedCategories!(homeId);
+                    return [homeId, owned] as const;
+                  } catch {
+                    return [homeId, null] as const;
+                  }
+                }),
+              )
+            : ([] as Array<readonly [string, OwnedHouseholdData | null]>);
+        if (current !== generation.current) return;
+        const nextOwnedByHome: Record<string, OwnedHouseholdData> = {};
+        for (const [hid, owned] of ownedEntries) {
+          if (owned) nextOwnedByHome[hid] = owned;
+        }
+        setOwnedByHome(nextOwnedByHome);
+        setSharedExpenses(sharedRes.supported ? sharedRes.expenses : []);
 
         const localOnboarding = loadLocalOnboarding(appStorage, session.user.id);
         const init = initializeOnboardingForUser({
@@ -801,9 +865,299 @@ function App() {
       if (current === generation.current) setLoading(false);
     }
   }
+  async function refreshSharedExpenses() {
+    if (demo || !backend?.loadSharedExpenses || !session) return;
+    const current = generation.current;
+    try {
+      const res = await backend.loadSharedExpenses();
+      if (current === generation.current) {
+        setSharedExpenses(res.supported ? res.expenses : []);
+      }
+    } catch {
+      // Keep existing shared expenses snapshot if refresh fails transiently.
+    }
+  }
+  async function handleSaveOwnedCategory(
+    householdId: string,
+    name: string,
+    id?: string,
+  ): Promise<void> {
+    if (demo || !online || !session || !backend?.saveOwnedCategory) {
+      throw new Error("Sign in and reconnect to save household categories.");
+    }
+    const saved = await backend.saveOwnedCategory(householdId, name, id);
+    setOwnedByHome((prev) => {
+      const cur = prev[householdId] ?? {
+        enabled: true,
+        can_write: true,
+        can_assign_expenses: true,
+        can_attribute_personal_expenses: true,
+        categories: [],
+      };
+      const categories = id
+        ? cur.categories.map((c) => (c.id === saved.id ? saved : c))
+        : [...cur.categories, saved];
+      return { ...prev, [householdId]: { ...cur, categories } };
+    });
+  }
+  async function handleSaveAttributedExpense(
+    input: AttributedPersonalExpenseSave,
+  ) {
+    if (!demo && !online) {
+      throw new Error("You're offline. Reconnect to save changes.");
+    }
+    if (busy) throw new Error("Another operation is running.");
+    if (demo || !backend || !session) {
+      throw new Error("Please sign in.");
+    }
+    const targetAccount = ledgerRef.current.accounts.find(
+      (a) => a.id === input.accountId,
+    );
+    if (!targetAccount) throw new Error("Choose an account.");
+    setBusy(true);
+    const current = generation.current;
+    try {
+      const baseFields: Record<string, unknown> = {
+        type: "expense",
+        amount: input.amount,
+        account_id: input.accountId,
+        to_account_id: null,
+        date: input.date,
+        payee: input.payee,
+        notes: input.notes,
+        tags: input.tags,
+        splits: [],
+        ...(input.originalAmount !== undefined
+          ? { original_amount: input.originalAmount }
+          : {}),
+        ...(input.originalCurrency !== undefined
+          ? { original_currency: input.originalCurrency }
+          : {}),
+        ...(input.fxRate !== undefined ? { fx_rate: input.fxRate } : {}),
+        ...(input.fxRateDate !== undefined
+          ? { fx_rate_date: input.fxRateDate }
+          : {}),
+        ...(input.fxSource !== undefined ? { fx_source: input.fxSource } : {}),
+        ...(input.fxStatus !== undefined ? { fx_status: input.fxStatus } : {}),
+      };
+      let savedTx: Transaction;
+
+      if (targetAccount.household_owned && targetAccount.household_id) {
+        if (!backend.assignOwnedExpenseCategory) {
+          throw new Error("Household category assignment is not supported on this backend.");
+        }
+        const homeId = targetAccount.household_id;
+        if (!input.existing) {
+          const created = await backend.saveTransactionWithReceipt(
+            { ...baseFields, category_id: null },
+            undefined,
+            input.receiptFile ?? null,
+            false,
+          );
+          savedTx = input.categoryId
+            ? await backend.assignOwnedExpenseCategory(
+                homeId,
+                created.id,
+                input.categoryId,
+              )
+            : created;
+        } else {
+          const prevOwned = findOwnedCategory(
+            input.existing.category_id,
+            ownedByHome,
+            ledgerRef.current.categories,
+          );
+          if (prevOwned && !input.householdId) {
+            await backend.assignOwnedExpenseCategory(
+              homeId,
+              input.existing.id,
+              null,
+            );
+            savedTx = await backend.saveTransactionWithReceipt(
+              { ...baseFields, category_id: input.categoryId },
+              input.existing.id,
+              input.receiptFile ?? null,
+              Boolean(input.removeReceipt),
+            );
+          } else {
+            savedTx = await backend.saveTransactionWithReceipt(
+              { ...baseFields, category_id: input.existing.category_id },
+              input.existing.id,
+              input.receiptFile ?? null,
+              Boolean(input.removeReceipt),
+            );
+            if (input.categoryId !== input.existing.category_id) {
+              savedTx = await backend.assignOwnedExpenseCategory(
+                homeId,
+                savedTx.id,
+                input.categoryId,
+              );
+            }
+          }
+        }
+      } else {
+        if (!input.existing) {
+          if (
+            !input.householdId ||
+            !input.categoryId ||
+            !backend.createPersonalAttributedExpense
+          ) {
+            throw new Error(
+              "Personal-card household attribution requires the latest backend migration.",
+            );
+          }
+          savedTx = await backend.createPersonalAttributedExpense({
+            householdId: input.householdId,
+            categoryId: input.categoryId,
+            accountId: input.accountId,
+            amount: input.amount,
+            date: input.date,
+            payee: input.payee,
+            notes: input.notes,
+            shareAmount: input.shareAmount ?? input.amount,
+            originalAmount: input.originalAmount,
+            originalCurrency: input.originalCurrency,
+            fxRate: input.fxRate,
+            fxRateDate: input.fxRateDate,
+            fxSource: input.fxSource,
+            fxStatus: input.fxStatus,
+          });
+          if (input.tags.length > 0 || input.receiptFile) {
+            savedTx = await backend.saveTransactionWithReceipt(
+              input.tags.length > 0 ? { tags: input.tags } : {},
+              savedTx.id,
+              input.receiptFile ?? null,
+              false,
+            );
+          }
+        } else {
+          if (!backend.attributePersonalExpense) {
+            throw new Error(
+              "Personal-card household attribution requires the latest backend migration.",
+            );
+          }
+          const existing = input.existing;
+          const nonAttrChanged =
+            existing.amount !== input.amount ||
+            existing.date !== input.date ||
+            (existing.payee ?? "") !== input.payee ||
+            (existing.notes ?? "") !== input.notes ||
+            JSON.stringify(existing.tags ?? []) !== JSON.stringify(input.tags) ||
+            Boolean(input.receiptFile) ||
+            Boolean(input.removeReceipt) ||
+            existing.original_amount !== input.originalAmount ||
+            existing.original_currency !== input.originalCurrency;
+
+          if (!input.householdId) {
+            // Removing household attribution back to personal workspace.
+            savedTx = await backend.attributePersonalExpense(
+              existing.id,
+              null,
+              input.categoryId,
+              null,
+            );
+            if (nonAttrChanged) {
+              savedTx = await backend.saveTransactionWithReceipt(
+                { ...baseFields, category_id: input.categoryId },
+                existing.id,
+                input.receiptFile ?? null,
+                Boolean(input.removeReceipt),
+              );
+            }
+          } else {
+            // Adding, updating, or reclassifying household attribution.
+            const targetShare = input.shareAmount ?? input.amount;
+            let working = existing;
+            if (
+              working.share_household_id &&
+              working.share_amount != null &&
+              input.amount < working.share_amount
+            ) {
+              working = await backend.attributePersonalExpense(
+                working.id,
+                working.share_household_id,
+                working.category_id,
+                input.amount,
+              );
+            }
+            if (nonAttrChanged) {
+              working = await backend.saveTransactionWithReceipt(
+                {
+                  ...baseFields,
+                  category_id: working.category_id,
+                  share_household_id: working.share_household_id ?? null,
+                  share_amount: working.share_amount ?? null,
+                  share_opt_out: Boolean(working.share_opt_out),
+                },
+                working.id,
+                input.receiptFile ?? null,
+                Boolean(input.removeReceipt),
+              );
+            }
+            if (
+              working.share_household_id !== input.householdId ||
+              working.category_id !== input.categoryId ||
+              (working.share_amount ?? working.amount) !== targetShare
+            ) {
+              working = await backend.attributePersonalExpense(
+                working.id,
+                input.householdId,
+                input.categoryId,
+                targetShare,
+              );
+            }
+            savedTx = working;
+          }
+        }
+      }
+
+      if (current !== generation.current) return;
+      mergeRecords("transactions", [savedTx]);
+      await refreshSharedExpenses();
+      setModal(null);
+    } finally {
+      setBusy(false);
+    }
+  }
   useEffect(() => {
     if (session && !demo) void load();
   }, [session?.user.id, demo]);
+  useEffect(() => {
+    if (
+      demo ||
+      !session ||
+      !backend?.loadOwnedCategories ||
+      page !== "Categories" ||
+      scopeHouseholds.length === 0
+    ) {
+      return;
+    }
+    const missing = scopeHouseholds.filter((h) => !(h.id in ownedByHome));
+    if (!missing.length) return;
+    let active = true;
+    void Promise.all(
+      missing.map(async (home) => {
+        try {
+          const owned = await backend!.loadOwnedCategories!(home.id);
+          return [home.id, owned] as const;
+        } catch {
+          return [home.id, null] as const;
+        }
+      }),
+    ).then((entries) => {
+      if (!active) return;
+      setOwnedByHome((prev) => {
+        const next = { ...prev };
+        for (const [hid, owned] of entries) {
+          if (owned) next[hid] = owned;
+        }
+        return next;
+      });
+    });
+    return () => {
+      active = false;
+    };
+  }, [demo, session?.user.id, page, scopeHouseholds, ownedByHome]);
   const [schemaStatus, setSchemaStatus] = useState<SchemaStatus | null>(null);
   const [schemaDismissed, setSchemaDismissed] = useState(false);
   useEffect(() => {
@@ -824,6 +1178,9 @@ function App() {
   function startDemo() {
     setDemo(true);
     setHouseholdRole(null);
+    setOwnedByHome({});
+    setSharedExpenses([]);
+    setAttributionFilter("all");
     setExistingUserBannerPending(false);
     if (demoNewOnboarding) {
       const saved =
@@ -949,7 +1306,12 @@ function App() {
               receiptFile,
               removeReceipt,
             );
-            if (stillOwner()) mergeRecords("transactions", [record]);
+            if (stillOwner()) {
+              mergeRecords("transactions", [record]);
+              if (record.share_household_id || original?.share_household_id) {
+                void refreshSharedExpenses();
+              }
+            }
           },
         });
       } else {
@@ -1772,6 +2134,9 @@ function App() {
         if (current !== generation.current) return;
         setLedger(applyRemoval);
         setSelected((old) => new Set([...old].filter((value) => value !== id)));
+        if (table === "transactions" && scopeHouseholds.length > 0) {
+          void refreshSharedExpenses();
+        }
       }
     } catch (e) {
       setError(errorMessage(e));
@@ -2025,15 +2390,31 @@ function App() {
     () => scopeLedger(ledger, scope, scopeUserId),
     [ledger, scope, scopeUserId],
   );
+  const displayCategories = useMemo(
+    () => mergeDisplayCategories(ledger.categories, ownedByHome),
+    [ledger.categories, ownedByHome],
+  );
+  const ownedCategoryIds = useMemo(
+    () =>
+      new Set(
+        Object.values(ownedByHome).flatMap((d) =>
+          d.categories.map((c) => c.id),
+        ),
+      ),
+    [ownedByHome],
+  );
   // Transactions touching an in-scope account (null: no filter). Lists use it
   // as a row filter so running balances still come from the full ledger.
-  const scopedRows = useMemo(
-    () =>
-      scope === "all"
-        ? null
-        : new Set(transactionsInScope(ledger, scope, scopeUserId)),
-    [ledger, scope, scopeUserId],
-  );
+  const scopedRows = useMemo(() => {
+    if (scope === "all") return null;
+    const rows = new Set(transactionsInScope(ledger, scope, scopeUserId));
+    if (isHouseholdScope(scope)) {
+      for (const tx of ledger.transactions) {
+        if (tx.share_household_id === scope) rows.add(tx);
+      }
+    }
+    return rows;
+  }, [ledger, scope, scopeUserId]);
   const scopedMonthly = useMemo(
     () => (scopedRows ? monthly.filter((t) => scopedRows.has(t)) : monthly),
     [scopedRows, monthly],
@@ -2051,6 +2432,52 @@ function App() {
     const kept = new Set(statsLedger.transactions);
     return monthly.filter((t) => kept.has(t));
   }, [statsLedger, ledger, monthly]);
+  const workspaceStats = useMemo(() => {
+    if (scope === "me") {
+      return {
+        transactions: applyPersonalSpendingExclusion(
+          statsMonthly,
+          ownedCategoryIds,
+        ),
+        accounts: ledger.accounts,
+      };
+    }
+    if (isHouseholdScope(scope)) {
+      const projected = openHouseholdExpensesInRange(
+        sharedExpenses,
+        scope,
+        view === "all" ? undefined : { from: startIso, to: endIso },
+      );
+      if (projected.length > 0) {
+        const currencies = [
+          ...new Set(projected.map((e) => e.currency || "AED")),
+        ];
+        return {
+          transactions: [
+            ...statsMonthly,
+            ...projected.map(householdExpenseToVirtualTransaction),
+          ],
+          accounts: [
+            ...ledger.accounts,
+            ...currencies.map(virtualHouseholdExpenseAccount),
+          ],
+        };
+      }
+    }
+    return {
+      transactions: statsMonthly,
+      accounts: ledger.accounts,
+    };
+  }, [
+    scope,
+    statsMonthly,
+    ownedCategoryIds,
+    sharedExpenses,
+    view,
+    startIso,
+    endIso,
+    ledger.accounts,
+  ]);
   const repCurr = reportingCurrency(ledger);
   const estimatedList = useMemo(
     () => estimatedTransactions(ledger.transactions),
@@ -2187,8 +2614,13 @@ function App() {
   }
 
   const summary = useMemo(
-    () => reportingTotals(statsMonthly, ledger.accounts, repCurr),
-    [statsMonthly, ledger.accounts, repCurr, fxRevision],
+    () =>
+      reportingTotals(
+        workspaceStats.transactions,
+        workspaceStats.accounts,
+        repCurr,
+      ),
+    [workspaceStats, repCurr, fxRevision],
   );
   const net = useMemo(
     () =>
@@ -2213,7 +2645,9 @@ function App() {
       : "Sum of transactions";
   const categoryCounts = useMemo(() => {
     const counts = new Map<string, number>();
+    const countedTxIds = new Set<string>();
     for (const t of scopedRows ?? ledger.transactions) {
+      countedTxIds.add(t.id);
       const seen = new Set<string>();
       for (const part of transactionCategoryAmounts(t)) {
         if (part.category_id && !seen.has(part.category_id)) {
@@ -2222,17 +2656,31 @@ function App() {
         }
       }
     }
+    if (isHouseholdScope(scope)) {
+      for (const expense of openHouseholdExpensesInRange(sharedExpenses, scope)) {
+        if (
+          expense.category_id &&
+          (!expense.transaction_id ||
+            !countedTxIds.has(expense.transaction_id))
+        ) {
+          counts.set(
+            expense.category_id,
+            (counts.get(expense.category_id) ?? 0) + 1,
+          );
+        }
+      }
+    }
     return counts;
-  }, [ledger.transactions, scopedRows]);
+  }, [ledger.transactions, scopedRows, scope, sharedExpenses]);
   const visibleCategories = useMemo(
     () => categoriesInScope(ledger.categories, scope, scopeUserId),
     [ledger.categories, scope, scopeUserId],
   );
   const spending = useMemo<SpendingItem[]>(() => {
     const byCategory = new Map<string, number>();
-    const accCurrMap = accountCurrencyMap(ledger.accounts);
+    const accCurrMap = accountCurrencyMap(workspaceStats.accounts);
     let uncategorized = 0;
-    for (const t of statsMonthly) {
+    for (const t of workspaceStats.transactions) {
       if (t.type !== "expense") continue;
       const fromCurr = accCurrMap.get(t.account_id) ?? repCurr;
       for (const part of transactionCategoryAmountsInReporting(
@@ -2251,7 +2699,7 @@ function App() {
       }
     }
     const items: SpendingItem[] = [];
-    for (const c of ledger.categories) {
+    for (const c of displayCategories) {
       const total = byCategory.get(c.id) ?? 0;
       if (total > 0) items.push({ ...c, total });
     }
@@ -2266,7 +2714,7 @@ function App() {
       });
     }
     return items;
-  }, [statsMonthly, ledger.categories, ledger.accounts, repCurr, fxRevision]);
+  }, [workspaceStats, displayCategories, repCurr, fxRevision]);
   const budgetRangeStart =
     view === "all"
       ? (ledger.budgets ?? []).reduce(
@@ -2716,6 +3164,7 @@ function App() {
     setSearch("");
     setAccountFilter("");
     setKindFilter("");
+    setAttributionFilter("all");
     if (name === "Recurring") {
       setRecurringFilter("all");
       setRecurringTab("schedules");
@@ -2842,6 +3291,23 @@ function App() {
         }}
       />
     );
+  const canAddOwnedCategoryInScope = Boolean(
+    householdScope &&
+      ownedByHome[scope]?.enabled &&
+      ownedByHome[scope]?.can_write &&
+      !demo &&
+      online &&
+      session &&
+      backend?.saveOwnedCategory,
+  );
+  const canAddOwnedBudgetInScope = Boolean(
+    householdScope &&
+      ownedByHome[scope]?.enabled &&
+      ownedByHome[scope]?.can_write &&
+      !demo &&
+      online &&
+      session,
+  );
   const secondaryPages = (
     <>
       {page === "Recurring" && (
@@ -2953,6 +3419,7 @@ function App() {
           demo={demo}
           session={session}
           ledger={ledger}
+          displayCategories={displayCategories}
           setLedger={setLedger}
           busy={busy}
           load={load}
@@ -2970,6 +3437,15 @@ function App() {
         <CategoriesPage
           ledger={ledger}
           visibleCategories={visibleCategories}
+          scope={scope}
+          households={scopeHouseholds}
+          ownedByHome={ownedByHome}
+          onSaveOwnedCategory={
+            !demo && online && session && backend?.saveOwnedCategory
+              ? handleSaveOwnedCategory
+              : undefined
+          }
+          ownedCreateSignal={ownedCategoryCreateSignal}
           showScopeGroups={scopeHouseholds.length > 0}
           canAdd={!householdScope}
           density={density}
@@ -3060,6 +3536,22 @@ function App() {
       )}
       <AppModals
         accountHomes={accountHomes}
+        scope={scope}
+        ownedByHome={ownedByHome}
+        periodRange={
+          view === "all"
+            ? { label: rangeLabel }
+            : { from: startIso, to: endIso, label: rangeLabel }
+        }
+        onDrillDownAccount={(accId, filter) => {
+          setModal(null);
+          setAccountFilter(accId);
+          setAttributionFilter(filter);
+          setPage("Transactions");
+        }}
+        onSaveAttributedExpense={
+          !demo && session ? handleSaveAttributedExpense : undefined
+        }
         demo={demo}
         session={session}
         ledger={ledger}
@@ -3487,8 +3979,12 @@ function App() {
               setLedger(emptyLedger);
             }}
             showPrimaryAction={
-              !workspacePending && (page === "Accounts" ? canAddScopedAccount :
-              page === "Categories" ? !householdScope : true)
+              !workspacePending &&
+              (page === "Accounts"
+                ? canAddScopedAccount
+                : page === "Categories"
+                  ? !householdScope || canAddOwnedCategoryInScope
+                  : true)
             }
             onPrimaryAction={() => {
               if (page === "Accounts") {
@@ -3496,16 +3992,23 @@ function App() {
               } else if (page === "Recurring") {
                 setRecurringModal({ open: true });
               } else if (page === "Budgets") {
-                setBudgetModal({ draft: { start_month: month } });
+                if (canAddOwnedBudgetInScope) {
+                  setOwnedBudgetCreateSignal((n) => n + 1);
+                } else {
+                  setBudgetModal({ draft: { start_month: month } });
+                }
+              } else if (page === "Categories") {
+                if (canAddOwnedCategoryInScope) {
+                  setOwnedCategoryCreateSignal((n) => n + 1);
+                } else {
+                  setModal({ kind: "category" });
+                }
               } else if (page === "Goals") {
                 setGoalModal({ open: true });
               } else if (page === "Net Worth") {
                 setNetWorthModal({ open: true });
               } else {
-                setModal({
-                  kind:
-                    page === "Categories" ? "category" : "transaction",
-                });
+                setModal({ kind: "transaction" });
               }
             }}
             onRetry={() => void load()}
@@ -3592,6 +4095,8 @@ function App() {
                 ledger={statsLedger}
                 ownedBackend={!demo && session ? backend : undefined}
                 households={scopeHouseholds}
+                householdExpenses={sharedExpenses}
+                ownedCreateSignal={ownedBudgetCreateSignal}
                 scope={scope}
                 month={month}
                 onMonthChange={(next) => {
@@ -3644,6 +4149,8 @@ function App() {
             <AccountsPage
               ledger={ledger}
               visibleAccounts={scopedLedger.accounts}
+              scope={scope}
+              households={scopeHouseholds}
               canAdd={canAddScopedAccount}
               net={net}
               density={density}
@@ -3653,6 +4160,7 @@ function App() {
               onSelectAccount={(accountId) => {
                 setPage("Transactions");
                 setAccountFilter(accountId);
+                setAttributionFilter("all");
               }}
               onOpenModal={(modal) => {
                 if (modal?.kind === "account" && !modal.item) openScopedAccount();
@@ -3671,6 +4179,10 @@ function App() {
               key={demo ? "demo" : session?.user.id}
               ledger={ledger}
               visibleTransactions={scopedRows ?? undefined}
+              displayCategories={displayCategories}
+              households={scopeHouseholds}
+              attributionFilter={attributionFilter}
+              onAttributionFilter={setAttributionFilter}
               from={
                 view === "all" ? undefined : start.toISOString().slice(0, 10)
               }
@@ -3681,7 +4193,10 @@ function App() {
               search={search}
               onSearch={setSearch}
               accountFilter={accountFilter}
-              onAccountFilter={setAccountFilter}
+              onAccountFilter={(next) => {
+                setAccountFilter(next);
+                setAttributionFilter("all");
+              }}
               kindFilter={kindFilter}
               onKindFilter={setKindFilter}
               selected={selected}
@@ -3737,8 +4252,15 @@ function App() {
           busy={busy}
           online={online}
           demo={demo}
+          scope={scope}
+          userId={session?.user.id}
+          households={scopeHouseholds}
+          ownedByHome={ownedByHome}
           onClose={() => setQuickAdd(null)}
           onSave={save}
+          onSaveAttributedExpense={
+            !demo && session ? handleSaveAttributedExpense : undefined
+          }
           onAddAccount={() => setModal({ kind: "account" })}
         />
       )}

@@ -992,7 +992,7 @@ export function HouseholdSettings({
               {show("accounts") && canShare && accounts.length > 0 && (
                 <div>
                   <div className="household-section-label">
-                    {uiText("Shared accounts")}
+                    {uiText("Shared from a personal workspace")}
                   </div>
                   <div className="household-share-list">
                     {accounts
@@ -1016,11 +1016,9 @@ export function HouseholdSettings({
                             <div className="household-share-item" key={a.id}>
                               {label}
                               <span className="shared-badge">
-                                {uiText(
-                                  a.household_owned
-                                    ? "Household account"
-                                    : "Shared by a member",
-                                )}
+                                {a.household_owned
+                                  ? `${uiText("Household account")} · ${uiText("Owned by this household")}`
+                                  : uiText("Shared from a personal workspace")}
                               </span>
                             </div>
                           );
@@ -1048,7 +1046,7 @@ export function HouseholdSettings({
                             )}
                             {isShared && (
                               <span className="shared-badge">
-                                {uiText("Shared")}
+                                {uiText("Shared from a personal workspace")}
                               </span>
                             )}
                           </div>
@@ -1070,8 +1068,9 @@ export function HouseholdSettings({
                       {uiText("Shared categories")}
                     </div>
                     <p className="muted small">
+                      {uiText("Shared from a personal workspace")} —{" "}
                       {uiText(
-                        "Share categories before using them on shared accounts. Category names are visible to all household members.",
+                        "Existing personal categories shared into this household remain owned by the member who shared them.",
                       )}
                     </p>
                     <div className="household-share-list">

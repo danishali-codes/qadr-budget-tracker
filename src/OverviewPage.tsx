@@ -61,6 +61,7 @@ export function OverviewPage({
   onOpenConfirmAmounts,
   onNavigate,
   onSelectAccount,
+  onAddAccount,
   onOpenModal,
   onOpenRecurring,
   onConfirmOccurrence,
@@ -99,6 +100,7 @@ export function OverviewPage({
       | "Net Worth",
   ) => void;
   onSelectAccount: (accountId: string) => void;
+  onAddAccount?: () => void;
   onOpenModal: (modal: EditorModalState) => void;
   onOpenRecurring: (
     tab?: RecurringTab,
@@ -217,9 +219,9 @@ export function OverviewPage({
             <button type="button" className="text-button" onClick={() => onNavigate("Accounts")}>
               {t("overview.viewAllAccounts")} <ArrowRight size={15} className="rtl-flip" />
             </button>
-            <button type="button" className="secondary" aria-label={t("home.addAccount")} onClick={() => onOpenModal({ kind: "account" })}>
+            {onAddAccount && <button type="button" className="secondary" aria-label={t("home.addAccount")} onClick={onAddAccount}>
               <Plus size={15} aria-hidden /> {t("home.add")}
-            </button>
+            </button>}
             <button type="button" className="secondary" aria-label={t("home.editAccounts")} aria-expanded={editingAccounts}
               disabled={!ledger.accounts.length} onClick={() => setEditingAccountsFor(editingAccounts ? null : homeScopeKey)}>
               <Pencil size={15} aria-hidden /> {t("home.edit")}

@@ -57,7 +57,7 @@ export function MobileAccounts({
   net: number;
   hidden: boolean;
   smsLinks: SmsAccountLink[];
-  onAddAccount: () => void;
+  onAddAccount?: () => void;
   onEditAccount: (acc: Account) => void;
   onDeleteAccount: (acc: Account) => void;
   onViewTransactions: (accountId: string) => void;
@@ -244,14 +244,14 @@ export function MobileAccounts({
             </div>
           </div>
         </div>
-        <button
+        {onAddAccount && <button
           type="button"
           className="m-pill-btn is-brand"
           data-tour="apk-accounts-add"
           onClick={onAddAccount}
         >
           <Plus size={14} /> {uiText("New")}
-        </button>
+        </button>}
       </div>
 
       {ledger.accounts.length === 0 ? (
@@ -259,6 +259,7 @@ export function MobileAccounts({
           <div style={{ fontSize: 14, fontWeight: 800, color: "var(--m-text)" }}>
             {uiText("No accounts yet")}
           </div>
+          {onAddAccount && <>
           <div style={{ fontSize: 12 }}>
             {uiText("Add your bank accounts, credit cards, or cash wallets.")}
           </div>
@@ -269,6 +270,7 @@ export function MobileAccounts({
           >
             <Plus size={14} /> {uiText("Add account")}
           </button>
+          </>}
         </div>
       ) : (
         <>

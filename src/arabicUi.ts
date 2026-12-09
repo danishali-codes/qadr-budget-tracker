@@ -1197,6 +1197,9 @@ export const ARABIC_UI: Record<string, string> = {
     "تضمين التحويلات المسجلة مسبقاً من حساب آخر (غير مستحسن، يحتسب المبلغ مرتين)",
   "Possible duplicates are left out unless you include them. Choose each kind separately:":
     "تُستبعد التكرارات المحتملة ما لم تضمّنها. اختر كل نوع على حدة:",
+  "Personal accounts": "الحسابات الشخصية",
+  "Joint accounts": "الحسابات المشتركة",
+  "Shared personal accounts": "الحسابات الشخصية التي تمت مشاركتها",
   "On budget": "ضمن الميزانية",
   "Off budget": "خارج الميزانية",
   "Not in net worth, totals or reports": "غير محسوبة في صافي الثروة والإجماليات والتقارير",

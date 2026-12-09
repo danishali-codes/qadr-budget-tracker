@@ -33,7 +33,13 @@ import {
   normalizeCurrencyCode,
 } from "./currency.ts";
 import { normalizeSplits, normalizeTags } from "./enrichment.ts";
-import type { NetWorthItem, NetWorthSnapshot } from "./netWorth.ts";
+import type {
+  NetWorthAccountInclusion,
+  NetWorthItem,
+  NetWorthSnapshot,
+} from "./netWorth.ts";
+import type { LoanPayoffPlan, LoanPayoffPlanDraft } from "./loanPayoff.ts";
+import type { NetWorthPlanningData } from "./netWorthPlanningStore.ts";
 import type { UserProfile } from "./userProfile.ts";
 import type { LearnedTemplate } from "./sms/types.ts";
 import { parseOnboardingState } from "./onboarding/onboardingState.ts";
@@ -321,6 +327,13 @@ export interface QadrBackend {
   deleteNetWorthSnapshotAtomic(
     id: string,
   ): Promise<{ item: NetWorthItem; snapshots: NetWorthSnapshot[] }>;
+  loadNetWorthPlanning?(): Promise<NetWorthPlanningData>;
+  saveNetWorthAccountInclusion?(
+    accountId: string,
+    include: boolean,
+  ): Promise<NetWorthAccountInclusion>;
+  saveLoanPayoffPlan?(draft: LoanPayoffPlanDraft): Promise<LoanPayoffPlan>;
+  deleteLoanPayoffPlan?(accountId: string): Promise<void>;
   saveTransactionWithReceipt(
     value: Record<string, unknown>,
     id?: string,
@@ -1095,6 +1108,10 @@ export function normalizeRecord<K extends Table>(
   }
   if (table === "net_worth_items") {
     const i = record as NetWorthItem;
+    const linkedId =
+      typeof i.linked_account_id === "string" && i.linked_account_id.trim()
+        ? i.linked_account_id.trim()
+        : null;
     return {
       id: i.id,
       name: String(i.name ?? ""),
@@ -1105,6 +1122,7 @@ export function normalizeRecord<K extends Table>(
       notes: i.notes ?? "",
       color: i.color || "#1d5b48",
       emoji: i.emoji || undefined,
+      ...(linkedId ? { linked_account_id: linkedId } : {}),
     } as RecordTypes[K];
   }
   if (table === "net_worth_snapshots") {

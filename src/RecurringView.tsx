@@ -42,6 +42,7 @@ import { RecurringSuggestionsTab } from "./RecurringSuggestionsTab";
 import { RecurringUpcomingTab } from "./RecurringUpcomingTab";
 import { RecurringHistoryTab } from "./RecurringHistoryTab";
 import { RecurringInsightsTab } from "./RecurringInsightsTab";
+import { buildCashFlowCommitments } from "./cashFlowCommitments";
 export {
   ConfirmOccurrenceModal,
   RecurringEditorModal,
@@ -519,6 +520,11 @@ export function RecurringPage({
     [ledger, asOf],
   );
 
+  const commitments = useMemo(
+    () => buildCashFlowCommitments(ledger, forecast, asOf),
+    [ledger, forecast, asOf],
+  );
+
   const prefs = ledger.recurring_prefs ?? {
     auto_detect: "on",
     auto_match: "auto",
@@ -831,6 +837,7 @@ export function RecurringPage({
           ledger={ledger}
           asOf={asOf}
           forecast={forecast}
+          scheduleBuckets={commitments.scheduleBuckets}
           concealed={concealed}
           busy={busy}
           onConfirmOccurrence={onConfirmOccurrence}
@@ -849,7 +856,11 @@ export function RecurringPage({
       )}
 
       {activeTab === "insights" && (
-        <RecurringInsightsTab forecast={forecast} concealed={concealed} />
+        <RecurringInsightsTab
+          forecast={forecast}
+          commitments={commitments}
+          concealed={concealed}
+        />
       )}
     </>
   );

@@ -32,7 +32,18 @@ import {
   type TransactionRule,
   type UserSettings,
 } from "./domain.ts";
-import type { NetWorthItem, NetWorthSnapshot } from "./netWorth.ts";
+import type {
+  NetWorthAccountInclusion,
+  NetWorthItem,
+  NetWorthSnapshot,
+} from "./netWorth.ts";
+import type { LoanPayoffPlan, LoanPayoffPlanDraft } from "./loanPayoff.ts";
+import {
+  loanPayoffPlanPayload,
+  normalizeLoanPayoffPlan,
+  normalizeNetWorthAccountInclusion,
+  type NetWorthPlanningData,
+} from "./netWorthPlanningStore.ts";
 import type { LearnedTemplate } from "./sms/types.ts";
 import {
   BackendError,
@@ -2479,5 +2490,88 @@ export class SupabaseBackend implements QadrBackend {
       household_id: householdId,
     });
     return normalizeRecord("budgets", budget);
+  }
+
+  async loadNetWorthPlanning(): Promise<NetWorthPlanningData> {
+    if (!this.session) throw new Error("Please sign in.");
+    const [incRes, planRes] = await Promise.all([
+      this.client.from("qadr_net_worth_account_inclusions").select("*"),
+      this.client.from("qadr_loan_payoff_plans").select("*"),
+    ]);
+    if (incRes.error || planRes.error) {
+      const err = incRes.error ?? planRes.error!;
+      const status = incRes.error ? incRes.status : planRes.status;
+      const mapped = this.toError(err, status);
+      if (mapped instanceof MissingCollectionError) {
+        return { inclusions: [], loanPlans: [], supported: false };
+      }
+      throw mapped;
+    }
+    return {
+      inclusions: ((incRes.data ?? []) as Record<string, unknown>[]).map(
+        normalizeNetWorthAccountInclusion,
+      ),
+      loanPlans: ((planRes.data ?? []) as Record<string, unknown>[]).map(
+        normalizeLoanPayoffPlan,
+      ),
+      supported: true,
+    };
+  }
+
+  async saveNetWorthAccountInclusion(
+    accountId: string,
+    include: boolean,
+  ): Promise<NetWorthAccountInclusion> {
+    if (!this.session) throw new Error("Please sign in.");
+    const userId = this.session.user.id;
+    const { data, error, status } = await this.client
+      .from("qadr_net_worth_account_inclusions")
+      .upsert(
+        {
+          user_id: userId,
+          account_id: accountId,
+          include_in_net_worth: include,
+        },
+        { onConflict: "user_id,account_id" },
+      )
+      .select("*")
+      .single();
+    if (error) {
+      throw this.toError(error, status);
+    }
+    return normalizeNetWorthAccountInclusion(
+      (data ?? {
+        account_id: accountId,
+        include_in_net_worth: include,
+      }) as Record<string, unknown>,
+    );
+  }
+
+  async saveLoanPayoffPlan(
+    draft: LoanPayoffPlanDraft,
+  ): Promise<LoanPayoffPlan> {
+    if (!this.session) throw new Error("Please sign in.");
+    const userId = this.session.user.id;
+    const payload = loanPayoffPlanPayload(draft, userId);
+    const { data, error, status } = await this.client
+      .from("qadr_loan_payoff_plans")
+      .upsert(payload, { onConflict: "user_id,account_id" })
+      .select("*")
+      .single();
+    if (error) {
+      throw this.toError(error, status);
+    }
+    return normalizeLoanPayoffPlan(data as Record<string, unknown>);
+  }
+
+  async deleteLoanPayoffPlan(accountId: string): Promise<void> {
+    if (!this.session) throw new Error("Please sign in.");
+    const { error, status } = await this.client
+      .from("qadr_loan_payoff_plans")
+      .delete()
+      .eq("account_id", accountId);
+    if (error) {
+      throw this.toError(error, status);
+    }
   }
 }

@@ -7,7 +7,12 @@ import {
   type FxStatus,
 } from "./currency.ts";
 import { validateSplits, validateTags } from "./enrichment.ts";
-import type { NetWorthItem, NetWorthSnapshot } from "./netWorth.ts";
+import type {
+  NetWorthAccountInclusion,
+  NetWorthItem,
+  NetWorthSnapshot,
+} from "./netWorth.ts";
+import type { LoanPayoffPlan } from "./loanPayoff.ts";
 import type { OnboardingState } from "./onboarding/onboardingState.ts";
 
 export type { FxSource, FxStatus } from "./currency.ts";
@@ -375,6 +380,8 @@ export interface Ledger {
   captured_alerts?: CapturedAlert[];
   net_worth_items?: NetWorthItem[];
   net_worth_snapshots?: NetWorthSnapshot[];
+  net_worth_account_inclusions?: NetWorthAccountInclusion[];
+  loan_payoff_plans?: LoanPayoffPlan[];
 }
 export const emptyLedger: Ledger = {
   accounts: [],
@@ -391,6 +398,8 @@ export const emptyLedger: Ledger = {
   captured_alerts: [],
   net_worth_items: [],
   net_worth_snapshots: [],
+  net_worth_account_inclusions: [],
+  loan_payoff_plans: [],
 };
 export function minor(value: string): number {
   if (!/^-?\d+(\.\d{1,2})?$/.test(value.trim()))

@@ -413,6 +413,7 @@ export function OverviewPage({
       />
       <DashboardNetWorth
         ledger={statsLedger ?? ledger}
+        accountLedger={ledger}
         concealed={concealed}
         onOpenNetWorth={() => onNavigate("Net Worth")}
       />

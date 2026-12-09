@@ -3,6 +3,7 @@ import { backend } from "./client";
 import { useRef, useState } from "react";
 import { Download, FileJson, FileSpreadsheet, Upload } from "lucide-react";
 import {
+  assertPortableBackupSupported,
   createBackup,
   isLedgerEmpty,
   MAX_BACKUP_BYTES,
@@ -73,9 +74,10 @@ export function DataBackup({
     setStatus("");
     setExporting(true);
     try {
+      const api = demo ? null : backend;
+      await assertPortableBackupSupported(api);
       const { presets } = await presetStore.load();
       const backup = createBackup(ledger, presets);
-      const api = demo ? null : backend;
       if (api) {
         const [notifications, households] = await Promise.all([
           api.loadNotificationPrefs(),

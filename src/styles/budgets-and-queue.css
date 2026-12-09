@@ -1,4 +1,17 @@
 /* Budgets */
+.owned-budget-panel {
+  margin-block: 16px;
+  min-width: 0;
+}
+.owned-budget-panel .panel-heading,
+.owned-budget-panel .row-actions {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.owned-budget-panel .row-actions {
+  margin-left: 0;
+  margin-inline-start: auto;
+}
 .budget-grid {
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   align-items: start;

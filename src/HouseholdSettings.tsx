@@ -1,6 +1,7 @@
 import { translateText as uiText } from "./i18n";
 import { useCallback, useEffect, useState } from "react";
 import type { SettleHouseholdInput } from "./backendTypes";
+import { OwnedHouseholdCategories, type OwnedCategoryBackend } from "./OwnedHouseholdCategories";
 import { SharedExpensesPanel } from "./SharedExpensesPanel";
 import { confirmDialog } from "./dialogStore";
 import {
@@ -64,6 +65,7 @@ export function HouseholdSettings({
   onGiveAccountToHousehold,
   onToggleBudgetShare,
   onToggleCategoryShare,
+  ownedCategoryBackend,
   onReloadLedger,
   onLoadSharedExpenses,
   onSettle,
@@ -82,6 +84,7 @@ export function HouseholdSettings({
   accounts: Account[];
   budgets: Budget[];
   categories: Category[];
+  ownedCategoryBackend?: OwnedCategoryBackend;
   busy?: boolean;
   onLoadHouseholds?: () => Promise<{
     households: Household[];
@@ -1055,6 +1058,9 @@ export function HouseholdSettings({
                 </div>
               )}
 
+              {show("categories") && ownedCategoryBackend && (
+                <OwnedHouseholdCategories key={hh.id} backend={ownedCategoryBackend} householdId={hh.id} />
+              )}
               {show("categories") &&
                 canShare &&
                 categories.length > 0 &&
@@ -1072,6 +1078,7 @@ export function HouseholdSettings({
                       {categories
                         .filter(
                           (c) =>
+                            !c.household_owned &&
                             (!c.user_id || c.user_id === effectiveUserId) &&
                             (!c.household_id || c.household_id === hh.id),
                         )

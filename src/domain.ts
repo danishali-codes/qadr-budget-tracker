@@ -71,6 +71,7 @@ export interface Account {
 export type CategoryShareMode = "never" | "ask" | "always";
 export interface Category {
   id: string;
+  household_owned?: boolean;
   household_id?: string | null;
   user_id?: string;
   name: string;
@@ -172,6 +173,7 @@ export interface RecurringOccurrenceRecord {
 }
 export interface Budget {
   id: string;
+  household_owned?: boolean;
   category_id: string;
   amount: number;
   start_month: string;

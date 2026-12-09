@@ -221,6 +221,8 @@ function demoId() {
   ).join("");
 }
 type Modal = EditorModalState;
+const readOwnedExpenseCategories = backend?.loadOwnedCategories?.bind(backend);
+
 function App() {
   const [webPortalRequested, setWebPortalRequested] = useState(() => {
     const installed = window.matchMedia("(display-mode: standalone), (display-mode: fullscreen), (display-mode: minimal-ui)").matches
@@ -3587,6 +3589,9 @@ function App() {
             >
               <BudgetsPage
                 ledger={statsLedger}
+                ownedBackend={!demo && session ? backend : undefined}
+                households={scopeHouseholds}
+                scope={scope}
                 month={month}
                 onMonthChange={(next) => {
                   // Keep a custom range's length when Budgets moves the shared month.
@@ -3662,6 +3667,7 @@ function App() {
           )}
           {page === "Transactions" && (
             <TransactionsPanel
+              key={demo ? "demo" : session?.user.id}
               ledger={ledger}
               visibleTransactions={scopedRows ?? undefined}
               from={
@@ -3695,6 +3701,21 @@ function App() {
               onEdit={(t) => setModal({ kind: "transaction", item: t })}
               onDelete={(t) => void remove("transactions", t.id)}
               onCategorize={(t, categoryId) => void categorize(t, categoryId)}
+              ownedCategoryReader={!demo && online && session && backend?.assignOwnedExpenseCategory ? readOwnedExpenseCategories : undefined}
+              ownedCategoryHomes={accountHomes}
+              onAssignOwnedCategory={async (home, transaction, category) => {
+                if (demo || !online || !session || !backend?.assignOwnedExpenseCategory) throw new Error("Sign in and reconnect to change the household category.");
+                const current = generation.current;
+                const saved = await backend.assignOwnedExpenseCategory(home, transaction.id, category?.id ?? null);
+                if (current !== generation.current) return;
+                if (saved.id !== transaction.id || saved.category_id !== (category?.id ?? null))
+                  throw new Error("Could not confirm the household category change.");
+                setLedger((l) => ({
+                  ...l,
+                  categories: category && !l.categories.some((item) => item.id === category.id) ? [...l.categories, category] : l.categories,
+                  transactions: l.transactions.map((item) => item.id === saved.id ? { ...item, category_id: saved.category_id } : item),
+                }));
+              }}
             />
           )}
           </div>

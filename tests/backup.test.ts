@@ -566,3 +566,42 @@ test("restore fails before any writes for loans on old servers or mismatched acc
   }), /matches an account that is not classified as a loan/);
   assert.equal(writes, 0);
 });
+
+test("unsupported owned category backup never reaches portable restore writes", async () => {
+  const ledger = sampleLedger();
+  const original = createBackup(ledger);
+  const category = { ...ledger.categories[0], household_owned: true, household_id: "home" };
+  const expected = /cannot safely copy this household workspace/;
+  assert.throws(() => createBackup({ ...ledger, categories: [category] }), expected);
+  const hostile = { ...original, data: { ...original.data, categories: [category] } };
+  assert.throws(() => parseAndValidateBackup(serializeBackup(hostile)), expected);
+  const write = () => { throw new Error("unexpected write"); };
+  const params = {
+    mode: "merge" as const, existingPresets: [], existingLedger: emptyLedger,
+    presetStore: { save: write }, demoId: write,
+  };
+  await assert.rejects(executeRestore({ ...params, backup: hostile, demo: true }), expected);
+  await assert.rejects(executeRestore({
+    ...params, backup: original, demo: true,
+    existingLedger: { ...emptyLedger, categories: [category] },
+  }), expected);
+  await assert.rejects(executeRestore({
+    ...params, backup: original, demo: false,
+    backend: { save: write, createMany: write, canRoundTripPortableBackup: async () => false },
+  }), expected);
+});
+
+test("portable format refuses a flagged household budget even if its category has no ownership flag", async () => {
+  const source = sampleLedger();
+  const backup = createBackup(source);
+  const owned = { ...source.budgets?.[0]!, household_owned: true };
+  const incompatible = { ...backup, data: { ...backup.data, budgets: [owned] } };
+  const error = /cannot safely copy this household workspace/;
+  assert.throws(() => createBackup({ ...source, budgets: [owned] }), error);
+  assert.throws(() => parseAndValidateBackup(serializeBackup(incompatible)), error);
+  const write = () => { throw new Error("unexpected write"); };
+  await assert.rejects(executeRestore({
+    backup: incompatible, mode: "merge", existingLedger: emptyLedger, existingPresets: [],
+    presetStore: { save: write }, demo: true, demoId: write,
+  }), error);
+});

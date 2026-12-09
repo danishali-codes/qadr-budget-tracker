@@ -447,6 +447,23 @@ export interface QadrBackend {
     accountId: string,
     householdId: string | null,
   ): Promise<Account>;
+  loadOwnedCategories?(householdId: string): Promise<{
+    enabled: boolean;
+    can_write: boolean;
+    can_assign_expenses?: boolean;
+    categories: Category[];
+  } | null>;
+  assignOwnedExpenseCategory?(householdId: string, transactionId: string, categoryId: string | null): Promise<Transaction>;
+  saveOwnedCategory?(householdId: string, name: string, id?: string): Promise<Category>;
+  canRoundTripPortableBackup?(): Promise<boolean>;
+  loadOwnedBudgets?(householdId: string): Promise<{
+    enabled: boolean;
+    can_write: boolean;
+    currency: string;
+    categories: Category[];
+    budgets: Budget[];
+  } | null>;
+  saveOwnedBudget?(householdId: string, currency: string, value: Omit<Budget, "id">, id?: string): Promise<Budget>;
   shareBudgetWithHousehold(
     budgetId: string,
     householdId: string | null,

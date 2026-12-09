@@ -1,5 +1,7 @@
 import { translateText as uiText } from "./i18n";
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import type { QadrBackend } from "./backendTypes";
+import type { LedgerScope, ScopeHousehold } from "./scope";
 import { PeriodPicker } from "./PeriodPicker";
 import {
   ArrowRight,
@@ -16,6 +18,7 @@ import {
   budgetForMonth,
   budgetReport,
   unbudgetedCategories,
+  ownedBudgetPartRouter,
   validateBudget,
   type BudgetProgress,
 } from "./budgets";
@@ -28,6 +31,7 @@ import {
   type Budget,
   type Category,
   type Ledger,
+  type Transaction,
 } from "./domain";
 import { HelpContextButton } from "./help/ContextualHelp";
 import { standardItemMenu, stepMoves, useItemActions } from "./itemActions";
@@ -140,11 +144,17 @@ export function BudgetsPage({
   onDelete,
   onBulkAdd,
   onOpenHelpArticle,
+  ownedBackend,
+  households,
+  scope = "all",
 }: {
   ledger: Ledger;
   month: string;
   onMonthChange: (month: string) => void;
-  concealed: (v: number) => string;
+  concealed: (v: number, currency?: string) => string;
+  ownedBackend?: OwnedBudgetBackend | null;
+  households?: ScopeHousehold[];
+  scope?: LedgerScope;
   busy: boolean;
   onAdd: (draft?: Partial<BudgetDraft>) => void;
   onEdit: (budget: Budget) => void;
@@ -154,13 +164,47 @@ export function BudgetsPage({
 }) {
   const actions = useItemActions();
   const repCurr = reportingCurrency(ledger);
+  const [owned, setOwned] = useState<Record<string, OwnedBudgetData>>({});
+  const [ownedError, setOwnedError] = useState("");
+  useEffect(() => {
+    let active = true;
+    setOwned({});
+    setOwnedError("");
+    if (!ownedBackend?.loadOwnedBudgets) return;
+    const homes = (households ?? []).filter((home) => scope === "all" || scope === home.id);
+    void Promise.allSettled(homes.map(async (home) => [
+      home.id, await ownedBackend.loadOwnedBudgets!(home.id),
+    ] as const)).then((results) => {
+      if (!active) return;
+      const records: Record<string, OwnedBudgetData> = {};
+      for (const result of results) {
+        if (result.status === "rejected") setOwnedError(errorMessage(result.reason));
+        else if (result.value[1]) records[result.value[0]] = result.value[1];
+      }
+      setOwned(records);
+    });
+    return () => { active = false; };
+  }, [ownedBackend, households, scope]);
+
+  const visibleHomes = useMemo(() => (households ?? []).filter((h) =>
+    (scope === "all" || scope === h.id) &&
+    (owned[h.id]?.enabled || !!owned[h.id]?.budgets.length)), [households, scope, owned]);
+  const routeOwnedPart = useMemo(() => ownedBudgetPartRouter(
+    ledger.accounts,
+    visibleHomes.flatMap((h) => owned[h.id].categories),
+    new Set(visibleHomes.map((h) => h.id)),
+  ), [ledger.accounts, visibleHomes, owned]);
+  const legacyOptions = useMemo(() => ({
+    reportingCurrency: repCurr,
+    includePart: (tx: Transaction, categoryId: string | null) => !routeOwnedPart(tx, categoryId),
+  }), [repCurr, routeOwnedPart]);
   const report = useMemo(
-    () => budgetReport(ledger, month, month, { reportingCurrency: repCurr }),
-    [ledger, month, repCurr],
+    () => budgetReport(ledger, month, month, legacyOptions),
+    [ledger, month, legacyOptions],
   );
   const unbudgeted = useMemo(
-    () => unbudgetedCategories(ledger, month),
-    [ledger, month],
+    () => unbudgetedCategories(ledger, month, legacyOptions).filter((row) => !row.category.household_owned),
+    [ledger, month, legacyOptions],
   );
   const budgets = ledger.budgets ?? [];
   const categoryById = new Map(ledger.categories.map((c) => [c.id, c]));
@@ -175,13 +219,13 @@ export function BudgetsPage({
   const budgetMonths = useMemo(() => {
     // Dot every month that has at least one budget, so gaps are easy to spot.
     const set = new Set<string>();
-    for (const b of budgets) {
+    for (const b of [...budgets, ...visibleHomes.flatMap((h) => owned[h.id].budgets)]) {
       if (!/^\d{4}-\d{2}$/.test(b.start_month)) continue;
       const last = b.end_month || shiftMonth(month, 60);
       for (let m = b.start_month; m <= last; m = shiftMonth(m, 1)) set.add(m);
     }
     return set;
-  }, [budgets, month]);
+  }, [budgets, month, owned, visibleHomes]);
   // This month's rows in their manual order (category order until moved).
   const monthRows = useMemo(
     () =>
@@ -221,6 +265,8 @@ export function BudgetsPage({
           />
         )}
       </div>
+      {ownedError && <p role="status">{ownedError}</p>}
+      {visibleHomes.length > 0 && <h2>{uiText("Personal and shared-in budgets")}</h2>}
       <section className="stats" data-tour="budgets-summary">
         <article className="stat net">
           <div className="stat-label">
@@ -263,6 +309,26 @@ export function BudgetsPage({
           </small>
         </article>
       </section>
+      {visibleHomes.map((house) => {
+        const data = owned[house.id];
+        return (
+          <OwnedBudgetPanel key={house.id} name={house.name} month={month} data={data}
+            ledger={ledger} includePart={(tx, categoryId) => routeOwnedPart(tx, categoryId) === house.id}
+            concealed={concealed}
+            onSave={ownedBackend?.saveOwnedBudget ? async (value, id) => {
+              const saved = await ownedBackend.saveOwnedBudget!(house.id, data.currency, value, id);
+              setOwned((previous) => !previous[house.id] ? previous : ({
+                ...previous,
+                [house.id]: {
+                  ...previous[house.id],
+                  budgets: [...previous[house.id].budgets.filter((b) => b.id !== saved.id), saved]
+                    .sort((a, b) => a.start_month.localeCompare(b.start_month) || a.id.localeCompare(b.id)),
+                },
+              }));
+            } : undefined}
+          />
+        );
+      })}
       <div className="category-grid budget-grid">
         <section className="panel">
           <div className="panel-heading">
@@ -289,7 +355,7 @@ export function BudgetsPage({
                 key={row.category.id}
                 row={row}
                 concealed={concealed}
-                caption={budgetPeriod(budget)}
+                caption={budget.household_id ? `${budgetPeriod(budget)} · ${uiText("Shared-in")}` : budgetPeriod(budget)}
                 rowProps={{
                   ...reorderRowProps(budget.id, "budgets-month"),
                   ...itemMenuProps(() =>
@@ -433,7 +499,7 @@ export function BudgetsPage({
                     <b>
                       {category.name}{" "}
                       {b.household_id && (
-                        <span className="shared-badge">{uiText("Shared")}</span>
+                        <span className="shared-badge">{uiText("Shared-in")}</span>
                       )}
                     </b>
                     <p>
@@ -570,6 +636,74 @@ export function BudgetReportPanel({
   );
 }
 
+type OwnedBudgetBackend = Pick<QadrBackend, "loadOwnedBudgets" | "saveOwnedBudget">;
+type OwnedBudgetData = NonNullable<Awaited<ReturnType<NonNullable<QadrBackend["loadOwnedBudgets"]>>>>;
+
+function OwnedBudgetPanel({ name, month, data, ledger, includePart, concealed, onSave }: {
+  name: string;
+  month: string;
+  data: OwnedBudgetData;
+  ledger: Ledger;
+  includePart: (tx: Transaction, categoryId: string | null) => boolean;
+  concealed: (v: number, c?: string) => string;
+  onSave?: (value: BudgetDraft, id?: string) => Promise<void>;
+}) {
+  const [form, setForm] = useState<{ item?: Budget; ending?: boolean } | null>(null);
+  const [saving, setSaving] = useState(false);
+  const canWrite = data.enabled && data.can_write && !!onSave;
+  const householdLedger = { ...ledger, categories: data.categories, budgets: data.budgets };
+  const report = budgetReport(householdLedger, month, month, { reportingCurrency: data.currency, includePart });
+  const names = new Map(data.categories.map((category) => [category.id, category.name]));
+  const currencyAmount = (v: number) => concealed(v, data.currency);
+
+  return (
+    <section className="panel owned-budget-panel" aria-label={`${name} ${uiText("household-owned budgets")}`}>
+      <div className="panel-heading">
+        <div>
+          <h2>{name} · {uiText("Household-owned budgets")}</h2>
+          <p>{uiText("Only matching expense amounts from household-owned, on-budget accounts count here.")}</p>
+        </div>
+        {canWrite && <button className="secondary" disabled={!names.size} onClick={() => setForm({})}>
+          {uiText("Add household budget")}
+        </button>}
+      </div>
+      {canWrite && !names.size && <p>{uiText("Create a household-owned category before adding a household budget.")}</p>}
+      <p>{monthLabel(month)}: {currencyAmount(report.totalActual)} {uiText("of")} {currencyAmount(report.totalBudget)}</p>
+      {report.unbudgeted > 0 && <p className="muted">{currencyAmount(report.unbudgeted)} {uiText("not covered by a household budget")}</p>}
+      {report.rows.map((row) => <BudgetRow key={row.category.id} row={row} concealed={currencyAmount} />)}
+      <h3>{uiText("Household budget periods")}</h3>
+      {!data.budgets.length && <p>{uiText("No household-owned budgets yet.")}</p>}
+      {data.budgets.map((budget) => (
+        <div key={budget.id} className="category-item">
+          <div>
+            <b>{names.get(budget.category_id) ?? uiText("Category")}</b>
+            <p>{budgetPeriod(budget)} · {currencyAmount(budget.amount)}
+              {budget.end_month && budget.end_month < month && <> · {uiText("Closed")}</>}
+            </p>
+          </div>
+          {canWrite && <div className="row-actions">
+            <button className="text-button" onClick={() => setForm({ item: budget })}>{uiText("Edit period")}</button>
+            {!budget.end_month && <button className="text-button" onClick={() => setForm({ item: budget, ending: true })}>
+              {uiText("End budget")}
+            </button>}
+          </div>}
+        </div>
+      ))}
+      {form && canWrite && (
+        <BudgetEditorModal ledger={householdLedger} item={form.item} currency={data.currency}
+          draft={{ start_month: month }} busy={saving} onClose={() => { if (!saving) setForm(null); }}
+          owned ending={form.ending} selectedMonth={month}
+          onSave={async (draft, id) => {
+            setSaving(true);
+            try { await onSave!(draft, id); setForm(null); }
+            finally { setSaving(false); }
+          }}
+        />
+      )}
+    </section>
+  );
+}
+
 export function BudgetEditorModal({
   ledger,
   item,
@@ -577,9 +711,17 @@ export function BudgetEditorModal({
   busy,
   onClose,
   onSave,
+  currency,
+  owned = false,
+  ending = false,
+  selectedMonth,
 }: {
   ledger: Ledger;
   item?: Budget;
+  currency?: string;
+  owned?: boolean;
+  ending?: boolean;
+  selectedMonth?: string;
   draft?: Partial<BudgetDraft>;
   busy: boolean;
   onClose: () => void;
@@ -588,7 +730,7 @@ export function BudgetEditorModal({
   const dialog = useRef<HTMLDialogElement>(null);
   const [error, setError] = useState("");
   const [repeats, setRepeats] = useState(
-    item ? !item.end_month : !draft?.end_month,
+    !ending && (item ? !item.end_month : !draft?.end_month),
   );
   useEffect(() => {
     dialog.current?.showModal();
@@ -604,7 +746,7 @@ export function BudgetEditorModal({
           !budgetForMonth(ledger.budgets ?? [], c.id, initial.start_month),
       ) ?? ledger.categories[0]
     )?.id;
-  const repCurr = reportingCurrency(ledger);
+  const repCurr = currency ?? reportingCurrency(ledger);
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError("");
@@ -612,9 +754,9 @@ export function BudgetEditorModal({
       s = (key: string) => String(f.get(key) ?? "").trim();
     try {
       const value: BudgetDraft = {
-        category_id: s("category_id"),
-        amount: parseCurrencyMinor(s("amount"), repCurr),
-        start_month: s("start_month"),
+        category_id: ending && item ? item.category_id : s("category_id"),
+        amount: ending && item ? item.amount : parseCurrencyMinor(s("amount"), repCurr),
+        start_month: ending && item ? item.start_month : s("start_month"),
         end_month: repeats ? null : s("end_month") || null,
       };
       if (!repeats && !value.end_month)
@@ -642,7 +784,7 @@ export function BudgetEditorModal({
         <div>
           <span className="eyebrow">{uiText("SPEND WITH INTENTION")}</span>
           <h2 id="budget-modal-title">
-            {item ? uiText("Edit") : uiText("Add")} {uiText("budget")}
+            {ending ? uiText("End household budget") : owned ? uiText(item ? "Edit household budget" : "Add household budget") : <>{item ? uiText("Edit") : uiText("Add")} {uiText("budget")}</>}
           </h2>
         </div>
         <button
@@ -655,6 +797,8 @@ export function BudgetEditorModal({
         </button>
       </div>
       <form onSubmit={submit}>
+        {ending && <p>{uiText("Choose the final month this budget applies to. Earlier months and transaction history stay in place.")}</p>}
+        <div hidden={ending}>
         {!ledger.categories.length && (
           <div className="notice">
             {uiText("Create a category first to set a budget.")}
@@ -663,7 +807,7 @@ export function BudgetEditorModal({
         <label>
           {" "}
           {uiText("Category")}{" "}
-          <select name="category_id" required defaultValue={defaultCategory}>
+          <select name="category_id" required={!ending} disabled={ending} defaultValue={defaultCategory}>
             {ledger.categories.map((c) => (
               <option value={c.id} key={c.id}>
                 {c.name}
@@ -676,8 +820,9 @@ export function BudgetEditorModal({
           {uiText("Monthly limit")} <span className="muted">{repCurr}</span>
           <input
             name="amount"
-            required
-            autoFocus
+            required={!ending}
+            disabled={ending}
+            autoFocus={!ending}
             inputMode="decimal"
             placeholder={formatCurrencyInput(0, repCurr)}
             defaultValue={
@@ -687,8 +832,9 @@ export function BudgetEditorModal({
             }
           />
         </label>
+        </div>
         <div className="form-row">
-          <label>
+          <label hidden={ending}>
             {" "}
             {uiText("Starts")}{" "}
             <input
@@ -696,7 +842,8 @@ export function BudgetEditorModal({
               type="month"
               placeholder="YYYY-MM"
               pattern="[0-9]{4}-[0-9]{2}"
-              required
+              required={!ending}
+              disabled={ending}
               min="1970-01"
               max="2100-12"
               defaultValue={initial.start_month}
@@ -704,7 +851,7 @@ export function BudgetEditorModal({
           </label>
           <label>
             {" "}
-            {uiText("Ends")}{" "}
+            {uiText(ending ? "Final month" : "Ends")}{" "}
             <input
               name="end_month"
               type="month"
@@ -714,11 +861,11 @@ export function BudgetEditorModal({
               max="2100-12"
               disabled={repeats}
               required={!repeats}
-              defaultValue={initial.end_month ?? ""}
+              defaultValue={ending && item ? (selectedMonth && selectedMonth > item.start_month ? selectedMonth : item.start_month) : initial.end_month ?? ""}
             />
           </label>
         </div>
-        <label className="budget-check">
+        <label className="budget-check" hidden={ending}>
           <input
             type="checkbox"
             checked={repeats}
@@ -726,7 +873,7 @@ export function BudgetEditorModal({
           />{" "}
           {uiText("Repeat every month with no end date")}{" "}
         </label>
-        <p className="form-hint">
+        <p className="form-hint" hidden={ending}>
           {" "}
           {uiText(
             "Only expenses count toward a budget. Editing the amount changes every month this budget covers; to change it from a later month, give this budget an end month and add a new one.",
@@ -751,7 +898,7 @@ export function BudgetEditorModal({
             className="primary"
             disabled={busy || !ledger.categories.length}
           >
-            {busy ? uiText("Saving…") : uiText("Save budget")}
+            {busy ? uiText("Saving…") : uiText(ending ? "End budget" : "Save budget")}
           </button>
         </div>
       </form>

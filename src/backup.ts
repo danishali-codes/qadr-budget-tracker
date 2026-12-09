@@ -256,11 +256,30 @@ function optionalEmoji(value: unknown, label: string): string | undefined {
   return value;
 }
 
+const OWNED_CATEGORY_BACKUP_ERROR =
+  "JSON backup and restore cannot safely copy this household workspace yet. Keep it in place until ownership-aware backups are available.";
+
+function assertNoOwnedRecords(records: readonly { household_owned?: unknown }[]) {
+  if (records.some((record) => record?.household_owned === true)) {
+    throw new BackupValidationError(OWNED_CATEGORY_BACKUP_ERROR);
+  }
+}
+
+export async function assertPortableBackupSupported(
+  backend?: Pick<QadrBackend, "canRoundTripPortableBackup"> | null,
+) {
+  if (backend?.canRoundTripPortableBackup && !await backend.canRoundTripPortableBackup()) {
+    throw new BackupValidationError(OWNED_CATEGORY_BACKUP_ERROR);
+  }
+}
+
 export function createBackup(
   ledger: Ledger,
   csvPresets: CsvPreset[] = [],
   exportedAt = new Date().toISOString(),
 ): QadrBackup {
+  assertNoOwnedRecords(ledger.categories);
+  assertNoOwnedRecords(ledger.budgets ?? []);
   return {
     format_version: BACKUP_FORMAT_VERSION,
     app: "qadr",
@@ -472,6 +491,7 @@ export function parseAndValidateBackup(rawText: string): {
   const categoryIds = new Set<string>();
   const categories: Category[] = (d.categories as unknown[]).map((raw, i) => {
     if (!isPlainObject(raw)) fail(`Category #${i + 1} must be an object.`);
+    assertNoOwnedRecords([raw]);
     const id = requireId(raw.id, `Category #${i + 1}`, categoryIds);
     const name = requireString(raw.name, `Category #${i + 1} name`, {
       min: 1,
@@ -925,6 +945,7 @@ export function parseAndValidateBackup(rawText: string): {
   const budgetsByCategory = new Map<string, Budget[]>();
   const budgets: Budget[] = (d.budgets as unknown[]).map((raw, i) => {
     if (!isPlainObject(raw)) fail(`Budget #${i + 1} must be an object.`);
+    assertNoOwnedRecords([raw]);
     const id = requireId(raw.id, `Budget #${i + 1}`, budgetIds);
     if (
       typeof raw.category_id !== "string" ||
@@ -1168,6 +1189,7 @@ export type RestoreBackend = Pick<QadrBackend, "save" | "createMany" | "supports
       | "saveUserSettings"
       | "loadHouseholds"
       | "getSession"
+      | "canRoundTripPortableBackup"
     >
   >;
 
@@ -1216,6 +1238,12 @@ export async function executeRestore(params: {
     shouldContinue = () => true,
     onProgress,
   } = params;
+
+  assertNoOwnedRecords(backup.data.categories);
+  assertNoOwnedRecords(existingLedger.categories);
+  assertNoOwnedRecords(backup.data.budgets);
+  assertNoOwnedRecords(existingLedger.budgets ?? []);
+  if (!demo) await assertPortableBackupSupported(backend);
 
   if (mode === "empty" && !isLedgerEmpty(existingLedger)) {
     throw new BackupValidationError(

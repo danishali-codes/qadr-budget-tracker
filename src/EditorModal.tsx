@@ -1193,7 +1193,7 @@ export function Editor({
                     key={kind}
                     name="category_id"
                     value={categoryId}
-                    disabled={splits.length > 0}
+                    disabled={splits.length > 0 || ledger.categories.some((c) => c.id === categoryId && c.household_owned)}
                     onChange={(e) => setCategoryId(e.target.value)}
                   >
                     <option value="">
@@ -1201,7 +1201,7 @@ export function Editor({
                         ? uiText("Split across categories")
                         : uiText("Uncategorized")}
                     </option>
-                    {ledger.categories.map((c) => (
+                    {ledger.categories.filter((c) => !c.household_owned || c.id === txItem?.category_id).map((c) => (
                       <option value={c.id} key={c.id}>
                         {c.name}
                       </option>
@@ -1417,7 +1417,7 @@ export function Editor({
                           }
                         >
                           <option value="">{uiText("Uncategorized")}</option>
-                          {ledger.categories.map((c) => (
+                          {ledger.categories.filter((c) => !c.household_owned).map((c) => (
                             <option key={c.id} value={c.id}>
                               {c.name}
                             </option>

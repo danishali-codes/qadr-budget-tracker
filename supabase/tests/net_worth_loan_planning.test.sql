@@ -79,6 +79,46 @@ select pg_temp.expect(
   'owner can save loan payoff plan'
 );
 
+-- Match the client's INSERT ... ON CONFLICT ... DO UPDATE path and
+-- verify that the server owns the timestamps on both branches.
+select pg_temp.expect(
+  (select created_at = updated_at from public.qadr_net_worth_account_inclusions),
+  'inclusion insert initializes both timestamps'
+);
+select pg_temp.expect(
+  (select created_at = updated_at from public.qadr_loan_payoff_plans),
+  'plan insert initializes both timestamps'
+);
+
+insert into public.qadr_net_worth_account_inclusions (account_id, include_in_net_worth, created_at, updated_at)
+values ('20000000-0000-0000-0000-000000000002', false, 'infinity', 'infinity')
+on conflict (user_id, account_id) do update set
+  include_in_net_worth = excluded.include_in_net_worth,
+  created_at = 'infinity',
+  updated_at = 'infinity';
+select pg_temp.expect(
+  (select not include_in_net_worth and isfinite(created_at) and
+    updated_at >= created_at and isfinite(updated_at)
+    from public.qadr_net_worth_account_inclusions),
+  'upsert changes the inclusion while keeping server-owned timestamps'
+);
+
+insert into public.qadr_loan_payoff_plans (account_id, rate_type, notes)
+values ('20000000-0000-0000-0000-000000000003', 'fixed_apr', 'Edited auto loan')
+on conflict (user_id, account_id) do update set
+  notes = excluded.notes, created_at = 'infinity', updated_at = 'infinity';
+select pg_temp.expect(
+  (select notes = 'Edited auto loan' and isfinite(created_at) and
+    updated_at >= created_at and isfinite(updated_at) and recurring_schedule_id is not null
+    from public.qadr_loan_payoff_plans),
+  'upsert edits the same loan plan with server-owned timestamps and preserves its schedule'
+);
+select pg_temp.expect(
+  (select off_budget and opening_balance = -3500000 from public.qadr_accounts
+    where id = '20000000-0000-0000-0000-000000000003'),
+  'loan planning and toggles do not change existing account data'
+);
+
 -- User B cannot view or reference User A's accounts, inclusions, or loan plans.
 select pg_temp.as_user('0b');
 select pg_temp.expect((select count(*) from public.qadr_net_worth_account_inclusions) = 0, 'other user cannot see inclusions');

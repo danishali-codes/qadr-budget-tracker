@@ -87,3 +87,32 @@ jobs:
           supabase start --workdir "$project" -x studio,logflare,vector,edge-runtime,imgproxy,realtime,storage-api,postgres-meta,supavisor
           export QADR_LOCAL_ANON_KEY="$(supabase status --workdir "$project" -o json | jq -er .ANON_KEY)"
           node --experimental-strip-types --test e2e/supabase-sms.test.ts
+
+  postgres-migrations:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: local-test-only
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Test migrations and policies against disposable PostgreSQL
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+          PGUSER: postgres
+          PGPASSWORD: local-test-only
+        run: |
+          if ! command -v psql >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y postgresql-client
+          fi
+          bash supabase/tests/run.sh

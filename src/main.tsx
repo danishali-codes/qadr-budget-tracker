@@ -1,4 +1,5 @@
 import { translateText as uiText } from "./i18n";
+import { WorkspacePlaceholder, type WorkspacePending } from "./WorkspacePlaceholder";
 import React, {
   Suspense,
   lazy,
@@ -46,6 +47,8 @@ import { type EditorModalState } from "./EditorModal";
 import { budgetLedger } from "./offBudget";
 import {
   SCOPE_STORAGE_KEY,
+  categoriesInScope,
+  isHouseholdScope,
   resolveScope,
   scopeLedger,
   transactionsInScope,
@@ -248,6 +251,8 @@ function App() {
     [deleteOpen, setDeleteOpen] = useState(false),
     [error, setError] = useState(""),
     [loading, setLoading] = useState(false),
+    [loadedWorkspaceOwner, setLoadedWorkspaceOwner] = useState<string | null>(null),
+    [workspaceLoadFailure, setWorkspaceLoadFailure] = useState<{ owner: string; message: string } | null>(null),
     [busy, setBusy] = useState(false),
     [search, setSearch] = useState(""),
     [accountFilter, setAccountFilter] = useState(""),
@@ -619,6 +624,9 @@ function App() {
         setPendingMfa(null);
       } else {
         generation.current++;
+        setLoadedWorkspaceOwner(null);
+        setWorkspaceLoadFailure(null);
+        setLoading(false);
         setLedger(emptyLedger);
         setLocked(false);
         setLockConfig(null);
@@ -678,6 +686,7 @@ function App() {
     if (!backend || !session) return;
     const current = ++generation.current;
     setLoading(true);
+    setWorkspaceLoadFailure(null);
     setOnboardingReady(false);
     setError("");
     try {
@@ -773,6 +782,7 @@ function App() {
           user_settings: mergedSettings,
           captured_alerts: alertsRes.alerts,
         });
+        setLoadedWorkspaceOwner(session.user.id);
         setOnboardingReady(true);
 
         if (init.autoCompletedExistingUser && backend?.saveUserSettings) {
@@ -780,7 +790,11 @@ function App() {
         }
       }
     } catch (e) {
-      if (current === generation.current) setError(errorMessage(e));
+      if (current === generation.current) {
+        const message = errorMessage(e);
+        setError(message);
+        setWorkspaceLoadFailure({ owner: session.user.id, message });
+      }
     } finally {
       if (current === generation.current) setLoading(false);
     }
@@ -1976,10 +1990,16 @@ function App() {
       (scopeUserId
         ? appStorage?.getItem(`${SCOPE_STORAGE_KEY}.${scopeUserId}`)
         : null),
-    // The mobile shell has no switch yet, so it always shows everything.
-    demo || apkMobile ? [] : scopeHouseholds,
+    demo ? [] : scopeHouseholds,
   );
   const changeScope = (next: LedgerScope) => {
+    if (next !== scope) {
+      setSelectedCategories(new Set());
+      if (apkMobile) {
+        setAccountFilter("");
+        setMobileSelectedTx(null);
+      }
+    }
     setScopeChoice(next);
     if (scopeUserId) {
       try {
@@ -1988,6 +2008,15 @@ function App() {
         // Storage full or blocked: the choice still applies for this visit.
       }
     }
+  };
+  const householdScope = isHouseholdScope(scope);
+  const scopedAccountHome = householdScope
+    ? accountHomes.find((home) => home.id === scope)
+    : undefined;
+  const canAddScopedAccount = !householdScope || !!scopedAccountHome;
+  const openScopedAccount = () => {
+    if (canAddScopedAccount)
+      setModal({ kind: "account", home: scopedAccountHome });
   };
   const scopedLedger = useMemo(
     () => scopeLedger(ledger, scope, scopeUserId),
@@ -2167,13 +2196,6 @@ function App() {
       ).total,
     [statsLedger, repCurr, fxRevision],
   );
-  // Accounts lists every account, so its total ignores the scope switch.
-  const allNet = useMemo(() => {
-    if (scope === "all") return net;
-    const all = budgetLedger(ledger);
-    return totalNetBalanceInReporting(all.accounts, all.transactions, repCurr)
-      .total;
-  }, [scope, net, ledger, repCurr, fxRevision]);
   const concealed = (v: number, currency?: string) =>
     hidden ? "••••••" : money(v, currency ?? repCurr);
   const balanceNote = (a: Account, short = false) =>
@@ -2188,7 +2210,7 @@ function App() {
       : "Sum of transactions";
   const categoryCounts = useMemo(() => {
     const counts = new Map<string, number>();
-    for (const t of ledger.transactions) {
+    for (const t of scopedRows ?? ledger.transactions) {
       const seen = new Set<string>();
       for (const part of transactionCategoryAmounts(t)) {
         if (part.category_id && !seen.has(part.category_id)) {
@@ -2198,7 +2220,11 @@ function App() {
       }
     }
     return counts;
-  }, [ledger.transactions]);
+  }, [ledger.transactions, scopedRows]);
+  const visibleCategories = useMemo(
+    () => categoriesInScope(ledger.categories, scope, scopeUserId),
+    [ledger.categories, scope, scopeUserId],
+  );
   const spending = useMemo<SpendingItem[]>(() => {
     const byCategory = new Map<string, number>();
     const accCurrMap = accountCurrencyMap(ledger.accounts);
@@ -2252,6 +2278,7 @@ function App() {
       ? `${backend.url.trim().replace(/\/+$/, "")}|${session.user.id}`
       : "";
 
+  const homeScopeKey = smsOwnerKey ? JSON.stringify([smsOwnerKey, scope]) : "";
   const currentSmsOwner = useRef(smsOwnerKey);
   currentSmsOwner.current = smsOwnerKey;
 
@@ -2884,10 +2911,12 @@ function App() {
           fallback={<div className="loading-inline">{uiText("Loading…")}</div>}
         >
           <NetWorthPage
-            ledger={statsLedger}
+            ledger={apkMobile && householdScope
+              ? { ...statsLedger, net_worth_items: [], net_worth_snapshots: [] }
+              : statsLedger}
             concealed={concealed}
             busy={busy}
-            onAddItem={() => setNetWorthModal({ open: true })}
+            onAddItem={apkMobile && householdScope ? undefined : () => setNetWorthModal({ open: true })}
             onEditItem={(item) => setNetWorthModal({ open: true, item })}
             onDeleteItem={(item) => void deleteNetWorthItem(item)}
             onUpdateValuation={setNetWorthValuationTarget}
@@ -2936,6 +2965,9 @@ function App() {
       {page === "Categories" && (
         <CategoriesPage
           ledger={ledger}
+          visibleCategories={visibleCategories}
+          showScopeGroups={scopeHouseholds.length > 0}
+          canAdd={!householdScope}
           density={density}
           busy={busy}
           categoryCounts={categoryCounts}
@@ -2945,8 +2977,8 @@ function App() {
           onDeleteCategories={setCategoriesToDelete}
           onOpenModal={setModal}
           onOpenRules={() => setRulesOpen(true)}
-          onOpenRecommendedCategories={() => setRecommendedCatOpen(true)}
-          onBulkAdd={() => setBulkAddKind("categories")}
+          onOpenRecommendedCategories={householdScope ? undefined : () => setRecommendedCatOpen(true)}
+          onBulkAdd={householdScope ? undefined : () => setBulkAddKind("categories")}
         />
       )}
     </>
@@ -3216,6 +3248,14 @@ function App() {
     }
   };
 
+  const openingWorkspace = !demo && !!session && loadedWorkspaceOwner !== session.user.id;
+  const workspacePending: WorkspacePending | null = openingWorkspace
+    ? workspaceLoadFailure?.owner === session.user.id
+      ? { kind: "error", message: workspaceLoadFailure.message }
+      : { kind: "loading" }
+    : null;
+  const refreshingWorkspace = !demo && !workspacePending && loading;
+
   return (
     <ItemActionsContext.Provider value={itemActions}>
     <TourProvider
@@ -3227,7 +3267,7 @@ function App() {
       demo={demo}
       demoNewSwitch={demoNewOnboarding}
       locked={locked}
-      loading={loading || !onboardingReady}
+      loading={!!workspacePending || loading || !onboardingReady}
       householdRole={householdRole}
       owner={onboardingOwnerKey || ledgerOwner}
       busy={busy}
@@ -3246,10 +3286,18 @@ function App() {
           apkMobile ? (
             <>
               <MobileAppShell
+                workspacePending={workspacePending}
+                refreshingWorkspace={refreshingWorkspace}
                 page={page}
                 ledger={ledger}
+                displayLedger={overviewLedger}
                 statsLedger={statsLedger}
+                scope={scope}
+                scopeHouseholds={demo ? [] : scopeHouseholds}
+                onScopeChange={changeScope}
                 statsMonthly={statsMonthly}
+                homeScopeKey={homeScopeKey}
+                fxRevision={fxRevision}
                 session={session}
                 userProfile={userProfile}
                 demo={demo}
@@ -3257,7 +3305,7 @@ function App() {
                 month={month}
                 net={net}
                 summary={summary}
-                monthly={monthly}
+                monthly={scopedMonthly}
                 spending={spending}
                 hidden={hidden}
                 busy={busy}
@@ -3301,9 +3349,10 @@ function App() {
                 onSaveTransaction={save}
                 onSaveProfile={saveUserProfile}
                 onAddAccount={() => setModal({ kind: "account" })}
+                onAddScopedAccount={canAddScopedAccount ? openScopedAccount : undefined}
                 onEditAccount={(acc) => setModal({ kind: "account", item: acc })}
                 onDeleteAccount={setAccountToDelete}
-                onAddBudget={(categoryId) =>
+                onAddBudget={householdScope ? undefined : (categoryId) =>
                   setBudgetModal({
                     draft: {
                       start_month: month,
@@ -3312,7 +3361,7 @@ function App() {
                   })
                 }
                 onEditBudget={(item) => setBudgetModal({ item })}
-                onBulkAddBudgets={() => setBulkAddKind("budgets")}
+                onBulkAddBudgets={householdScope ? undefined : () => setBulkAddKind("budgets")}
                 onOpenSmsAutoCapture={(accountId) => openSmsAutoCapture(accountId)}
                 onSmsLinkAction={(action) => openSmsAutoCapture(undefined, action)}
                 onSmsLinksChange={handleSmsLinksChange}
@@ -3339,6 +3388,9 @@ function App() {
                   }
                 }}
                 onRetry={() => void load()}
+                showPrimarySubpageAction={
+                  !householdScope || (page !== "Categories" && page !== "Net Worth")
+                }
                 onPrimarySubpageAction={() => {
                   if (page === "Recurring") setRecurringModal({ open: true });
                   else if (page === "Goals") setGoalModal({ open: true });
@@ -3358,7 +3410,7 @@ function App() {
                   </>
                 }
               />
-              {renderSharedModals(tour)}
+              {!workspacePending && renderSharedModals(tour)}
             </>
           ) : (
             <div className="shell web-workspace">
@@ -3380,8 +3432,8 @@ function App() {
                 page={page}
                 demo={demo}
                 session={session}
-                pendingAlertCount={pendingCapturedAlerts(ledger.captured_alerts).length}
-                linkedSmsCount={smsLinks.length}
+                pendingAlertCount={workspacePending ? 0 : pendingCapturedAlerts(ledger.captured_alerts).length}
+                linkedSmsCount={workspacePending ? 0 : smsLinks.length}
                 onNavigate={navigatePage}
                 onOpenSettings={() => setSettingsOpen(true)}
                 onOpenRules={() => setRulesOpen(true)}
@@ -3415,14 +3467,14 @@ function App() {
           <AppPageHeader
             page={page}
             demo={demo}
-            loading={loading}
+            loading={refreshingWorkspace}
             busy={busy}
-            error={error}
+            error={workspacePending ? "" : error}
             month={month}
             rangeFrom={rangeFrom}
             span={span}
             activeMonths={activeMonths}
-            scopes={demo || apkMobile ? [] : scopeHouseholds}
+            scopes={demo || apkMobile || workspacePending ? [] : scopeHouseholds}
             scope={scope}
             onScopeChange={changeScope}
             onExitDemo={() => {
@@ -3430,8 +3482,14 @@ function App() {
               setDemo(false);
               setLedger(emptyLedger);
             }}
+            showPrimaryAction={
+              !workspacePending && (page === "Accounts" ? canAddScopedAccount :
+              page === "Categories" ? !householdScope : true)
+            }
             onPrimaryAction={() => {
-              if (page === "Recurring") {
+              if (page === "Accounts") {
+                openScopedAccount();
+              } else if (page === "Recurring") {
                 setRecurringModal({ open: true });
               } else if (page === "Budgets") {
                 setBudgetModal({ draft: { start_month: month } });
@@ -3442,11 +3500,7 @@ function App() {
               } else {
                 setModal({
                   kind:
-                    page === "Accounts"
-                      ? "account"
-                      : page === "Categories"
-                        ? "category"
-                        : "transaction",
+                    page === "Categories" ? "category" : "transaction",
                 });
               }
             }}
@@ -3465,6 +3519,9 @@ function App() {
               backendKind={backend?.kind}
             />
           )}
+          {workspacePending ? (
+            <WorkspacePlaceholder page={page} state={workspacePending} onRetry={() => void load()} />
+          ) : (
           <div key={page} className="content-stage">
           {page === "Profile" && (
             <ProfilePage
@@ -3488,7 +3545,9 @@ function App() {
             <OverviewPage
               ledger={overviewLedger}
               statsLedger={statsLedger}
-              statsMonthly={statsMonthly}
+              firstMonth={span === "all" ? null : firstMonth}
+              homeScopeKey={homeScopeKey}
+              fxRevision={fxRevision}
               net={net}
               summary={summary}
               rangeLabel={rangeLabel}
@@ -3505,6 +3564,7 @@ function App() {
               onOpenConfirmAmounts={openConfirmAmounts}
               onNavigate={setPage}
               onSelectAccount={setAccountFilter}
+              onAddAccount={canAddScopedAccount ? openScopedAccount : undefined}
               onOpenModal={setModal}
               onOpenRecurring={(tab = "schedules", filter = "all") => {
                 setRecurringTab(tab);
@@ -3576,7 +3636,9 @@ function App() {
           {page === "Accounts" && (
             <AccountsPage
               ledger={ledger}
-              net={allNet}
+              visibleAccounts={scopedLedger.accounts}
+              canAdd={canAddScopedAccount}
+              net={net}
               density={density}
               busy={busy}
               concealed={concealed}
@@ -3585,7 +3647,10 @@ function App() {
                 setPage("Transactions");
                 setAccountFilter(accountId);
               }}
-              onOpenModal={setModal}
+              onOpenModal={(modal) => {
+                if (modal?.kind === "account" && !modal.item) openScopedAccount();
+                else setModal(modal);
+              }}
               onDeleteAccount={setAccountToDelete}
               smsLinks={smsLinks}
               onOpenSmsAutoCapture={(accountId) => {
@@ -3632,6 +3697,7 @@ function App() {
             />
           )}
           </div>
+          )}
           <footer>
             <img src="/icons/icon.svg" alt="" width={14} height={14} />
             <span>{t("footer.tagline")}</span>
@@ -3639,9 +3705,9 @@ function App() {
           </footer>
         </div>
       </main>
-      {renderSharedModals(tour)}
-      <QuickAddFab disabled={busy} onClick={() => setQuickAdd({})} />
-      {quickAdd && (
+      {!workspacePending && renderSharedModals(tour)}
+      {!workspacePending && <QuickAddFab disabled={busy} onClick={() => setQuickAdd({})} />}
+      {!workspacePending && quickAdd && (
         <QuickAddModal
           ledger={ledger}
           initialDraft={quickAdd}

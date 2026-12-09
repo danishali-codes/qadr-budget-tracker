@@ -82,6 +82,26 @@ body.is-apk-mode dialog.modal .modal-actions {
 
 /* ---------- Shared utilities ---------- */
 
+.m-scope-picker {
+  box-sizing: border-box;
+  max-inline-size: 520px;
+  margin-inline: auto;
+  padding: var(--sl-space-2) var(--sl-space-4) 0;
+}
+
+.m-scope-picker:empty { display: none; }
+
+.m-scope-picker .household-scope {
+  margin-block-end: 0;
+  max-inline-size: 100%;
+}
+
+.m-scope-picker .segmented-btn {
+  min-block-size: 48px;
+  padding-inline: var(--sl-space-3);
+  overflow-wrap: anywhere;
+}
+
 .m-num {
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.025em;

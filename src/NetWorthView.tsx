@@ -236,7 +236,7 @@ export function NetWorthPage({
   ledger: Ledger;
   concealed: (v: number, currency?: string) => string;
   busy: boolean;
-  onAddItem: () => void;
+  onAddItem?: () => void;
   onEditItem: (item: NetWorthItem) => void;
   onDeleteItem: (item: NetWorthItem) => void;
   onUpdateValuation: (item: NetWorthItem) => void;
@@ -419,14 +419,14 @@ export function NetWorthPage({
             {items.filter((i) => i.kind === "liability").length})
           </button>
         </div>
-        <button
+        {onAddItem && <button
           type="button"
           className="primary"
           disabled={busy}
           onClick={onAddItem}
         >
           <Plus size={16} /> {uiText("Add asset or liability")}{" "}
-        </button>
+        </button>}
       </div>
 
       {filteredItems.length === 0 ? (
@@ -434,20 +434,19 @@ export function NetWorthPage({
           <div className="empty">
             <Landmark size={26} />
             <h3>{uiText("No tracked assets or liabilities yet")}</h3>
-            <p>
-              {" "}
+            {onAddItem && <p>
               {uiText(
                 "Add investments, gold, property, crypto, or loans to track your full Net Worth beyond everyday cash accounts.",
-              )}{" "}
-            </p>
-            <button
+              )}
+            </p>}
+            {onAddItem && <button
               type="button"
               className="primary"
               disabled={busy}
               onClick={onAddItem}
             >
               <Plus size={16} /> {uiText("Add asset or liability")}{" "}
-            </button>
+            </button>}
           </div>
         </section>
       ) : (

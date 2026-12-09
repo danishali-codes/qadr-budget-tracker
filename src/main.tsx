@@ -1,4 +1,5 @@
 import { translateText as uiText } from "./i18n";
+import { WorkspacePlaceholder, type WorkspacePending } from "./WorkspacePlaceholder";
 import React, {
   Suspense,
   lazy,
@@ -250,6 +251,8 @@ function App() {
     [deleteOpen, setDeleteOpen] = useState(false),
     [error, setError] = useState(""),
     [loading, setLoading] = useState(false),
+    [loadedWorkspaceOwner, setLoadedWorkspaceOwner] = useState<string | null>(null),
+    [workspaceLoadFailure, setWorkspaceLoadFailure] = useState<{ owner: string; message: string } | null>(null),
     [busy, setBusy] = useState(false),
     [search, setSearch] = useState(""),
     [accountFilter, setAccountFilter] = useState(""),
@@ -621,6 +624,9 @@ function App() {
         setPendingMfa(null);
       } else {
         generation.current++;
+        setLoadedWorkspaceOwner(null);
+        setWorkspaceLoadFailure(null);
+        setLoading(false);
         setLedger(emptyLedger);
         setLocked(false);
         setLockConfig(null);
@@ -680,6 +686,7 @@ function App() {
     if (!backend || !session) return;
     const current = ++generation.current;
     setLoading(true);
+    setWorkspaceLoadFailure(null);
     setOnboardingReady(false);
     setError("");
     try {
@@ -775,6 +782,7 @@ function App() {
           user_settings: mergedSettings,
           captured_alerts: alertsRes.alerts,
         });
+        setLoadedWorkspaceOwner(session.user.id);
         setOnboardingReady(true);
 
         if (init.autoCompletedExistingUser && backend?.saveUserSettings) {
@@ -782,7 +790,11 @@ function App() {
         }
       }
     } catch (e) {
-      if (current === generation.current) setError(errorMessage(e));
+      if (current === generation.current) {
+        const message = errorMessage(e);
+        setError(message);
+        setWorkspaceLoadFailure({ owner: session.user.id, message });
+      }
     } finally {
       if (current === generation.current) setLoading(false);
     }
@@ -3236,6 +3248,14 @@ function App() {
     }
   };
 
+  const openingWorkspace = !demo && !!session && loadedWorkspaceOwner !== session.user.id;
+  const workspacePending: WorkspacePending | null = openingWorkspace
+    ? workspaceLoadFailure?.owner === session.user.id
+      ? { kind: "error", message: workspaceLoadFailure.message }
+      : { kind: "loading" }
+    : null;
+  const refreshingWorkspace = !demo && !workspacePending && loading;
+
   return (
     <ItemActionsContext.Provider value={itemActions}>
     <TourProvider
@@ -3247,7 +3267,7 @@ function App() {
       demo={demo}
       demoNewSwitch={demoNewOnboarding}
       locked={locked}
-      loading={loading || !onboardingReady}
+      loading={!!workspacePending || loading || !onboardingReady}
       householdRole={householdRole}
       owner={onboardingOwnerKey || ledgerOwner}
       busy={busy}
@@ -3266,6 +3286,8 @@ function App() {
           apkMobile ? (
             <>
               <MobileAppShell
+                workspacePending={workspacePending}
+                refreshingWorkspace={refreshingWorkspace}
                 page={page}
                 ledger={ledger}
                 displayLedger={overviewLedger}
@@ -3388,7 +3410,7 @@ function App() {
                   </>
                 }
               />
-              {renderSharedModals(tour)}
+              {!workspacePending && renderSharedModals(tour)}
             </>
           ) : (
             <div className="shell web-workspace">
@@ -3410,8 +3432,8 @@ function App() {
                 page={page}
                 demo={demo}
                 session={session}
-                pendingAlertCount={pendingCapturedAlerts(ledger.captured_alerts).length}
-                linkedSmsCount={smsLinks.length}
+                pendingAlertCount={workspacePending ? 0 : pendingCapturedAlerts(ledger.captured_alerts).length}
+                linkedSmsCount={workspacePending ? 0 : smsLinks.length}
                 onNavigate={navigatePage}
                 onOpenSettings={() => setSettingsOpen(true)}
                 onOpenRules={() => setRulesOpen(true)}
@@ -3445,14 +3467,14 @@ function App() {
           <AppPageHeader
             page={page}
             demo={demo}
-            loading={loading}
+            loading={refreshingWorkspace}
             busy={busy}
-            error={error}
+            error={workspacePending ? "" : error}
             month={month}
             rangeFrom={rangeFrom}
             span={span}
             activeMonths={activeMonths}
-            scopes={demo || apkMobile ? [] : scopeHouseholds}
+            scopes={demo || apkMobile || workspacePending ? [] : scopeHouseholds}
             scope={scope}
             onScopeChange={changeScope}
             onExitDemo={() => {
@@ -3461,8 +3483,8 @@ function App() {
               setLedger(emptyLedger);
             }}
             showPrimaryAction={
-              page === "Accounts" ? canAddScopedAccount :
-              page === "Categories" ? !householdScope : true
+              !workspacePending && (page === "Accounts" ? canAddScopedAccount :
+              page === "Categories" ? !householdScope : true)
             }
             onPrimaryAction={() => {
               if (page === "Accounts") {
@@ -3497,6 +3519,9 @@ function App() {
               backendKind={backend?.kind}
             />
           )}
+          {workspacePending ? (
+            <WorkspacePlaceholder page={page} state={workspacePending} onRetry={() => void load()} />
+          ) : (
           <div key={page} className="content-stage">
           {page === "Profile" && (
             <ProfilePage
@@ -3672,6 +3697,7 @@ function App() {
             />
           )}
           </div>
+          )}
           <footer>
             <img src="/icons/icon.svg" alt="" width={14} height={14} />
             <span>{t("footer.tagline")}</span>
@@ -3679,9 +3705,9 @@ function App() {
           </footer>
         </div>
       </main>
-      {renderSharedModals(tour)}
-      <QuickAddFab disabled={busy} onClick={() => setQuickAdd({})} />
-      {quickAdd && (
+      {!workspacePending && renderSharedModals(tour)}
+      {!workspacePending && <QuickAddFab disabled={busy} onClick={() => setQuickAdd({})} />}
+      {!workspacePending && quickAdd && (
         <QuickAddModal
           ledger={ledger}
           initialDraft={quickAdd}

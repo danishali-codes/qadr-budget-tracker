@@ -545,6 +545,7 @@ export const ARABIC_UI: Record<string, string> = {
   "Restore mode": "طريقة الاستعادة",
   "Restoring…": "جارٍ الاستعادة…",
   Resume: "استئناف",
+  "Refreshing workspace…": "جارٍ تحديث مساحة العمل…",
   "Retry loading presets": "إعادة محاولة تحميل القوالب",
   "Review suggestions": "مراجعة الاقتراحات",
   "Review transactions": "مراجعة المعاملات",

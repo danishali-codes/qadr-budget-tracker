@@ -1,3 +1,4 @@
+import { WorkspacePlaceholder, type WorkspacePending } from "../WorkspacePlaceholder";
 import React, { useEffect } from "react";
 import { ArrowLeft, Plus } from "lucide-react";
 import type { AppLockConfig } from "../appLock";
@@ -113,6 +114,8 @@ export function MobileAppShell({
   onPrimarySubpageAction,
   showPrimarySubpageAction = true,
   secondaryContent,
+  workspacePending,
+  refreshingWorkspace,
   homeTopBanner,
   onboardingState,
   onContinueWalkthrough,
@@ -203,6 +206,8 @@ export function MobileAppShell({
   onPrimarySubpageAction: () => void;
   showPrimarySubpageAction?: boolean;
   secondaryContent: React.ReactNode;
+  workspacePending?: WorkspacePending | null;
+  refreshingWorkspace?: boolean;
   homeTopBanner?: React.ReactNode;
   onboardingState?: OnboardingState;
   onContinueWalkthrough?: () => void;
@@ -254,7 +259,7 @@ export function MobileAppShell({
           <h1 className="m-page-title">{uiText(mobileTabs.find(tab => tab.id === activeTab)!.label)}</h1>
           {/* Adding a transaction belongs to Home and Activity; the other tabs
               have their own add action (new account, add budget). */}
-          {(page === "Overview" || page === "Transactions") && (
+          {!workspacePending && (page === "Overview" || page === "Transactions") && (
             <button type="button" className="m-add-action" data-tour="apk-quick-add" disabled={busy}
               aria-label={uiText("Add transaction")} onClick={() => onOpenQuickAdd({})}>
               <Plus size={18} aria-hidden /> {uiText("Add")}
@@ -266,7 +271,11 @@ export function MobileAppShell({
         key={page}
         className={isSubpage ? "m-subpage-stage" : "m-view-stage"}
       >
+      {workspacePending ? (
+        <WorkspacePlaceholder page={page} state={workspacePending} onRetry={onRetry} />
+      ) : (<>
       {!isSubpage || page === "Accounts" ? scopePicker : null}
+      {refreshingWorkspace && <p className="workspace-refresh-note" role="status">{uiText("Refreshing workspace…")}</p>}
       {page === "Overview" && (
         <MobileHome
           ledger={displayLedger}
@@ -444,17 +453,18 @@ export function MobileAppShell({
           <div className="m-subpage-body">{secondaryContent}</div>
         </>
       )}
+      </>)}
       </div>
 
       {!isSmsReview && (
         <MobileBottomNav
           activeTab={activeTab}
-          pendingAlertCount={pendingAlerts.length + unparsedSmsCount}
+          pendingAlertCount={workspacePending ? 0 : pendingAlerts.length + unparsedSmsCount}
           onSelectTab={(tab) => onNavigate(tab)}
         />
       )}
 
-      {selectedTx && (
+      {!workspacePending && selectedTx && (
         <MobileTxDetailSheet
           tx={selectedTx}
           category={
@@ -482,7 +492,7 @@ export function MobileAppShell({
         />
       )}
 
-      {(quickAdd || editingQuickTx) && (
+      {!workspacePending && (quickAdd || editingQuickTx) && (
         <MobileQuickAddSheet
           ledger={ledger}
           initialDraft={quickAdd ?? undefined}

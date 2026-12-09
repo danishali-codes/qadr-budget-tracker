@@ -1814,7 +1814,8 @@ function App() {
   }
   const itemActions: ItemActionsApi = {
     busy,
-    canReorder: demo || online,
+    // PocketBase has no sort_order field, so manual order is Supabase only.
+    canReorder: demo || (online && backend?.kind === "supabase"),
     edit(kind, item) {
       if (kind === "budget") setBudgetModal({ item: item as Budget });
       else
@@ -1890,15 +1891,21 @@ function App() {
     try {
       let created: Category[] = [];
       if (plan.categories.length) {
-        if (demo) created = plan.categories.map((c) => ({ ...c, id: demoId() }));
+        // Each saved batch joins the ledger at once, so if a later batch
+        // fails, the dialog already shows the earlier ones as existing.
+        const addCategories = (records: Category[]) => {
+          created.push(...records);
+          if (current === generation.current)
+            setLedger((l) => ({ ...l, categories: [...l.categories, ...records] }));
+        };
+        if (demo) addCategories(plan.categories.map((c) => ({ ...c, id: demoId() })));
         else {
           if (!backend || !session) throw new Error("Please sign in.");
-          await backend.createMany("categories", plan.categories, (_n, records) => {
-            created.push(...records);
-          });
+          await backend.createMany("categories", plan.categories, (_n, records) =>
+            addCategories(records),
+          );
         }
         if (current !== generation.current) return;
-        setLedger((l) => ({ ...l, categories: [...l.categories, ...created] }));
       }
       if (plan.budgets.length) {
         const byName = new Map(
@@ -1920,16 +1927,18 @@ function App() {
               ]
             : [];
         });
-        let saved: Budget[] = [];
-        if (demo) saved = budgets.map((b) => ({ ...b, id: demoId() }));
+        const addBudgets = (records: Budget[]) => {
+          if (current === generation.current)
+            setLedger((l) => ({ ...l, budgets: [...(l.budgets ?? []), ...records] }));
+        };
+        if (demo) addBudgets(budgets.map((b) => ({ ...b, id: demoId() })));
         else {
           if (!backend || !session) throw new Error("Please sign in.");
-          await backend.createMany("budgets", budgets, (_n, records) => {
-            saved.push(...records);
-          });
+          await backend.createMany("budgets", budgets, (_n, records) =>
+            addBudgets(records),
+          );
         }
         if (current !== generation.current) return;
-        setLedger((l) => ({ ...l, budgets: [...(l.budgets ?? []), ...saved] }));
       }
       setBulkAddKind(null);
     } finally {

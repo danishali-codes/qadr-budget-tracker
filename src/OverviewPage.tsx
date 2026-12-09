@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ArrowDownLeft,
   ArrowRight,
@@ -30,6 +30,52 @@ import { HomeAccountPicker, useHomeAccountPicks } from "./HomeAccountPicker";
 import { HomeNetWorthChart } from "./HomeNetWorthChart";
 import { homeNetWorthSeries } from "./homeNetWorth";
 import { useLocale } from "./i18n";
+import { WorkspacePlaceholder, type WorkspacePending } from "./WorkspacePlaceholder";
+import { workspaceSectionPage, type WorkspaceSection } from "./workspaceData";
+
+function DeferredDashboard({
+  section,
+  pending,
+  request,
+  children,
+}: {
+  section: WorkspaceSection;
+  pending: WorkspacePending | null;
+  request?: (section: WorkspaceSection) => void;
+  children: ReactNode;
+}) {
+  const near = useRef<HTMLDivElement>(null);
+  const [activated, setActivated] = useState(false);
+  useEffect(() => {
+    if (!near.current || !pending || activated) return;
+    if (!("IntersectionObserver" in window)) {
+      setActivated(true);
+      return;
+    }
+    const observer = new IntersectionObserver(([item]) => {
+      if (item.isIntersecting) {
+        setActivated(true);
+        observer.disconnect();
+      }
+    }, { rootMargin: "120px" });
+    observer.observe(near.current);
+    return () => observer.disconnect();
+  }, [activated, Boolean(pending)]);
+  useEffect(() => {
+    if (activated && pending?.kind === "loading") request?.(section);
+  }, [activated, pending?.kind, request, section]);
+  if (!pending) return children;
+  return (
+    <div ref={near}>
+      <WorkspacePlaceholder
+        page={workspaceSectionPage[section]}
+        state={pending}
+        announceLoading={activated}
+        onRetry={() => request?.(section)}
+      />
+    </div>
+  );
+}
 
 export interface SpendingItem {
   id: string;
@@ -45,6 +91,8 @@ export function OverviewPage({
   statsLedger,
   firstMonth,
   homeScopeKey,
+  sectionPending,
+  onRequestSection,
   fxRevision,
   summary,
   rangeLabel,
@@ -74,6 +122,8 @@ export function OverviewPage({
   statsLedger?: Ledger;
   firstMonth: string | null;
   homeScopeKey: string;
+  sectionPending?: (part: WorkspaceSection) => WorkspacePending | null;
+  onRequestSection?: (part: WorkspaceSection) => void;
   fxRevision: number;
   summary: { income: number; expense: number; estimatedCount?: number };
   rangeLabel: string;
@@ -396,27 +446,33 @@ export function OverviewPage({
           )}
         </section>
       </div>
-      <DashboardRecurring
-        ledger={ledger}
-        month={month}
-        concealed={concealed}
-        busy={busy}
-        onOpenRecurring={onOpenRecurring}
-        onConfirm={onConfirmOccurrence}
-      />
-      <DashboardGoals
-        ledger={ledger}
-        concealed={concealed}
-        onOpenGoals={() => onNavigate("Goals")}
-        onAddGoal={onAddGoal}
-        onContributeGoal={onContributeGoal}
-      />
-      <DashboardNetWorth
-        ledger={statsLedger ?? ledger}
-        accountLedger={ledger}
-        concealed={concealed}
-        onOpenNetWorth={() => onNavigate("Net Worth")}
-      />
+      <DeferredDashboard section="recurring" pending={sectionPending?.("recurring") ?? null} request={onRequestSection}>
+        <DashboardRecurring
+          ledger={ledger}
+          month={month}
+          concealed={concealed}
+          busy={busy}
+          onOpenRecurring={onOpenRecurring}
+          onConfirm={onConfirmOccurrence}
+        />
+      </DeferredDashboard>
+      <DeferredDashboard section="goals" pending={sectionPending?.("goals") ?? null} request={onRequestSection}>
+        <DashboardGoals
+          ledger={ledger}
+          concealed={concealed}
+          onOpenGoals={() => onNavigate("Goals")}
+          onAddGoal={onAddGoal}
+          onContributeGoal={onContributeGoal}
+        />
+      </DeferredDashboard>
+      <DeferredDashboard section="netWorth" pending={sectionPending?.("netWorth") ?? null} request={onRequestSection}>
+        <DashboardNetWorth
+          ledger={statsLedger ?? ledger}
+          accountLedger={ledger}
+          concealed={concealed}
+          onOpenNetWorth={() => onNavigate("Net Worth")}
+        />
+      </DeferredDashboard>
     </>
   );
 }

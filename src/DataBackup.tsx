@@ -1,3 +1,4 @@
+import { readCompleteWorkspace } from "./workspaceData";
 import { translateText as uiText } from "./i18n";
 import { backend } from "./client";
 import { useRef, useState } from "react";
@@ -20,12 +21,14 @@ import { downloadBlob, transactionsToCsv } from "./export";
 export function DataBackup({
   ledger,
   demo = false,
+  ownerId,
   presetStore,
   busy,
   onRestore,
 }: {
   ledger: Ledger;
   demo?: boolean;
+  ownerId?: string;
   presetStore: Pick<PresetStore, "load" | "save">;
   busy?: boolean;
   onRestore: (backup: QadrBackup, mode: RestoreMode) => Promise<void>;
@@ -77,7 +80,15 @@ export function DataBackup({
       const api = demo ? null : backend;
       await assertPortableBackupSupported(api);
       const { presets } = await presetStore.load();
-      const backup = createBackup(ledger, presets);
+      // Read the complete server snapshot on demand. The page's ledger may
+      // intentionally be missing domains that haven't been opened yet.
+      const ownsCurrentSession = async () =>
+        !api || Boolean(ownerId && (await api.getSession())?.user.id === ownerId);
+      const verifyOwner = async () => {
+        if (!await ownsCurrentSession()) throw new Error("Your session changed. Try again.");
+      };
+      const full = api ? await readCompleteWorkspace(api, ownsCurrentSession) : ledger;
+      const backup = createBackup(full, presets);
       if (api) {
         const [notifications, households] = await Promise.all([
           api.loadNotificationPrefs(),
@@ -92,8 +103,9 @@ export function DataBackup({
           );
       }
       let totalReceiptBytes = 0;
-      for (const tx of ledger.transactions) {
+      for (const tx of full.transactions) {
         if (!tx.receipt) continue;
+        await verifyOwner();
         const blob = api
           ? await api.getReceiptBlob(tx.id, tx.receipt)
           : await fetch(tx.receipt).then((r) => r.blob());
@@ -115,6 +127,7 @@ export function DataBackup({
           base64,
         });
       }
+      await verifyOwner();
       downloadBlob(
         serializeBackup(backup),
         `qadr-backup-${today()}.json`,

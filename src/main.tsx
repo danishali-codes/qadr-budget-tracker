@@ -1,5 +1,15 @@
 import { translateText as uiText } from "./i18n";
-import { WorkspacePlaceholder, type WorkspacePending } from "./WorkspacePlaceholder";
+import {
+  WorkspacePlaceholder,
+  WorkspaceDependencyDialog,
+  type WorkspacePending,
+} from "./WorkspacePlaceholder";
+import {
+  readCompleteWorkspace,
+  workspacePageSections,
+  workspaceSectionPage,
+  type WorkspaceSection,
+} from "./workspaceData";
 import React, {
   Suspense,
   lazy,
@@ -288,6 +298,12 @@ function App() {
     [view, setView] = useState("month"),
     [rangeFrom, setRangeFrom] = useState(today().slice(0, 7)),
     [hidden, setHidden] = useState(false);
+  const [workspaceParts, setWorkspaceParts] = useState<
+    Partial<Record<WorkspaceSection, WorkspacePending | "ready">>
+  >({});
+  const readyWorkspaceParts = useRef(new Set<WorkspaceSection>());
+  const workspacePartRequests = useRef(new Map<WorkspaceSection, Promise<void>>());
+  const lazyWorkspace = Boolean(backend?.loadWorkspaceCore && backend?.loadWorkspaceSection);
   const [helpDeepLinkArticle, setHelpDeepLinkArticle] = useState<string | null>(
     initialHelpArticle,
   );
@@ -664,6 +680,9 @@ function App() {
         setPendingMfa(null);
       } else {
         generation.current++;
+        readyWorkspaceParts.current.clear();
+        workspacePartRequests.current.clear();
+        setWorkspaceParts({});
         setLoadedWorkspaceOwner(null);
         setWorkspaceLoadFailure(null);
         setLoading(false);
@@ -725,27 +744,89 @@ function App() {
       window.clearInterval(timer);
     };
   }, [session?.user.id, demo, locked, lockConfig, idleSignOutMinutes]);
+  const requestWorkspacePart = useCallback((part: WorkspaceSection) => {
+    const api = backend;
+    const userId = session?.user.id;
+    if (
+      demo || !userId || loadedWorkspaceOwner !== userId || loading ||
+      !api?.loadWorkspaceSection || readyWorkspaceParts.current.has(part) ||
+      workspacePartRequests.current.has(part)
+    ) return;
+    const token = generation.current;
+    const belongsToOwner = () =>
+      token === generation.current && owner.current === userId;
+
+    setWorkspaceParts((prev) => ({ ...prev, [part]: { kind: "loading" } }));
+    const request = api.loadWorkspaceSection(part).then((data) => {
+      if (!belongsToOwner()) return;
+      readyWorkspaceParts.current.add(part);
+      setLedger((prev) => ({ ...prev, ...data }));
+      setWorkspaceParts((prev) => ({ ...prev, [part]: "ready" }));
+    }).catch((e) => {
+      if (!belongsToOwner()) return;
+      setWorkspaceParts((prev) => ({
+        ...prev,
+        [part]: { kind: "error", message: errorMessage(e) },
+      }));
+    }).finally(() => {
+      if (workspacePartRequests.current.get(part) === request) {
+        workspacePartRequests.current.delete(part);
+      }
+    });
+    workspacePartRequests.current.set(part, request);
+  }, [demo, session?.user.id, loadedWorkspaceOwner, loading, setLedger]);
+
   async function load() {
     if (!backend || !session) return;
+    const api = backend;
     const current = ++generation.current;
+    const userId = session.user.id;
+    const belongsToOwner = () =>
+      current === generation.current && owner.current === userId;
+    const sameOwner = loadedWorkspaceOwner === userId;
+    const previouslyLoaded = sameOwner ? [...readyWorkspaceParts.current] : [];
+    if (!sameOwner) readyWorkspaceParts.current.clear();
+    workspacePartRequests.current.clear();
+    setWorkspaceParts(Object.fromEntries(previouslyLoaded.map((part) => [part, "ready"])));
     setLoading(true);
     setWorkspaceLoadFailure(null);
-    setOnboardingReady(false);
+    if (!sameOwner) setOnboardingReady(false);
     setError("");
     try {
-      const [data, alertsRes, hhRes, nwPlanRes] = await Promise.all([
-        backend.load(),
-        backend
-          .loadCapturedAlerts()
-          .catch(() => ({ alerts: [], supported: false })),
-        typeof backend.loadHouseholds === "function"
-          ? backend.loadHouseholds().catch(() => null)
+      const readCore = lazyWorkspace ? api.loadWorkspaceCore!() : api.load();
+      const readHouseholds = api.loadHouseholds?.() ?? Promise.resolve(null);
+      const household = lazyWorkspace ? readHouseholds : readHouseholds.catch(() => null);
+      // Membership must resolve before household endpoints, but the shared
+      // ledger need not wait for the larger transaction query to finish.
+      const emptyShared = { expenses: [], settlements: [], supported: false };
+      const shared = household.then((result) => {
+        if (
+          !belongsToOwner() || !api.loadSharedExpenses || !result?.supported ||
+          !result.households.some((h) =>
+            userRoleInHousehold(result.members, h.id, userId, h.owner_id) !== null
+          )
+        ) return emptyShared;
+        const read = api.loadSharedExpenses();
+        return lazyWorkspace ? read : read.catch(() => emptyShared);
+      });
+      const [core, alertsRes, hhRes, nwPlanRes, refreshParts, sharedRes] = await Promise.all([
+        readCore,
+        api.loadCapturedAlerts().catch(() => ({ alerts: [], supported: false })),
+        household,
+        !lazyWorkspace && api.loadNetWorthPlanning
+          ? api.loadNetWorthPlanning().catch(() => null)
           : Promise.resolve(null),
-        typeof backend.loadNetWorthPlanning === "function"
-          ? backend.loadNetWorthPlanning().catch(() => null)
-          : Promise.resolve(null),
+        Promise.all(previouslyLoaded.map(async (part) => {
+          try {
+            return [part, await api.loadWorkspaceSection?.(part), null] as const;
+          } catch (e) {
+            return [part, undefined, errorMessage(e)] as const;
+          }
+        })),
+        shared,
       ]);
-      if (current === generation.current) {
+      const data: Ledger = Object.assign({}, core, ...refreshParts.map(([, patch]) => patch ?? {}));
+      if (belongsToOwner()) {
         savedTx.current.clear();
         let fallbackSettings = data.user_settings;
         if (!fallbackSettings) {
@@ -771,8 +852,6 @@ function App() {
           else if (roles.includes("editor")) resolvedRole = "editor";
           else if (roles.includes("viewer")) resolvedRole = "viewer";
         }
-        setHouseholdRole(resolvedRole);
-        setScopeChoice(null);
         const nextScopeHouseholds: ScopeHousehold[] =
           hhRes && hhRes.supported
             ? hhRes.households
@@ -787,7 +866,6 @@ function App() {
                 )
                 .map((h) => ({ id: h.id, name: h.name }))
             : [];
-        setScopeHouseholds(nextScopeHouseholds);
         const nextAccountHomes =
           hhRes && hhRes.supported
             ? hhRes.households
@@ -803,16 +881,6 @@ function App() {
                 )
                 .map((h) => ({ id: h.id, name: h.name }))
             : [];
-        setAccountHomes(nextAccountHomes);
-
-        const sharedRes =
-          typeof backend.loadSharedExpenses === "function" &&
-          nextScopeHouseholds.length > 0
-            ? await backend
-                .loadSharedExpenses()
-                .catch(() => ({ expenses: [], settlements: [], supported: false }))
-            : { expenses: [], settlements: [], supported: false };
-        if (current !== generation.current) return;
         const legacyCatIds = new Set(data.categories.map((c) => c.id));
         const homesToLoadOwned = new Set(nextAccountHomes.map((h) => h.id));
         if (sharedRes.supported) {
@@ -836,11 +904,15 @@ function App() {
                 }),
               )
             : ([] as Array<readonly [string, OwnedHouseholdData | null]>);
-        if (current !== generation.current) return;
+        if (!belongsToOwner()) return;
         const nextOwnedByHome: Record<string, OwnedHouseholdData> = {};
         for (const [hid, owned] of ownedEntries) {
           if (owned) nextOwnedByHome[hid] = owned;
         }
+        setHouseholdRole(resolvedRole);
+        setScopeChoice(null);
+        setScopeHouseholds(nextScopeHouseholds);
+        setAccountHomes(nextAccountHomes);
         setOwnedByHome(nextOwnedByHome);
         setSharedExpenses(sharedRes.supported ? sharedRes.expenses : []);
 
@@ -862,17 +934,23 @@ function App() {
           ...(fallbackSettings ?? {}),
           onboarding: init.state,
         };
-        setLedger({
+        setLedger((prev) => ({
+          // If a warm section refresh fails, keep its last successful reading.
+          ...(sameOwner ? prev : emptyLedger),
           ...data,
           user_settings: mergedSettings,
-          captured_alerts: alertsRes.alerts,
-          net_worth_account_inclusions: nwPlanRes?.supported
-            ? nwPlanRes.inclusions
-            : (data.net_worth_account_inclusions ?? []),
-          loan_payoff_plans: nwPlanRes?.supported
-            ? nwPlanRes.loanPlans
-            : (data.loan_payoff_plans ?? []),
-        });
+          captured_alerts: alertsRes.supported ? alertsRes.alerts : (sameOwner ? prev.captured_alerts : []),
+          ...(!lazyWorkspace && nwPlanRes?.supported
+            ? {
+                net_worth_account_inclusions: nwPlanRes.inclusions,
+                loan_payoff_plans: nwPlanRes.loanPlans,
+              }
+            : {}),
+        }));
+        const partErrors = refreshParts.filter(([, , message]) => message);
+        if (partErrors.length) {
+          setError(partErrors.map(([part, , message]) => `${workspaceSectionPage[part]}: ${message}`).join(" · "));
+        }
         setLoadedWorkspaceOwner(session.user.id);
         setOnboardingReady(true);
 
@@ -881,13 +959,13 @@ function App() {
         }
       }
     } catch (e) {
-      if (current === generation.current) {
+      if (belongsToOwner()) {
         const message = errorMessage(e);
         setError(message);
         setWorkspaceLoadFailure({ owner: session.user.id, message });
       }
     } finally {
-      if (current === generation.current) setLoading(false);
+      if (belongsToOwner()) setLoading(false);
     }
   }
   async function refreshSharedExpenses() {
@@ -1191,6 +1269,7 @@ function App() {
       setSchemaDismissed(false);
       return;
     }
+    if (lazyWorkspace && (!settingsOpen || schemaStatus?.checked)) return;
     let active = true;
     const api = backend;
     checkSchemaStatus((table) => api.probeCollection(table)).then((status) => {
@@ -1199,7 +1278,7 @@ function App() {
     return () => {
       active = false;
     };
-  }, [session?.user.id, demo]);
+  }, [session?.user.id, demo, lazyWorkspace, settingsOpen]);
   function startDemo() {
     setDemo(true);
     setHouseholdRole(null);
@@ -2096,10 +2175,14 @@ function App() {
       run: async (ctx) => {
         checkOwner(stillOwner);
         try {
+          const complete = await readCompleteWorkspace(api, stillOwner, "restore");
+          if (mode === "empty" && (complete.loan_payoff_plans?.length || complete.net_worth_account_inclusions?.length)) {
+            throw new Error("An empty-workspace restore cannot replace an existing payoff plan or Net Worth override.");
+          }
           const { ledger: nextLedger } = await executeRestore({
             backup,
             mode,
-            existingLedger: ledgerRef.current,
+            existingLedger: complete,
             existingPresets,
             presetStore,
             backend: api,
@@ -2109,7 +2192,13 @@ function App() {
             shouldContinue: stillOwner,
             onProgress: (done) => ctx.progress(done),
           });
-          if (stillOwner()) setLedger(nextLedger);
+          if (stillOwner()) {
+            setLedger({
+              ...nextLedger,
+              loan_payoff_plans: complete.loan_payoff_plans,
+              net_worth_account_inclusions: complete.net_worth_account_inclusions,
+            });
+          }
         } catch (e) {
           if (stillOwner()) await load();
           throw e;
@@ -2231,6 +2320,28 @@ function App() {
     setAccountFilter,
     updateTransactions,
   });
+  const routeSections = workspacePageSections(page);
+  const hasPendingDeletion = Boolean(accountToDelete || categoriesToDelete || transactionsToDelete);
+  useEffect(() => {
+    if (demo || !lazyWorkspace) return;
+    const needed = new Set(workspacePageSections(page));
+    if (hasPendingDeletion) needed.add("recurring");
+    for (const part of needed) requestWorkspacePart(part);
+  }, [page, demo, lazyWorkspace, hasPendingDeletion, requestWorkspacePart]);
+
+  function workspacePartPending(part: WorkspaceSection): WorkspacePending | null {
+    if (demo || !lazyWorkspace || !session) return null;
+    const state = loadedWorkspaceOwner === session.user.id ? workspaceParts[part] : undefined;
+    return state === "ready" ? null : (state ?? { kind: "loading" });
+  }
+  const pendingRoutePart = routeSections.find((part) => workspacePartPending(part));
+  const pendingDeletionPart = hasPendingDeletion ? workspacePartPending("recurring") : null;
+  const retryWorkspace = () => {
+    if (pendingRoutePart && loadedWorkspaceOwner === session?.user.id)
+      requestWorkspacePart(pendingRoutePart);
+    else void load();
+  };
+
   async function remove(
     table: "categories" | "transactions" | "recurring" | "budgets",
     id: string,
@@ -2923,29 +3034,40 @@ function App() {
     setUnparsedSmsItems(items);
   }, [smsOwnerKey, demo]);
 
+  const smsToolsOpen = apkMobile || page === "Inbox" || importOpen || smsOpen ||
+    captureAlertsOpen || smsAutoCaptureOpen || unparsedSmsOpen || settingsOpen;
+  const remoteTemplatesOwner = useRef("");
+  const remoteClustersOwner = useRef("");
   useEffect(() => {
     let live = true;
+    const isLive = () => live && smsOwnerKey === currentSmsOwner.current;
     if (!smsOwnerKey) {
       setSmsLinks([]);
       setUnparsedSmsItems([]);
       setLearnedTemplates([]);
+      setEncryptedClusters([]);
+      remoteTemplatesOwner.current = "";
+      remoteClustersOwner.current = "";
       return () => {
         live = false;
       };
     }
     void platformBridge.getLinks(smsOwnerKey).then((loaded) => {
-      if (live) setSmsLinks(loaded);
+      if (isLive()) setSmsLinks(loaded);
     });
     void platformBridge.getUnparsedSms(smsOwnerKey, demo).then((items) => {
-      if (live) setUnparsedSmsItems(items);
+      if (isLive()) setUnparsedSmsItems(items);
     });
     void (async () => {
       const localTemplates = await platformBridge.getLearnedTemplates(smsOwnerKey);
-      if (!live) return;
-      if (!demo && backend?.loadLearnedTemplates) {
+      if (!isLive()) return;
+      if (
+        !demo && smsToolsOpen && loadedWorkspaceOwner === session?.user.id &&
+        remoteTemplatesOwner.current !== smsOwnerKey && backend?.loadLearnedTemplates
+      ) {
         try {
           const remote = await backend.loadLearnedTemplates();
-          if (live && remote.supported) {
+          if (isLive() && remote.supported) {
             const byId = new Map<string, LearnedTemplate>();
             for (const t of localTemplates) byId.set(t.id, t);
             // A newly downloaded legacy template can evaluate this owner's backlog.
@@ -2953,50 +3075,61 @@ function App() {
             const arrivals = remote.templates.filter(t => !byId.has(t.id));
             const backlog = arrivals.length ? await platformBridge.getUnparsedSms(smsOwnerKey, false) : [];
             const links = backlog.length ? await platformBridge.getLinks(smsOwnerKey) : [];
-            const accounts = links.length ? (await backend.load()).accounts : [];
+            // This local rule evaluation needs just the accounts already loaded
+            // for this owner, never another unfiltered workspace fetch.
+            const accounts = links.length ? ledgerRef.current.accounts : [];
             for (const rt of remote.templates) {
-              if (!live) return;
+              if (!isLive()) return;
               const existing = byId.get(rt.id);
               if (existing) continue;
               let newHits = 0;
               for (const item of backlog) {
-                if (!live) return;
+                if (!isLive()) return;
                 const link = matchSmsToLink(item.sender, extractCardLast4(item.body, null), links);
                 const account = accounts.find(a => a.id === link?.account_id);
                 if (!account || !item.sms_hash) continue;
                 const result = await stageLearnedSamples(rt, {
                   ...item, accountId: account.id, currency: accountCurrency(account),
-                }, () => live);
+                }, isLive);
                 newHits += result.newHits;
               }
-              if (!live) return;
+              if (!isLive()) return;
               const downloaded = newHits ? {...rt, hits: rt.hits + newHits, last_hit_at: new Date().toISOString()} : rt;
               if (await platformBridge.saveLearnedTemplate(downloaded, smsOwnerKey)) byId.set(rt.id, downloaded);
             }
-            if (live) setLearnedTemplates([...byId.values()]);
+            if (isLive()) {
+              remoteTemplatesOwner.current = smsOwnerKey;
+              setLearnedTemplates([...byId.values()]);
+            }
             return;
           }
         } catch {
           /* fall back to local templates */
         }
       }
-      if (live) setLearnedTemplates(localTemplates);
+      if (isLive()) setLearnedTemplates(localTemplates);
     })();
-    if (!demo && backend?.loadEncryptedSmsClusters) {
+    if (
+      !demo && smsToolsOpen && loadedWorkspaceOwner === session?.user.id &&
+      remoteClustersOwner.current !== smsOwnerKey && backend?.loadEncryptedSmsClusters
+    ) {
       void backend
         .loadEncryptedSmsClusters()
         .then((res) => {
-          if (live && res.supported) setEncryptedClusters(res.clusters);
+          if (isLive() && res.supported) {
+            remoteClustersOwner.current = smsOwnerKey;
+            setEncryptedClusters(res.clusters);
+          }
         })
         .catch(() => {});
     }
     void platformBridge.getPermissionStatus().then((status) => {
-      if (live) setIsDebugAndroid(Boolean(status.isDebugBuild));
+      if (isLive()) setIsDebugAndroid(Boolean(status.isDebugBuild));
     });
     return () => {
       live = false;
     };
-  }, [smsOwnerKey, demo]);
+  }, [smsOwnerKey, demo, smsToolsOpen, loadedWorkspaceOwner]);
 
   async function handleDismissUnparsedSms(item: UnparsedSmsItem) {
     const ok = await platformBridge.dismissUnparsedSms(
@@ -3751,6 +3884,18 @@ function App() {
           onAdd={bulkAdd}
         />
       )}
+      {pendingDeletionPart && (
+        <WorkspaceDependencyDialog
+          page="Recurring"
+          state={pendingDeletionPart}
+          onRetry={() => requestWorkspacePart("recurring")}
+          onClose={() => {
+            setAccountToDelete(null);
+            setCategoriesToDelete(null);
+            setTransactionsToDelete(null);
+          }}
+        />
+      )}
       <AppModals
         accountHomes={accountHomes}
         scope={scope}
@@ -3774,6 +3919,7 @@ function App() {
         ledger={ledger}
         setLedger={setLedger}
         busy={busy}
+        backupBusy={queuePending > 0}
         hidden={hidden}
         concealed={concealed}
         load={load}
@@ -3820,13 +3966,13 @@ function App() {
         }
         deleteOpen={deleteOpen}
         setDeleteOpen={setDeleteOpen}
-        accountToDelete={accountToDelete}
+        accountToDelete={pendingDeletionPart ? null : accountToDelete}
         setAccountToDelete={setAccountToDelete}
         deleteMoneyAccount={deleteMoneyAccount}
-        categoriesToDelete={categoriesToDelete}
+        categoriesToDelete={pendingDeletionPart ? null : categoriesToDelete}
         setCategoriesToDelete={setCategoriesToDelete}
         deleteCategories={deleteCategories}
-        transactionsToDelete={transactionsToDelete}
+        transactionsToDelete={pendingDeletionPart ? null : transactionsToDelete}
         setTransactionsToDelete={setTransactionsToDelete}
         deleteTransactions={deleteTransactions}
         bulkItems={bulkItems}
@@ -3995,7 +4141,7 @@ function App() {
     ? workspaceLoadFailure?.owner === session.user.id
       ? { kind: "error", message: workspaceLoadFailure.message }
       : { kind: "loading" }
-    : null;
+    : pendingRoutePart ? workspacePartPending(pendingRoutePart) : null;
   const refreshingWorkspace = !demo && !workspacePending && loading;
 
   return (
@@ -4035,7 +4181,7 @@ function App() {
                 displayLedger={overviewLedger}
                 statsLedger={statsLedger}
                 scope={scope}
-                scopeHouseholds={demo ? [] : scopeHouseholds}
+                scopeHouseholds={demo || openingWorkspace ? [] : scopeHouseholds}
                 onScopeChange={changeScope}
                 statsMonthly={statsMonthly}
                 homeScopeKey={homeScopeKey}
@@ -4129,7 +4275,7 @@ function App() {
                     backend?.signOut();
                   }
                 }}
-                onRetry={() => void load()}
+                onRetry={retryWorkspace}
                 showPrimarySubpageAction={
                   !householdScope || (page !== "Categories" && page !== "Net Worth")
                 }
@@ -4161,7 +4307,7 @@ function App() {
                 demo={demo}
                 session={session}
                 userProfile={userProfile}
-                inboxCount={pendingCapturedAlerts(ledger.captured_alerts).length}
+                inboxCount={openingWorkspace ? 0 : pendingCapturedAlerts(ledger.captured_alerts).length}
                 onNavigate={navigatePage}
                 onOpenSettings={() => setSettingsOpen(true)}
                 onSignOutDemo={(empty) => {
@@ -4257,7 +4403,7 @@ function App() {
                 setModal({ kind: "transaction" });
               }
             }}
-            onRetry={() => void load()}
+            onRetry={retryWorkspace}
             onPeriodChange={(next) => {
               setView(next.span);
               setMonth(next.month);
@@ -4273,7 +4419,7 @@ function App() {
             />
           )}
           {workspacePending ? (
-            <WorkspacePlaceholder page={page} state={workspacePending} onRetry={() => void load()} />
+            <WorkspacePlaceholder page={page} state={workspacePending} onRetry={retryWorkspace} />
           ) : (
           <div key={page} className="content-stage">
           {page === "Profile" && (
@@ -4300,6 +4446,8 @@ function App() {
               statsLedger={statsLedger}
               firstMonth={span === "all" ? null : firstMonth}
               homeScopeKey={homeScopeKey}
+              sectionPending={workspacePartPending}
+              onRequestSection={requestWorkspacePart}
               fxRevision={fxRevision}
               net={net}
               summary={summary}

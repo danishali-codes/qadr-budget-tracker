@@ -1031,6 +1031,11 @@ export class SupabaseBackend implements QadrBackend {
     return !error;
   }
 
+  async supportsLoanExpenseHistory(): Promise<boolean> {
+    const { error } = await this.client.from("qadr_recurring_occurrences").select("loan_history_link").limit(0);
+    return !error;
+  }
+
   async supportsAccountLoanClassification(): Promise<boolean> {
     const { error } = await this.client.from("qadr_accounts").select("is_loan").limit(0);
     return !error;

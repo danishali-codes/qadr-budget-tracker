@@ -16,6 +16,18 @@ export const ARABIC_UI: Record<string, string> = {
   "You cannot edit this workspace.": "لا يمكنك تعديل مساحة العمل هذه.",
   "Select at most 100 categories to edit at once.": "حدد 100 فئة كحد أقصى للتعديل دفعة واحدة.",
 
+  "Linking past loan expenses requires the latest database update.":
+    "يتطلب ربط مصروفات القرض السابقة آخر تحديث لقاعدة البيانات.",
+  "Link payment history": "ربط سجل المدفوعات",
+  "Review matching dates on this schedule. Earlier payments can be linked without changing the start date or account balances.":
+    "راجع تواريخ المطابقة لهذا الجدول. يمكن ربط المدفوعات السابقة دون تغيير تاريخ البدء أو أرصدة الحسابات.",
+  "Search payment history": "البحث في سجل المدفوعات",
+  "Select all unambiguous payments": "تحديد كل المدفوعات واضحة المطابقة",
+  "Payments to link": "المدفوعات المراد ربطها",
+  "More than one payment matches this date. Choose one.":
+    "تطابق أكثر من دفعة هذا التاريخ. اختر دفعة واحدة.",
+  "No eligible unlinked payments found.": "لم يُعثر على مدفوعات مؤهلة وغير مرتبطة.",
+  "Link selected payments": "ربط المدفوعات المحددة",
   Account: "الحساب",
   "Personal and shared-in budgets": "الميزانيات الشخصية والمشتركة مع الأسرة",
   "Household-owned budgets": "ميزانيات الأسرة",

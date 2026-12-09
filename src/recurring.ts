@@ -10,6 +10,7 @@ import {
   type RecurringSchedule,
   type Transaction,
 } from "./domain.ts";
+import { normalizeMerchant, scheduleAliases, transactionLabel } from "./recurringMerchant.ts";
 
 export const MIN_RECURRING_DATE = "1970-01-01";
 export const MAX_RECURRING_DATE = "2100-12-31";
@@ -148,10 +149,18 @@ export function occurrenceAtStep(
   frequency: RecurringFrequency,
   step: number,
 ): string {
-  const start = parseIsoDate(startDate);
-  if (!start) throw new Error("Choose a valid start date.");
   if (!Number.isSafeInteger(step) || step < 0)
     throw new Error("Occurrence step must be a nonnegative integer.");
+  return cadenceDateAtStep(startDate, frequency, step);
+}
+
+function cadenceDateAtStep(
+  startDate: string,
+  frequency: RecurringFrequency,
+  step: number,
+): string {
+  const start = parseIsoDate(startDate);
+  if (!start) throw new Error("Choose a valid start date.");
   if (frequency === "daily") return addDays(startDate, step);
   if (frequency === "weekly") return addDays(startDate, step * 7);
   if (frequency === "monthly" || frequency === "quarterly") {
@@ -215,6 +224,88 @@ export function isScheduledOccurrence(
   return (
     occurrenceAtStep(schedule.start_date, schedule.frequency, step) === date
   );
+}
+
+type PaymentCadence = Pick<
+  RecurringSchedule,
+  "start_date" | "end_date" | "frequency" | "type"
+>;
+
+const TRANSFER_HISTORY_WINDOW: Record<RecurringFrequency, number> = {
+  daily: 0,
+  weekly: 3,
+  monthly: 16,
+  quarterly: 20,
+  yearly: 30,
+};
+
+/** Nearest slot on the existing cadence, including dates before start_date. */
+export function recurringPaymentHistoryDate(
+  schedule: PaymentCadence,
+  transactionDate: string,
+): string | null {
+  if (schedule.type !== "transfer" && schedule.type !== "expense") return null;
+  const start = parseIsoDate(schedule.start_date);
+  const tx = parseIsoDate(transactionDate);
+  if (!start || !tx) return null;
+  const months = (tx.year - start.year) * 12 + tx.month - start.month;
+  const approximateStep =
+    schedule.frequency === "daily"
+      ? daysBetween(schedule.start_date, transactionDate)
+      : schedule.frequency === "weekly"
+        ? Math.floor(daysBetween(schedule.start_date, transactionDate) / 7)
+        : Math.floor(
+            months / (schedule.frequency === "monthly" ? 1 : schedule.frequency === "quarterly" ? 3 : 12),
+          );
+  const nearest = [approximateStep - 1, approximateStep, approximateStep + 1]
+    .map((step) => cadenceDateAtStep(schedule.start_date, schedule.frequency, step))
+    .filter((date) => date >= MIN_RECURRING_DATE && date <= MAX_RECURRING_DATE)
+    .map((date) => ({ date, gap: Math.abs(daysBetween(date, transactionDate)) }))
+    .sort((a, b) => a.gap - b.gap || a.date.localeCompare(b.date))[0];
+
+  if (
+    !nearest ||
+    nearest.gap > TRANSFER_HISTORY_WINDOW[schedule.frequency] ||
+    (schedule.end_date && nearest.date > schedule.end_date)
+  ) {
+    return null;
+  }
+  return nearest.date;
+}
+
+function isPaymentHistoryOccurrence(
+  schedule: PaymentCadence,
+  occurrenceDate: string,
+): boolean {
+  return (
+    occurrenceDate < schedule.start_date &&
+    recurringPaymentHistoryDate(schedule, occurrenceDate) === occurrenceDate
+  );
+}
+
+export const LOAN_EXPENSE_HISTORY_REASON = "Linked from loan expense history";
+
+export function matchesLoanExpenseHistory(
+  schedule: RecurringSchedule,
+  transaction: Transaction,
+): boolean {
+  if (
+    schedule.type !== "expense" || transaction.type !== "expense" ||
+    schedule.account_id !== transaction.account_id || transaction.amount <= 0 ||
+    (schedule.category_id && schedule.category_id !== transaction.category_id) ||
+    (transaction.splits?.length ?? 0) > 0
+  ) return false;
+  const label = transactionLabel(transaction);
+  if (!label) return false;
+  // Require an exact known merchant/alias, not a fuzzy note or amount match.
+  // The second comparison handles identities in scripts not retained by the
+  // existing English-oriented merchant normalizer.
+  const exactKey = (v: string) => v.normalize("NFKC").trim().toLowerCase().replace(/\s+/g, " ");
+  const normalized = normalizeMerchant(label).key;
+  return scheduleAliases(schedule).some((alias) => {
+    const key = normalizeMerchant(alias).key;
+    return exactKey(label) === exactKey(alias) || (!!key && key === normalized);
+  });
 }
 
 export function generateOccurrences(
@@ -325,7 +416,13 @@ export function validateRecurringSchedule(
         (existing.account_id !== s.account_id || existing.to_account_id !== s.to_account_id))
         throw new Error("Unlink confirmed transfers before changing the scheduled accounts.");
       for (const occ of confirmed) {
-        if (!isScheduledOccurrence(s, occ.occurrence_date))
+        if (
+          !isScheduledOccurrence(s, occ.occurrence_date) &&
+          !(
+            (s.type === "transfer" || (s.type === "expense" && occ.match_reason === LOAN_EXPENSE_HISTORY_REASON)) &&
+            isPaymentHistoryOccurrence(s, occ.occurrence_date)
+          )
+        )
           throw new Error(
             `Confirmed occurrence on ${occ.occurrence_date} would no longer match this schedule. Unlink it first or create a new schedule.`,
           );
@@ -358,10 +455,17 @@ export function validateOccurrenceConfirmation(
     (r) => r.id === input.recurring_id,
   );
   if (!schedule) throw new Error("Recurring schedule not found.");
-  if (!isScheduledOccurrence(schedule, input.occurrence_date))
-    throw new Error(
-      "Occurrence date does not match this recurring schedule.",
-    );
+  const occurrences = ledger.recurring_occurrences ?? [];
+  const replacingLoanHistory =
+    input.id && occurrences.some((o) => o.id === input.id && o.match_reason === LOAN_EXPENSE_HISTORY_REASON);
+  const loanExpenseHistory = schedule.type === "expense" &&
+    (input.match_reason === LOAN_EXPENSE_HISTORY_REASON || replacingLoanHistory);
+  const pastHistory = (schedule.type === "transfer" || loanExpenseHistory) &&
+    isPaymentHistoryOccurrence(schedule, input.occurrence_date);
+  if (!isScheduledOccurrence(schedule, input.occurrence_date) && !pastHistory)
+    throw new Error("Occurrence date does not match this recurring schedule.");
+  if ((pastHistory || loanExpenseHistory) && (!input.transaction_id || input.match_source === "auto"))
+    throw new Error("Select an existing payment to link to payment history.");
   if (
     input.match_source !== undefined &&
     input.match_source !== "manual" &&
@@ -370,7 +474,6 @@ export function validateOccurrenceConfirmation(
     throw new Error("Invalid occurrence match source.");
   if (input.match_reason !== undefined && input.match_reason.length > 300)
     throw new Error("Match reason must be 300 characters or fewer.");
-  const occurrences = ledger.recurring_occurrences ?? [];
   if (
     occurrences.some(
       (o) =>
@@ -395,6 +498,10 @@ export function validateOccurrenceConfirmation(
       );
     if (schedule.type === "transfer" && !matchesRecurringTransfer(schedule, tx))
       throw new Error("Link an existing transfer between the scheduled accounts in the same direction.");
+    if (loanExpenseHistory && !matchesLoanExpenseHistory(schedule, tx))
+      throw new Error("Link an existing loan payment from the schedule's account and merchant.");
+    if ((pastHistory || loanExpenseHistory) && recurringPaymentHistoryDate(schedule, tx.date) !== input.occurrence_date)
+      throw new Error("That payment does not match this historical occurrence date.");
     if (
       occurrences.some(
         (o) => o.id !== input.id && o.transaction_id === input.transaction_id,

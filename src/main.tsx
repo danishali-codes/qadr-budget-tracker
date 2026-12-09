@@ -18,6 +18,19 @@ import {
   type Session,
 } from "./client";
 import { ConfirmHost } from "./ConfirmHost";
+import { ItemMenuHost } from "./ui/ItemMenu";
+import { ItemActionsContext, type ItemActionsApi } from "./itemActions";
+import {
+  applyOrder,
+  orderLedger,
+  planMove,
+  transactionsOnDay,
+  type Orderable,
+  type OrderUpdate,
+} from "./ordering";
+import { BulkAddModal } from "./BulkAddModal";
+import type { BulkAddKind, BulkAddPlan } from "./bulkAdd";
+import { normalizeCategoryName } from "./recommendedCategories";
 import { confirmDialog } from "./dialogStore";
 import { QueueDock, useLeaveWarning, useQueue } from "./QueueDock";
 import { TaskQueue } from "./taskQueue";
@@ -131,6 +144,7 @@ import {
   validateTransaction,
   type Account,
   type Budget,
+  type Category,
   type GoalContribution,
   type HouseholdRole,
   type Ledger,
@@ -227,7 +241,7 @@ function App() {
   const [session, setSession] = useState<Session | null>(null),
     [checking, setChecking] = useState(!!backend),
     [demo, setDemo] = useState(false),
-    [ledger, setLedger] = useState<Ledger>(emptyLedger),
+    [ledger, setLedgerRaw] = useState<Ledger>(emptyLedger),
     [page, setPage] = useState(() => (initialHelpArticle ? "Help" : "Overview")),
     [modal, setModal] = useState<Modal>(null),
     [importOpen, setImportOpen] = useState(false),
@@ -317,10 +331,20 @@ function App() {
   >([]);
   const [isDebugAndroid, setIsDebugAndroid] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  // Every ledger update keeps accounts, categories and budgets in their
+  // manual order, so each list and dropdown shows the same order.
+  const setLedger = useCallback(
+    (next: Ledger | ((prev: Ledger) => Ledger)) =>
+      setLedgerRaw((prev) =>
+        orderLedger(typeof next === "function" ? next(prev) : next),
+      ),
+    [],
+  );
   const [selectedCategories, setSelectedCategories] = useState<Set<string>>(
     new Set(),
   );
   const [bulkItems, setBulkItems] = useState<Transaction[] | null>(null);
+  const [bulkAddKind, setBulkAddKind] = useState<BulkAddKind | null>(null);
   const [budgetModal, setBudgetModal] = useState<{
     item?: Budget;
     draft?: Partial<BudgetDraft>;
@@ -839,6 +863,17 @@ function App() {
     setBusy(true);
     const current = generation.current;
     try {
+      if (table === "transactions" && id) {
+        // A manual position only means something within its own day.
+        const before = ledgerRef.current.transactions.find((t) => t.id === id);
+        if (
+          before &&
+          typeof before.sort_order === "number" &&
+          typeof value.date === "string" &&
+          value.date !== before.date
+        )
+          value = { ...value, sort_order: null };
+      }
       if (demo) {
         const existing = id
           ? (ledger[table] as unknown as Array<Record<string, unknown>>).find(
@@ -1721,6 +1756,182 @@ function App() {
       }
     } catch (e) {
       setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  /** Friendly text when a save fails because the sort_order column is missing. */
+  function orderError(e: unknown) {
+    const text = errorMessage(e);
+    return /sort_order/i.test(text)
+      ? "Reordering needs a small database update first (the sort_order column). Run the 20261211000000_sort_order.sql migration, then try again."
+      : text;
+  }
+  /**
+   * Saves new sort_order numbers. The rows move on screen at once; the
+   * writes run in the background queue. On failure the ledger reloads.
+   */
+  function persistOrder(
+    table: "accounts" | "categories" | "budgets" | "transactions",
+    updates: OrderUpdate[],
+  ) {
+    if (!updates.length) return;
+    setLedger((l) =>
+      table === "budgets"
+        ? { ...l, budgets: applyOrder(l.budgets ?? [], updates) }
+        : ({ ...l, [table]: applyOrder(l[table] as Orderable[], updates) } as Ledger),
+    );
+    if (table === "transactions")
+      for (const u of updates) {
+        const saved = savedTx.current.get(u.id);
+        if (saved) savedTx.current.set(u.id, { ...saved, sort_order: u.sort_order });
+      }
+    if (demo) return;
+    if (!backend || !session) return;
+    const api = backend;
+    const stillOwner = ownerGuard();
+    queue.enqueue({
+      label: `Reorder ${updates.length === 1 ? "1 item" : `${updates.length} items`}`,
+      run: async () => {
+        try {
+          for (let i = 0; i < updates.length; i += 8) {
+            checkOwner(stillOwner);
+            await Promise.all(
+              updates
+                .slice(i, i + 8)
+                .map((u) => api.save(table, { sort_order: u.sort_order }, u.id)),
+            );
+          }
+        } catch (e) {
+          if (stillOwner()) {
+            setError(orderError(e));
+            void load();
+          }
+          throw e;
+        }
+      },
+    });
+  }
+  const itemActions: ItemActionsApi = {
+    busy,
+    canReorder: demo || online,
+    edit(kind, item) {
+      if (kind === "budget") setBudgetModal({ item: item as Budget });
+      else
+        setModal({ kind, item } as EditorModalState);
+    },
+    duplicate(kind, item) {
+      if (kind === "budget") {
+        const b = item as Budget;
+        setBudgetModal({
+          draft: {
+            amount: b.amount,
+            start_month: b.start_month > month ? b.start_month : month,
+            end_month: b.end_month && b.end_month >= month ? b.end_month : null,
+          },
+        });
+        return;
+      }
+      if (kind === "transaction") {
+        const t = item as Transaction;
+        const copy: Transaction = { ...t, id: "" };
+        delete copy.receipt;
+        delete copy.sort_order;
+        setModal({ kind: "transaction", item: copy });
+      } else if (kind === "category") {
+        const c = item as Category;
+        const copy: Category = { ...c, id: "", name: `${c.name} copy` };
+        delete copy.sort_order;
+        delete copy.household_id;
+        setModal({ kind: "category", item: copy });
+      } else {
+        const a = item as Account;
+        const copy: Account = { ...a, id: "", name: `${a.name} copy` };
+        delete copy.sort_order;
+        delete copy.household_id;
+        delete copy.household_owned;
+        delete copy.user_id;
+        setModal({ kind: "account", item: copy });
+      }
+    },
+    remove(kind, item) {
+      if (kind === "transaction") void remove("transactions", item.id);
+      else if (kind === "budget") void remove("budgets", item.id);
+      else if (kind === "category") setCategoriesToDelete([item.id]);
+      else setAccountToDelete(item as Account);
+    },
+    reorder(kind, list, id, targetId, position) {
+      const table =
+        kind === "account"
+          ? "accounts"
+          : kind === "category"
+            ? "categories"
+            : "budgets";
+      persistOrder(table, planMove(list, id, targetId, position));
+    },
+    reorderTransaction(id, targetId, position) {
+      const all = ledgerRef.current.transactions;
+      const moved = all.find((t) => t.id === id);
+      const target = all.find((t) => t.id === targetId);
+      if (!moved || !target || moved.date !== target.date) return;
+      persistOrder(
+        "transactions",
+        planMove(transactionsOnDay(all, moved.date), id, targetId, position),
+      );
+    },
+  };
+  /** Adds many categories (and budgets) at once from the bulk-add dialog. */
+  async function bulkAdd(plan: BulkAddPlan) {
+    if (!demo && !online) throw new Error("You're offline. Reconnect to add these.");
+    if (busy) throw new Error("Another operation is running.");
+    setBusy(true);
+    setError("");
+    const current = generation.current;
+    try {
+      let created: Category[] = [];
+      if (plan.categories.length) {
+        if (demo) created = plan.categories.map((c) => ({ ...c, id: demoId() }));
+        else {
+          if (!backend || !session) throw new Error("Please sign in.");
+          await backend.createMany("categories", plan.categories, (_n, records) => {
+            created.push(...records);
+          });
+        }
+        if (current !== generation.current) return;
+        setLedger((l) => ({ ...l, categories: [...l.categories, ...created] }));
+      }
+      if (plan.budgets.length) {
+        const byName = new Map(
+          [...ledgerRef.current.categories, ...created].map((c) => [
+            normalizeCategoryName(c.name),
+            c.id,
+          ]),
+        );
+        const budgets = plan.budgets.flatMap((b) => {
+          const category_id = b.category_id || byName.get(b.categoryKey);
+          return category_id
+            ? [
+                {
+                  category_id,
+                  amount: b.amount,
+                  start_month: b.start_month,
+                  end_month: b.end_month,
+                },
+              ]
+            : [];
+        });
+        let saved: Budget[] = [];
+        if (demo) saved = budgets.map((b) => ({ ...b, id: demoId() }));
+        else {
+          if (!backend || !session) throw new Error("Please sign in.");
+          await backend.createMany("budgets", budgets, (_n, records) => {
+            saved.push(...records);
+          });
+        }
+        if (current !== generation.current) return;
+        setLedger((l) => ({ ...l, budgets: [...(l.budgets ?? []), ...saved] }));
+      }
+      setBulkAddKind(null);
     } finally {
       setBusy(false);
     }
@@ -2723,6 +2934,7 @@ function App() {
           onOpenModal={setModal}
           onOpenRules={() => setRulesOpen(true)}
           onOpenRecommendedCategories={() => setRecommendedCatOpen(true)}
+          onBulkAdd={() => setBulkAddKind("categories")}
         />
       )}
     </>
@@ -2787,6 +2999,17 @@ function App() {
   }) => (
     <>
       <QueueDock queue={queue} />
+      <ItemMenuHost />
+      {bulkAddKind && (
+        <BulkAddModal
+          kind={bulkAddKind}
+          ledger={ledger}
+          month={month}
+          busy={busy}
+          onClose={() => setBulkAddKind(null)}
+          onAdd={bulkAdd}
+        />
+      )}
       <AppModals
         accountHomes={accountHomes}
         demo={demo}
@@ -2982,6 +3205,7 @@ function App() {
   };
 
   return (
+    <ItemActionsContext.Provider value={itemActions}>
     <TourProvider
       state={onboardingState}
       onPersistState={persistOnboardingState}
@@ -3076,6 +3300,7 @@ function App() {
                   })
                 }
                 onEditBudget={(item) => setBudgetModal({ item })}
+                onBulkAddBudgets={() => setBulkAddKind("budgets")}
                 onOpenSmsAutoCapture={(accountId) => openSmsAutoCapture(accountId)}
                 onSmsLinkAction={(action) => openSmsAutoCapture(undefined, action)}
                 onSmsLinksChange={handleSmsLinksChange}
@@ -3303,6 +3528,7 @@ function App() {
                 onAdd={(draft) => setBudgetModal({ draft })}
                 onEdit={(item) => setBudgetModal({ item })}
                 onDelete={(item) => void remove("budgets", item.id)}
+                onBulkAdd={() => setBulkAddKind("budgets")}
                 onOpenHelpArticle={(id) => setContextHelpArticleId(id)}
               />
             </Suspense>
@@ -3420,6 +3646,7 @@ function App() {
         }
       </TourConsumer>
     </TourProvider>
+    </ItemActionsContext.Provider>
   );
 }
 createRoot(document.getElementById("root")!).render(

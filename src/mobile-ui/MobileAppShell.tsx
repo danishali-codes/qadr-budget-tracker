@@ -85,6 +85,7 @@ export function MobileAppShell({
   onDeleteAccount,
   onAddBudget,
   onEditBudget,
+  onBulkAddBudgets,
   onOpenSmsAutoCapture,
   onSmsLinkAction,
   onSmsLinksChange,
@@ -161,6 +162,7 @@ export function MobileAppShell({
   onDeleteAccount: (acc: Account) => void;
   onAddBudget: (categoryId?: string) => void;
   onEditBudget: (budget: Budget) => void;
+  onBulkAddBudgets?: () => void;
   onOpenSmsAutoCapture: (accountId?: string) => void;
   onSmsLinkAction: (action: SmsLinkAction) => void;
   onSmsLinksChange: (links: SmsAccountLink[]) => Promise<void>;
@@ -301,6 +303,7 @@ export function MobileAppShell({
           onChangeMonth={onChangeMonth}
           onAddBudget={onAddBudget}
           onEditBudget={onEditBudget}
+          onBulkAddBudgets={onBulkAddBudgets}
           onOpenHelpArticle={onOpenHelpArticle}
         />
       )}

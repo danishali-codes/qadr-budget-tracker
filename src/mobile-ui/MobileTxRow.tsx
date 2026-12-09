@@ -15,6 +15,8 @@ import {
 } from "../domain";
 import { translateText as uiText } from "../i18n";
 import { hexAlpha } from "./isMobileApkMode";
+import { standardItemMenu, useItemActions } from "../itemActions";
+import { itemMenuProps } from "../ui/ItemMenu";
 
 export function formatShortDate(iso: string): string {
   const t = today();
@@ -62,6 +64,8 @@ export function MobileTxCard({
   toAccount,
   hidden,
   onSelect,
+  moveUp,
+  moveDown,
 }: {
   tx: Transaction;
   category?: Category;
@@ -69,7 +73,11 @@ export function MobileTxCard({
   toAccount?: Account;
   hidden: boolean;
   onSelect: (tx: Transaction) => void;
+  /** Long-press menu: move earlier / later within the same day. */
+  moveUp?: (() => void) | null;
+  moveDown?: (() => void) | null;
 }) {
+  const actions = useItemActions();
   const badgeBg =
     tx.type === "transfer"
       ? "var(--m-trf-soft)"
@@ -96,7 +104,20 @@ export function MobileTxCard({
   const isSplit = Boolean(tx.splits && tx.splits.length > 0);
 
   return (
-    <button type="button" className="m-tx-row" onClick={() => onSelect(tx)}>
+    <button
+      type="button"
+      className="m-tx-row"
+      onClick={() => onSelect(tx)}
+      {...itemMenuProps(() =>
+        standardItemMenu(
+          actions,
+          "transaction",
+          tx,
+          tx.payee || category?.name || uiText("Transaction"),
+          { moveUp, moveDown },
+        ),
+      )}
+    >
       <div className="m-cat-badge" style={{ background: badgeBg }} aria-hidden>
         {categoryGlyph(category, tx)}
       </div>

@@ -585,6 +585,23 @@ export function normalizeRecord<K extends Table>(
   table: K,
   record: RecordTypes[K],
 ): RecordTypes[K] {
+  if (
+    table === "accounts" ||
+    table === "categories" ||
+    table === "transactions" ||
+    table === "budgets"
+  ) {
+    const raw = (record as { sort_order?: unknown }).sort_order;
+    const order = raw == null || raw === "" ? NaN : Number(raw);
+    if (!Number.isFinite(order)) {
+      if ("sort_order" in (record as object)) {
+        record = { ...record };
+        delete (record as { sort_order?: unknown }).sort_order;
+      }
+    } else if (order !== raw) {
+      record = { ...record, sort_order: order };
+    }
+  }
   if (table === "accounts") {
     const acc = { ...(record as Account) };
     if (acc.opening_balance != null) {
@@ -828,6 +845,7 @@ export function normalizeRecord<K extends Table>(
       start_month: b.start_month,
       end_month: b.end_month || null,
       ...(b.household_id ? { household_id: b.household_id } : {}),
+      ...(typeof b.sort_order === "number" ? { sort_order: b.sort_order } : {}),
     } as RecordTypes[K];
   }
   if (table === "household_members") {

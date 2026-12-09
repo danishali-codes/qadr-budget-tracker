@@ -20,6 +20,8 @@ import {
   type Transaction,
 } from "../domain";
 import { translateText as uiText } from "../i18n";
+import { standardItemMenu, stepMoves, useItemActions } from "../itemActions";
+import { itemMenuProps } from "../ui/ItemMenu";
 import { totalNetBalanceInReporting } from "../multiCurrency";
 import type { SmsAccountLink } from "../mobile/smsLinks";
 
@@ -63,6 +65,7 @@ export function MobileAccounts({
 }) {
   const [selectedAcc, setSelectedAcc] = useState<Account | null>(null);
   const todayIso = today();
+  const itemActions = useItemActions();
   const repCurr = reportingCurrency(ledger);
 
   const linksByAccount = useMemo(() => {
@@ -128,6 +131,22 @@ export function MobileAccounts({
         type="button"
         className="m-acc-matte"
         onClick={() => setSelectedAcc(acc)}
+        {...itemMenuProps(() => {
+          // Move within its own section (on budget / off budget).
+          const section = isOffBudget(acc) ? offBudgetAccounts : onBudgetAccounts;
+          return standardItemMenu(
+            itemActions,
+            "account",
+            acc,
+            acc.name,
+            stepMoves(
+              itemActions,
+              "account",
+              section,
+              section.findIndex((a) => a.id === acc.id),
+            ),
+          );
+        })}
       >
         <div
           className="m-acc-stripe"

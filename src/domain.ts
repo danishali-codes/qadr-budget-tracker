@@ -63,6 +63,8 @@ export interface Account {
   user_id?: string;
   /** Show this account's name on the expenses it shares with a household. */
   share_name_with_household?: boolean;
+  /** Manual position in lists (see src/ordering.ts). */
+  sort_order?: number | null;
 }
 export type CategoryShareMode = "never" | "ask" | "always";
 export interface Category {
@@ -79,6 +81,8 @@ export interface Category {
   share_percent?: number;
   /** Only on these accounts (empty: any of your own accounts). */
   share_account_ids?: string[];
+  /** Manual position in lists (see src/ordering.ts). */
+  sort_order?: number | null;
 }
 export interface TransactionSplit {
   category_id: string | null;
@@ -135,6 +139,8 @@ export interface Transaction {
   share_amount?: number | null;
   /** Set when "Just me" was picked on an expense in an "always share" category. */
   share_opt_out?: boolean;
+  /** Manual position within its day (see src/ordering.ts). */
+  sort_order?: number | null;
 }
 export interface RecurringSchedule {
   id: string;
@@ -167,6 +173,8 @@ export interface Budget {
   start_month: string;
   end_month: string | null;
   household_id?: string | null;
+  /** Manual position in lists (see src/ordering.ts). */
+  sort_order?: number | null;
 }
 export type HouseholdRole = "owner" | "editor" | "viewer";
 export type HouseholdMemberStatus = "active" | "pending";

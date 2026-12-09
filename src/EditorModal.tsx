@@ -124,6 +124,8 @@ export function Editor({
   onUnlinkOccurrence: (occurrenceId: string) => void;
 }) {
   const item = modal.item;
+  // A duplicate arrives as a filled-in item with no id: it is saved as new.
+  const editId = item?.id || undefined;
   const txItem = modal.kind === "transaction" ? modal.item : undefined;
   const accItem = modal.kind === "account" ? modal.item : undefined;
   const [accountType, setAccountType] = useState<AccountType>(
@@ -646,12 +648,12 @@ export function Editor({
           ...(shareName || accItem?.share_name_with_household === true
             ? { share_name_with_household: shareName }
             : {}),
-          ...(!item && accountHome
+          ...(!editId && accountHome
             ? { household_id: accountHome, household_owned: true }
             : {}),
         };
         if (!value.name) throw new Error("Enter an account name.");
-        await save("accounts", value, item?.id);
+        await save("accounts", value, editId);
       } else if (modal.kind === "category") {
         const value = {
           name: s("name"),
@@ -661,7 +663,7 @@ export function Editor({
           ...categoryShareFields(),
         };
         if (!value.name) throw new Error("Enter a category name.");
-        await save("categories", value, item?.id);
+        await save("categories", value, editId);
       } else {
         const chosenAccountId = accountId || s("account_id");
         const chosenToAccountId = kind === "transfer" ? toAccountId || s("to_account_id") : null;
@@ -783,10 +785,10 @@ export function Editor({
           ),
         };
         validateTransaction(
-          { ...(value as Omit<Transaction, "id">), id: item?.id },
+          { ...(value as Omit<Transaction, "id">), id: editId },
           ledger,
         );
-        await save("transactions", value, item?.id, {
+        await save("transactions", value, editId, {
           receiptFile,
           removeReceipt,
         });
@@ -812,7 +814,7 @@ export function Editor({
         <div>
           <span className="eyebrow">{uiText("MAKE IT YOURS")}</span>
           <h2 id="modal-title">
-            {item ? uiText("Edit") : uiText("Add")} {modal.kind}
+            {editId ? uiText("Edit") : uiText("Add")} {modal.kind}
           </h2>
         </div>
         <button
@@ -1631,7 +1633,7 @@ export function Editor({
               {uiText(
                 "Enter what your bank shows at the end of a day. Transactions after that day are added to it. Earlier ones are already part of it, so you can add past transactions at any time without changing this balance. Leave it blank to just add up your transactions. Use a negative balance for credit card debt or an overdraft.",
               )}{" "}
-              {modal.item && (
+              {modal.item?.id && (
                 <>
                   {uiText("The app currently shows")}{" "}
                   {money(
@@ -1642,7 +1644,7 @@ export function Editor({
                 </>
               )}
             </p>
-            {!item && accountHomes.length > 0 && (
+            {!editId && accountHomes.length > 0 && (
               <div className="field-block">
                 <span className="field-label">{uiText("Belongs to")}</span>
                 <div

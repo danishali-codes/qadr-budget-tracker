@@ -1,3 +1,4 @@
+import { compareTxChrono } from "./ordering";
 import { translateText as uiText } from "./i18n";
 import { useMemo } from "react";
 import {
@@ -64,7 +65,7 @@ export function TransactionList({
     );
     // IDs provide a consistent order where only a transaction date is available.
     for (const t of [...ledger.transactions].sort(
-      (a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id),
+      compareTxChrono,
     )) {
       running.set(
         t.account_id,

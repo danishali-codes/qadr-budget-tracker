@@ -294,6 +294,11 @@ export function ownedBudgetPartRouter(
       ? [[category.id, category.household_id] as const] : []));
   return (transaction: Transaction, categoryId: string | null): string | undefined => {
     const home = categoryId ? scopeByCategory.get(categoryId) : undefined;
-    return home && scopeByAccount.get(transaction.account_id) === home ? home : undefined;
+    if (!home) return undefined;
+    if (scopeByAccount.get(transaction.account_id) === home) return home;
+    if (transaction.id.startsWith("hx:") && transaction.share_household_id === home) {
+      return home;
+    }
+    return undefined;
   };
 }

@@ -1,5 +1,6 @@
 import { OwnedExpenseCategoryDialog, ownedExpenseHome } from "./OwnedExpenseCategory";
 import type { QadrBackend } from "./backendTypes";
+import { accountPeriodBreakdown } from "./householdWorkspaces";
 import { AccountOptions } from "./AccountOptions";
 import { translateText as uiText } from "./i18n";
 import React, { useEffect, useMemo, useState } from "react";
@@ -90,6 +91,10 @@ export function TransactionsPanel({
   onAccountFilter,
   kindFilter,
   onKindFilter,
+  attributionFilter = "all",
+  onAttributionFilter,
+  displayCategories,
+  households = [],
   selected,
   onSelectionChange,
   onImport,
@@ -122,6 +127,11 @@ export function TransactionsPanel({
   onAccountFilter: (v: string) => void;
   kindFilter: string;
   onKindFilter: (v: string) => void;
+  attributionFilter?: "all" | "personal" | "household";
+  onAttributionFilter?: (v: "all" | "personal" | "household") => void;
+  /** Merged legacy + owned categories for displaying category labels cleanly. */
+  displayCategories?: Category[];
+  households?: { id: string; name: string }[];
   selected: Set<string>;
   onSelectionChange: (next: Set<string>) => void;
   onImport: () => void;
@@ -161,9 +171,14 @@ export function TransactionsPanel({
     });
     return () => { active = false; };
   }, [homeKey, ownedCategoryReader]);
+  const allDisplayCategories = displayCategories ?? ledger.categories;
+  const householdNameById = useMemo(
+    () => new Map(households.map((h) => [h.id, h.name])),
+    [households],
+  );
   const assignmentChoices = (tx: Transaction) => {
     const home = ownedExpenseHome(tx, ledger.accounts.find((a) => a.id === tx.account_id));
-    const current = ledger.categories.find((c) => c.id === tx.category_id);
+    const current = allDisplayCategories.find((c) => c.id === tx.category_id);
     if (!home || !ownedCategoryReader || !onAssignOwnedCategory || ownedChoices?.key !== homeKey ||
       (current?.household_owned && current.household_id !== home)) return null;
     const choices = ownedChoices.choices.get(home);
@@ -192,6 +207,7 @@ export function TransactionsPanel({
     search,
     accountFilter,
     kindFilter,
+    attributionFilter,
     categoryFilter,
     tagFilter,
     sort.key,
@@ -201,6 +217,13 @@ export function TransactionsPanel({
 
   const ledgerTags = useMemo(() => collectLedgerTags(ledger), [ledger]);
   const account = ledger.accounts.find((a) => a.id === accountFilter);
+  const accountBreakdown = useMemo(
+    () =>
+      account && !account.household_owned
+        ? accountPeriodBreakdown(account, ledger.transactions, { from, to })
+        : null,
+    [account, ledger.transactions, from, to],
+  );
   const register = useMemo(() => {
     const all = buildRegister(ledger, account?.id ?? "", {
       reportingCurrency: repCurr,
@@ -209,33 +232,39 @@ export function TransactionsPanel({
       ? all.filter((e) => visibleTransactions.has(e.tx))
       : all;
   }, [ledger, account?.id, repCurr, visibleTransactions]);
-  const rows = useMemo(
-    () =>
-      sortRegister(
-        filterRegister(register, ledger, {
-          from,
-          to,
-          search,
-          kind: kindFilter as "",
-          category: categoryFilter,
-          tag: tagFilter,
-        }),
-        ledger,
-        sort.key,
-        sort.dir,
-      ),
-    [
-      register,
-      ledger,
+  const rows = useMemo(() => {
+    const base = filterRegister(register, ledger, {
       from,
       to,
       search,
-      kindFilter,
-      categoryFilter,
-      tagFilter,
-      sort,
-    ],
-  );
+      kind: kindFilter as "",
+      category: categoryFilter,
+      tag: tagFilter,
+    });
+    const scopedByAttribution =
+      attributionFilter === "household"
+        ? base.filter((e) => e.tx.type === "expense" && Boolean(e.tx.share_household_id))
+        : attributionFilter === "personal"
+          ? base.filter(
+              (e) =>
+                e.tx.type !== "expense" ||
+                !e.tx.share_household_id ||
+                (e.tx.share_amount != null && e.tx.share_amount < e.tx.amount),
+            )
+          : base;
+    return sortRegister(scopedByAttribution, ledger, sort.key, sort.dir);
+  }, [
+    register,
+    ledger,
+    from,
+    to,
+    search,
+    kindFilter,
+    attributionFilter,
+    categoryFilter,
+    tagFilter,
+    sort,
+  ]);
   const totalPages = Math.max(1, Math.ceil(rows.length / pageSize));
   const currentPage = Math.min(page, totalPages);
   const startIdx = (currentPage - 1) * pageSize;
@@ -385,7 +414,7 @@ export function TransactionsPanel({
         </span>
       );
     }
-    const category = ledger.categories.find((c) => c.id === e.tx.category_id);
+    const category = allDisplayCategories.find((c) => c.id === e.tx.category_id);
     if (assignmentChoices(e.tx)) return (
       <button type="button" className="tx-categorize" disabled={busy}
         aria-label={`${uiText("Change household category")}: ${e.tx.payee || e.tx.notes || uiText("Expense")}`}
@@ -506,7 +535,10 @@ export function TransactionsPanel({
     const isSelected = selected.has(t.id);
     const category = e.direction
       ? undefined
-      : ledger.categories.find((c) => c.id === t.category_id);
+      : allDisplayCategories.find((c) => c.id === t.category_id);
+    const sharedHouseholdName = t.share_household_id
+      ? householdNameById.get(t.share_household_id)
+      : undefined;
     const entryAcc = ledger.accounts.find((a) => a.id === e.accountId);
     const accountName = entryAcc?.name;
     const entryCurr = e.currency ?? accountCurrency(entryAcc);
@@ -563,6 +595,7 @@ export function TransactionsPanel({
                 {t.share_amount && t.share_amount !== t.amount
                   ? uiText("Partly shared")
                   : uiText("Shared")}
+                {sharedHouseholdName ? ` · ${sharedHouseholdName}` : ""}
               </span>
             )}
             {sort.key !== "date" && (
@@ -818,11 +851,17 @@ export function TransactionsPanel({
         >
           <option value="">{tr("tx.allCategories")}</option>
           <option value="uncategorized">{uiText("Uncategorized")}</option>
-          {ledger.categories.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
+          {allDisplayCategories.map((c) => {
+            const homeName =
+              c.household_owned && c.household_id
+                ? householdNameById.get(c.household_id)
+                : undefined;
+            return (
+              <option key={c.id} value={c.id}>
+                {homeName ? `${c.name} (${homeName})` : c.name}
+              </option>
+            );
+          })}
         </select>
         {ledgerTags.length > 0 && (
           <select
@@ -843,6 +882,69 @@ export function TransactionsPanel({
           {visibleIds.length === 1 ? "" : "s"}
         </span>
       </div>
+      {account &&
+        !account.household_owned &&
+        accountBreakdown &&
+        (attributionFilter !== "all" || accountBreakdown.household > 0) && (
+          <div
+            className="panel-inset account-attribution-bar"
+            role="region"
+            aria-label={uiText("Spending breakdown")}
+          >
+            <div className="account-breakdown-grid">
+              <div className="account-breakdown-cell">
+                <span className="muted small">{uiText("Personal")}</span>
+                <strong>
+                  {fmt(accountBreakdown.personal, accountCurrency(account))}
+                </strong>
+              </div>
+              <div className="account-breakdown-cell">
+                <span className="muted small">{uiText("Household")}</span>
+                <strong>
+                  {fmt(accountBreakdown.household, accountCurrency(account))}
+                </strong>
+              </div>
+              <div className="account-breakdown-cell">
+                <span className="muted small">{uiText("Total")}</span>
+                <strong>
+                  {fmt(accountBreakdown.total, accountCurrency(account))}
+                </strong>
+              </div>
+            </div>
+            {onAttributionFilter && (
+              <div
+                className="segmented"
+                role="group"
+                aria-label={uiText("Filter by attribution")}
+              >
+                <button
+                  type="button"
+                  className={`segmented-btn${attributionFilter === "all" ? " is-active" : ""}`}
+                  aria-pressed={attributionFilter === "all"}
+                  onClick={() => onAttributionFilter("all")}
+                >
+                  {uiText("All")}
+                </button>
+                <button
+                  type="button"
+                  className={`segmented-btn${attributionFilter === "personal" ? " is-active" : ""}`}
+                  aria-pressed={attributionFilter === "personal"}
+                  onClick={() => onAttributionFilter("personal")}
+                >
+                  {uiText("Personal")}
+                </button>
+                <button
+                  type="button"
+                  className={`segmented-btn${attributionFilter === "household" ? " is-active" : ""}`}
+                  aria-pressed={attributionFilter === "household"}
+                  onClick={() => onAttributionFilter("household")}
+                >
+                  {uiText("Household")}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       <div className="bulk-toolbar">
         <label className="selection-label">
           <input
@@ -976,6 +1078,16 @@ export function TransactionsPanel({
                       title={entryPayee(e, ledger)}
                     >
                       <span>{entryPayee(e, ledger)}</span>
+                      {t.share_household_id && (
+                        <span className="shared-badge">
+                          {t.share_amount && t.share_amount !== t.amount
+                            ? uiText("Partly shared")
+                            : uiText("Shared")}
+                          {householdNameById.get(t.share_household_id)
+                            ? ` · ${householdNameById.get(t.share_household_id)}`
+                            : ""}
+                        </span>
+                      )}
                       {t.tags && t.tags.length > 0 && (
                         <span className="tx-tags-inline">
                           {t.tags.map((tag) => (
@@ -989,7 +1101,13 @@ export function TransactionsPanel({
                     <td className="tx-text tx-notes" title={notes}>
                       {notes}
                     </td>
-                    <td className="tx-text" title={entryCategory(e, ledger)}>
+                    <td
+                      className="tx-text"
+                      title={
+                        allDisplayCategories.find((c) => c.id === t.category_id)
+                          ?.name ?? entryCategory(e, ledger)
+                      }
+                    >
                       {categoryCell(e)}
                     </td>
                     <td className="num">

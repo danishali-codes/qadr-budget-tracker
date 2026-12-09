@@ -36,9 +36,9 @@ export function OwnedHouseholdCategories({ backend, householdId }: {
   const canWrite = data.enabled && data.can_write && !!backend.saveOwnedCategory;
   return (
     <section aria-label={uiText("Household-owned categories")}>
-      <div className="household-section-label">{uiText("Household-owned categories")}</div>
+      <div className="household-section-label">{uiText("Owned by this household")}</div>
       <p className="muted small">
-        {uiText("These categories belong to this household, not to a member. When available, assign them to eligible household expenses from Activity.")}
+        {uiText("These categories belong to this household, not to a member. Use them for household accounts or household expenses paid on your personal card.")}
       </p>
       {canWrite && (
         <button type="button" className="secondary" disabled={busy} onClick={() => { setTarget("new"); setError(""); }}>

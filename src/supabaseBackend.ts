@@ -2419,9 +2419,12 @@ export class SupabaseBackend implements QadrBackend {
   async loadOwnedCategories(householdId: string) {
     const args = { p_household_id: householdId };
     try {
-      const capability = await this.rpc<{ enabled: boolean; can_write: boolean; can_assign_expenses?: boolean }>(
-        "qadr_owned_category_capability", args,
-      );
+      const capability = await this.rpc<{
+        enabled: boolean;
+        can_write: boolean;
+        can_assign_expenses?: boolean;
+        can_attribute_personal_expenses?: boolean;
+      }>("qadr_owned_category_capability", args);
       const categories = await this.rpc<Category[]>("qadr_list_owned_categories", args);
       return { ...capability, categories: categories.map((c) => normalizeRecord("categories", c)) };
     } catch (error) {
@@ -2433,6 +2436,58 @@ export class SupabaseBackend implements QadrBackend {
   async assignOwnedExpenseCategory(householdId: string, transactionId: string, categoryId: string | null) {
     const expense = await this.rpc<Transaction>("qadr_assign_owned_expense_category", {
       p_household_id: householdId, p_transaction_id: transactionId, p_category_id: categoryId,
+    });
+    return normalizeRecord("transactions", expense);
+  }
+
+  async attributePersonalExpense(
+    transactionId: string,
+    householdId: string | null,
+    categoryId: string | null,
+    shareAmount?: number | null,
+  ) {
+    const expense = await this.rpc<Transaction>("qadr_attribute_personal_expense", {
+      p_transaction_id: transactionId,
+      p_household_id: householdId,
+      p_category_id: categoryId,
+      p_share_amount: shareAmount ?? null,
+    });
+    return normalizeRecord("transactions", expense);
+  }
+
+  async createPersonalAttributedExpense(input: {
+    householdId: string;
+    categoryId: string;
+    accountId: string;
+    amount: number;
+    date: string;
+    payee?: string;
+    notes?: string;
+    shareAmount?: number | null;
+    tags?: string[];
+    originalAmount?: number;
+    originalCurrency?: string;
+    fxRate?: number;
+    fxRateDate?: string | null;
+    fxSource?: string;
+    fxStatus?: string;
+  }) {
+    const expense = await this.rpc<Transaction>("qadr_create_personal_attributed_expense", {
+      p_household_id: input.householdId,
+      p_category_id: input.categoryId,
+      p_account_id: input.accountId,
+      p_amount: Math.trunc(input.amount),
+      p_date: input.date,
+      p_payee: input.payee ?? "",
+      p_notes: input.notes ?? "",
+      p_share_amount: input.shareAmount != null ? Math.trunc(input.shareAmount) : null,
+      p_tags: input.tags ?? [],
+      p_original_amount: input.originalAmount ?? null,
+      p_original_currency: input.originalCurrency ?? null,
+      p_fx_rate: input.fxRate ?? null,
+      p_fx_rate_date: input.fxRateDate ?? null,
+      p_fx_source: input.fxSource ?? null,
+      p_fx_status: input.fxStatus ?? "exact",
     });
     return normalizeRecord("transactions", expense);
   }

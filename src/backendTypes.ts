@@ -464,9 +464,33 @@ export interface QadrBackend {
     enabled: boolean;
     can_write: boolean;
     can_assign_expenses?: boolean;
+    can_attribute_personal_expenses?: boolean;
     categories: Category[];
   } | null>;
   assignOwnedExpenseCategory?(householdId: string, transactionId: string, categoryId: string | null): Promise<Transaction>;
+  attributePersonalExpense?(
+    transactionId: string,
+    householdId: string | null,
+    categoryId: string | null,
+    shareAmount?: number | null,
+  ): Promise<Transaction>;
+  createPersonalAttributedExpense?(input: {
+    householdId: string;
+    categoryId: string;
+    accountId: string;
+    amount: number;
+    date: string;
+    payee?: string;
+    notes?: string;
+    shareAmount?: number | null;
+    tags?: string[];
+    originalAmount?: number;
+    originalCurrency?: string;
+    fxRate?: number;
+    fxRateDate?: string | null;
+    fxSource?: string;
+    fxStatus?: string;
+  }): Promise<Transaction>;
   saveOwnedCategory?(householdId: string, name: string, id?: string): Promise<Category>;
   canRoundTripPortableBackup?(): Promise<boolean>;
   loadOwnedBudgets?(householdId: string): Promise<{

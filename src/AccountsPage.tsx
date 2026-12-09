@@ -31,6 +31,8 @@ import { totalNetBalanceInReporting } from "./multiCurrency";
 import { standardItemMenu, stepMoves, useItemActions } from "./itemActions";
 import { itemMenuProps } from "./ui/ItemMenu";
 import { reorderHandleProps, reorderRowProps } from "./ui/reorder";
+import { isHouseholdScope, type LedgerScope, type ScopeHousehold } from "./scope";
+import { splitHouseholdAccounts } from "./householdWorkspaces";
 
 function formatShortWindow(start: string, end: string): string {
   return `${start.slice(5)} – ${end.slice(5)}`;
@@ -61,6 +63,8 @@ export function AccountsPage({
   ledger,
   visibleAccounts = ledger.accounts,
   canAdd = true,
+  scope = "all",
+  households = [],
   net,
   density,
   busy,
@@ -75,6 +79,8 @@ export function AccountsPage({
   ledger: Ledger;
   visibleAccounts?: Account[];
   canAdd?: boolean;
+  scope?: LedgerScope;
+  households?: ScopeHousehold[];
   net: number;
   density: "compact" | "relaxed";
   busy: boolean;
@@ -159,6 +165,21 @@ export function AccountsPage({
     );
 
   const onBudgetAccounts = accounts.filter((a) => !isOffBudget(a) && !a.is_loan);
+  const inHouseholdWorkspace = isHouseholdScope(scope);
+  const homeSplit = inHouseholdWorkspace
+    ? splitHouseholdAccounts(onBudgetAccounts, scope)
+    : null;
+  const householdNameById = new Map(households.map((h) => [h.id, h.name]));
+  const ownershipBadge = (a: Account) => {
+    if (!a.household_id) return null;
+    const homeName = householdNameById.get(a.household_id);
+    const label = a.household_owned
+      ? inHouseholdWorkspace || !homeName
+        ? uiText("Owned by this household")
+        : `${uiText("Owned by")} ${homeName}`
+      : uiText("Shared from a personal workspace");
+    return <span className="shared-badge">{label}</span>;
+  };
   const trackingAccounts = offBudgetAccounts.filter((a) => !a.is_loan);
   const loanAccounts = accounts.filter((a) => a.is_loan);
   const trackingTotal = trackingAccounts.length
@@ -212,11 +233,7 @@ export function AccountsPage({
                   <span>
                     <b>
                       {a.name}{" "}
-                      {a.household_id && (
-                        <span className="shared-badge">
-                          {uiText(a.household_owned ? "Household" : "Shared")}
-                        </span>
-                      )}{" "}
+                      {ownershipBadge(a)}{" "}
                       {offBudgetBadge(a)}
                     </b>
                     {cardSummary &&
@@ -282,10 +299,18 @@ export function AccountsPage({
               </div>
             );
           })}
-          {main && !visibleAccounts.length && (
+          {main && !list.length && (
             <Empty
-              title={uiText("No accounts yet")}
-              text="Add a current, savings, credit card or cash account."
+              title={
+                inHouseholdWorkspace
+                  ? uiText("No accounts owned by this household yet")
+                  : uiText("No accounts yet")
+              }
+              text={
+                inHouseholdWorkspace
+                  ? uiText("Add a household account, or check shared accounts from a personal workspace below.")
+                  : uiText("Add a current, savings, credit card or cash account.")
+              }
             />
           )}
         </section>
@@ -352,11 +377,7 @@ export function AccountsPage({
                 </div>
                 <h3>
                   {a.name}{" "}
-                  {a.household_id && (
-                    <span className="shared-badge">
-                      {uiText(a.household_owned ? "Household" : "Shared")}
-                    </span>
-                  )}{" "}
+                  {ownershipBadge(a)}{" "}
                   {offBudgetBadge(a)}{" "}
                   {linked.length > 0 && onOpenSmsAutoCapture && (
                     <button
@@ -498,7 +519,32 @@ export function AccountsPage({
           </button>
         </div>
       </div>
-      {renderList(onBudgetAccounts, true)}
+      {homeSplit ? (
+        <>
+          <section aria-label={uiText("Owned by this household")}>
+            <div className="accounts-section-head">
+              <h2>{uiText("Owned by this household")}</h2>
+              <span className="muted">
+                {uiText("Accounts belonging to this household workspace")}
+              </span>
+            </div>
+            {renderList(homeSplit.owned, true, "accounts-home-owned")}
+          </section>
+          {homeSplit.sharedIn.length > 0 && (
+            <section aria-label={uiText("Shared from a personal workspace")}>
+              <div className="accounts-section-head">
+                <h2>{uiText("Shared from a personal workspace")}</h2>
+                <span className="muted">
+                  {uiText("Existing personal accounts shared into this household")}
+                </span>
+              </div>
+              {renderList(homeSplit.sharedIn, false, "accounts-home-shared")}
+            </section>
+          )}
+        </>
+      ) : (
+        renderList(onBudgetAccounts, true)
+      )}
       {trackingAccounts.length > 0 && (
         <>
           <div className="accounts-section-head">

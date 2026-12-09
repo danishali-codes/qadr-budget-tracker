@@ -1,7 +1,13 @@
 import { translateText as uiText } from "./i18n";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { QadrBackend } from "./backendTypes";
-import type { LedgerScope, ScopeHousehold } from "./scope";
+import { isHouseholdScope, type LedgerScope, type ScopeHousehold } from "./scope";
+import {
+  applyPersonalSpendingExclusion,
+  householdExpenseToVirtualTransaction,
+  openHouseholdExpensesInRange,
+  virtualHouseholdExpenseAccount,
+} from "./householdWorkspaces";
 import { PeriodPicker } from "./PeriodPicker";
 import {
   ArrowRight,
@@ -30,6 +36,7 @@ import {
   today,
   type Budget,
   type Category,
+  type HouseholdExpense,
   type Ledger,
   type Transaction,
 } from "./domain";
@@ -146,6 +153,8 @@ export function BudgetsPage({
   onOpenHelpArticle,
   ownedBackend,
   households,
+  householdExpenses = [],
+  ownedCreateSignal = 0,
   scope = "all",
 }: {
   ledger: Ledger;
@@ -154,6 +163,8 @@ export function BudgetsPage({
   concealed: (v: number, currency?: string) => string;
   ownedBackend?: OwnedBudgetBackend | null;
   households?: ScopeHousehold[];
+  householdExpenses?: HouseholdExpense[];
+  ownedCreateSignal?: number;
   scope?: LedgerScope;
   busy: boolean;
   onAdd: (draft?: Partial<BudgetDraft>) => void;
@@ -186,9 +197,21 @@ export function BudgetsPage({
     return () => { active = false; };
   }, [ownedBackend, households, scope]);
 
+  const inHouseholdWorkspace = isHouseholdScope(scope);
   const visibleHomes = useMemo(() => (households ?? []).filter((h) =>
     (scope === "all" || scope === h.id) &&
     (owned[h.id]?.enabled || !!owned[h.id]?.budgets.length)), [households, scope, owned]);
+  const ownedCategoryIds = useMemo(
+    () => new Set(visibleHomes.flatMap((h) => owned[h.id].categories.map((c) => c.id))),
+    [visibleHomes, owned],
+  );
+  const legacyLedger = useMemo(
+    () => ({
+      ...ledger,
+      transactions: applyPersonalSpendingExclusion(ledger.transactions, ownedCategoryIds),
+    }),
+    [ledger, ownedCategoryIds],
+  );
   const routeOwnedPart = useMemo(() => ownedBudgetPartRouter(
     ledger.accounts,
     visibleHomes.flatMap((h) => owned[h.id].categories),
@@ -199,12 +222,12 @@ export function BudgetsPage({
     includePart: (tx: Transaction, categoryId: string | null) => !routeOwnedPart(tx, categoryId),
   }), [repCurr, routeOwnedPart]);
   const report = useMemo(
-    () => budgetReport(ledger, month, month, legacyOptions),
-    [ledger, month, legacyOptions],
+    () => budgetReport(legacyLedger, month, month, legacyOptions),
+    [legacyLedger, month, legacyOptions],
   );
   const unbudgeted = useMemo(
-    () => unbudgetedCategories(ledger, month, legacyOptions).filter((row) => !row.category.household_owned),
-    [ledger, month, legacyOptions],
+    () => unbudgetedCategories(legacyLedger, month, legacyOptions).filter((row) => !row.category.household_owned),
+    [legacyLedger, month, legacyOptions],
   );
   const budgets = ledger.budgets ?? [];
   const categoryById = new Map(ledger.categories.map((c) => [c.id, c]));
@@ -266,7 +289,40 @@ export function BudgetsPage({
         )}
       </div>
       {ownedError && <p role="status">{ownedError}</p>}
-      {visibleHomes.length > 0 && <h2>{uiText("Personal and shared-in budgets")}</h2>}
+      {inHouseholdWorkspace && visibleHomes.map((house) => {
+        const data = owned[house.id];
+        return (
+          <OwnedBudgetPanel key={house.id} name={house.name} month={month} data={data}
+            ledger={ledger}
+            householdExpenses={openHouseholdExpensesInRange(householdExpenses, house.id)}
+            includePart={(tx, categoryId) => routeOwnedPart(tx, categoryId) === house.id}
+            concealed={concealed}
+            createSignal={ownedCreateSignal}
+            onSave={ownedBackend?.saveOwnedBudget ? async (value, id) => {
+              const saved = await ownedBackend.saveOwnedBudget!(house.id, data.currency, value, id);
+              setOwned((previous) => !previous[house.id] ? previous : ({
+                ...previous,
+                [house.id]: {
+                  ...previous[house.id],
+                  budgets: [...previous[house.id].budgets.filter((b) => b.id !== saved.id), saved]
+                    .sort((a, b) => a.start_month.localeCompare(b.start_month) || a.id.localeCompare(b.id)),
+                },
+              }));
+            } : undefined}
+          />
+        );
+      })}
+      {visibleHomes.length > 0 && (!inHouseholdWorkspace || budgets.length > 0 || report.rows.length > 0 || report.unbudgeted > 0) && (
+        <div className="accounts-section-head">
+          <h2>
+            {inHouseholdWorkspace
+              ? uiText("Shared from a personal workspace")
+              : uiText("Personal and shared-in budgets")}
+          </h2>
+        </div>
+      )}
+      {(!inHouseholdWorkspace || visibleHomes.length === 0 || budgets.length > 0 || report.rows.length > 0 || report.unbudgeted > 0) && (
+      <>
       <section className="stats" data-tour="budgets-summary">
         <article className="stat net">
           <div className="stat-label">
@@ -309,11 +365,13 @@ export function BudgetsPage({
           </small>
         </article>
       </section>
-      {visibleHomes.map((house) => {
+      {!inHouseholdWorkspace && visibleHomes.map((house) => {
         const data = owned[house.id];
         return (
           <OwnedBudgetPanel key={house.id} name={house.name} month={month} data={data}
-            ledger={ledger} includePart={(tx, categoryId) => routeOwnedPart(tx, categoryId) === house.id}
+            ledger={ledger}
+            householdExpenses={openHouseholdExpensesInRange(householdExpenses, house.id)}
+            includePart={(tx, categoryId) => routeOwnedPart(tx, categoryId) === house.id}
             concealed={concealed}
             onSave={ownedBackend?.saveOwnedBudget ? async (value, id) => {
               const saved = await ownedBackend.saveOwnedBudget!(house.id, data.currency, value, id);
@@ -541,6 +599,8 @@ export function BudgetsPage({
           </section>
         </div>
       </div>
+      </>
+      )}
     </>
   );
 }
@@ -639,40 +699,74 @@ export function BudgetReportPanel({
 type OwnedBudgetBackend = Pick<QadrBackend, "loadOwnedBudgets" | "saveOwnedBudget">;
 type OwnedBudgetData = NonNullable<Awaited<ReturnType<NonNullable<QadrBackend["loadOwnedBudgets"]>>>>;
 
-function OwnedBudgetPanel({ name, month, data, ledger, includePart, concealed, onSave }: {
+function OwnedBudgetPanel({
+  name,
+  month,
+  data,
+  ledger,
+  householdExpenses = [],
+  includePart,
+  concealed,
+  createSignal = 0,
+  onSave,
+}: {
   name: string;
   month: string;
   data: OwnedBudgetData;
   ledger: Ledger;
+  householdExpenses?: HouseholdExpense[];
   includePart: (tx: Transaction, categoryId: string | null) => boolean;
   concealed: (v: number, c?: string) => string;
+  createSignal?: number;
   onSave?: (value: BudgetDraft, id?: string) => Promise<void>;
 }) {
   const [form, setForm] = useState<{ item?: Budget; ending?: boolean } | null>(null);
   const [saving, setSaving] = useState(false);
   const canWrite = data.enabled && data.can_write && !!onSave;
-  const householdLedger = { ...ledger, categories: data.categories, budgets: data.budgets };
-  const report = budgetReport(householdLedger, month, month, { reportingCurrency: data.currency, includePart });
   const names = new Map(data.categories.map((category) => [category.id, category.name]));
+  useEffect(() => {
+    if (createSignal > 0 && canWrite && names.size > 0) {
+      setForm({});
+    }
+  }, [createSignal, canWrite, names.size]);
+  const virtualCurrencies = [...new Set(householdExpenses.map((e) => e.currency || "AED"))];
+  const householdLedger = {
+    ...ledger,
+    accounts: [
+      ...ledger.accounts,
+      ...virtualCurrencies.map(virtualHouseholdExpenseAccount),
+    ],
+    transactions: [
+      ...ledger.transactions,
+      ...householdExpenses.map(householdExpenseToVirtualTransaction),
+    ],
+    categories: data.categories,
+    budgets: data.budgets,
+  };
+  const report = budgetReport(householdLedger, month, month, { reportingCurrency: data.currency, includePart });
   const currencyAmount = (v: number) => concealed(v, data.currency);
 
   return (
     <section className="panel owned-budget-panel" aria-label={`${name} ${uiText("household-owned budgets")}`}>
       <div className="panel-heading">
         <div>
-          <h2>{name} · {uiText("Household-owned budgets")}</h2>
-          <p>{uiText("Only matching expense amounts from household-owned, on-budget accounts count here.")}</p>
+          <h2>{name} · {uiText("Owned by this household")}</h2>
+          <p>{uiText("Counts expenses from household-owned accounts and household-attributed personal card charges.")}</p>
         </div>
         {canWrite && <button className="secondary" disabled={!names.size} onClick={() => setForm({})}>
           {uiText("Add household budget")}
         </button>}
       </div>
-      {canWrite && !names.size && <p>{uiText("Create a household-owned category before adding a household budget.")}</p>}
-      <p>{monthLabel(month)}: {currencyAmount(report.totalActual)} {uiText("of")} {currencyAmount(report.totalBudget)}</p>
-      {report.unbudgeted > 0 && <p className="muted">{currencyAmount(report.unbudgeted)} {uiText("not covered by a household budget")}</p>}
+      <div className="panel-body">
+        {canWrite && !names.size && <p className="muted small">{uiText("Create a household-owned category before adding a household budget.")}</p>}
+        <p className="owned-budget-summary">{monthLabel(month)}: <b>{currencyAmount(report.totalActual)}</b> {uiText("of")} <b>{currencyAmount(report.totalBudget)}</b></p>
+        {report.unbudgeted > 0 && <p className="muted small">{currencyAmount(report.unbudgeted)} {uiText("not covered by a household budget")}</p>}
+      </div>
       {report.rows.map((row) => <BudgetRow key={row.category.id} row={row} concealed={currencyAmount} />)}
-      <h3>{uiText("Household budget periods")}</h3>
-      {!data.budgets.length && <p>{uiText("No household-owned budgets yet.")}</p>}
+      <div className="panel-body">
+        <div className="household-section-label">{uiText("Household budget periods")}</div>
+        {!data.budgets.length && <p className="muted small">{uiText("No household-owned budgets yet.")}</p>}
+      </div>
       {data.budgets.map((budget) => (
         <div key={budget.id} className="category-item">
           <div>

@@ -37,6 +37,14 @@ import {
   type QuickAddDraft,
   type QuickAddKind,
 } from "./quickAdd";
+import { isHouseholdScope, type LedgerScope, type ScopeHousehold } from "./scope";
+import {
+  buildAttributionPreview,
+  buildCategoryPickerGroups,
+  findOwnedCategory,
+  type OwnedHouseholdData,
+} from "./householdWorkspaces";
+import type { AttributedPersonalExpenseSave } from "./EditorModal";
 
 export function QuickAddModal({
   ledger,
@@ -44,8 +52,13 @@ export function QuickAddModal({
   busy,
   online,
   demo,
+  scope = "all",
+  userId,
+  households = [],
+  ownedByHome = {},
   onClose,
   onSave,
+  onSaveAttributedExpense,
   onAddAccount,
 }: {
   ledger: Ledger;
@@ -53,10 +66,17 @@ export function QuickAddModal({
   busy: boolean;
   online: boolean;
   demo: boolean;
+  scope?: LedgerScope;
+  userId?: string;
+  households?: ScopeHousehold[];
+  ownedByHome?: Record<string, OwnedHouseholdData>;
   onClose: () => void;
   onSave: (
     table: "transactions",
     value: Record<string, unknown>,
+  ) => Promise<void>;
+  onSaveAttributedExpense?: (
+    input: AttributedPersonalExpenseSave,
   ) => Promise<void>;
   onAddAccount: () => void;
 }) {
@@ -66,9 +86,26 @@ export function QuickAddModal({
   const [type, setType] = useState<QuickAddKind>(
     initialDraft?.type ?? "expense",
   );
+  const workspaceDefaultAccountId = (() => {
+    if (initialDraft?.accountId) return initialDraft.accountId;
+    if (isHouseholdScope(scope)) {
+      const owned = ledger.accounts.find(
+        (a) => a.household_owned === true && a.household_id === scope,
+      );
+      if (owned) return owned.id;
+      const shared = ledger.accounts.find((a) => a.household_id === scope);
+      if (shared) return shared.id;
+    } else if (scope === "me") {
+      const personal = ledger.accounts.find(
+        (a) => !a.household_owned && !a.household_id,
+      );
+      if (personal) return personal.id;
+    }
+    return readRememberedAccount();
+  })();
   const initialAccountId = pickDefaultAccountId(
     ledger.accounts,
-    initialDraft?.accountId ?? readRememberedAccount(),
+    workspaceDefaultAccountId,
   );
   const initialAccCurrency = accountCurrency(
     ledger.accounts.find((a) => a.id === initialAccountId),
@@ -103,6 +140,29 @@ export function QuickAddModal({
   const isTransfer = type === "transfer";
   const isForeign = !isTransfer && txCurrency !== accCurr;
   const shownCurrency = isTransfer ? accCurr : txCurrency;
+  const categoryGroups = buildCategoryPickerGroups({
+    account: selectedAccount,
+    kind: type,
+    hasSplits: false,
+    userId,
+    legacyCategories: ledger.categories,
+    households,
+    ownedByHome,
+    currentCategoryId: categoryId || null,
+    translate: uiText,
+  });
+  const selectedOwnedCategory =
+    type === "expense"
+      ? findOwnedCategory(categoryId, ownedByHome, ledger.categories)
+      : undefined;
+  const quickPreview =
+    type === "expense"
+      ? buildAttributionPreview(
+          selectedOwnedCategory,
+          selectedAccount,
+          households,
+        )
+      : null;
 
   const [toAccountId, setToAccountId] = useState(() =>
     pickTransferDestination(
@@ -286,6 +346,36 @@ export function QuickAddModal({
     }
     try {
       if (!isForeign) {
+        if (
+          type === "expense" &&
+          selectedOwnedCategory?.household_id &&
+          onSaveAttributedExpense
+        ) {
+          const amountMinor = parseCurrencyMinor(enteredAmount, accCurr);
+          if (!(amountMinor > 0)) {
+            throw new Error("Enter an amount greater than zero.");
+          }
+          saveRememberedAccount(accountId);
+          await onSaveAttributedExpense({
+            accountId,
+            amount: amountMinor,
+            date,
+            payee: payee.trim().slice(0, 120),
+            notes: "",
+            tags,
+            categoryId: selectedOwnedCategory.id,
+            householdId: selectedOwnedCategory.household_id,
+            shareAmount: selectedAccount?.household_owned ? null : amountMinor,
+            originalAmount: amountMinor,
+            originalCurrency: accCurr,
+            fxRate: 1,
+            fxRateDate: date,
+            fxSource: "same_currency",
+            fxStatus: "exact",
+          });
+          onClose();
+          return;
+        }
         const record = buildQuickAddTransaction(
           {
             type,
@@ -345,6 +435,34 @@ export function QuickAddModal({
       }
 
       saveRememberedAccount(accountId);
+      if (
+        type === "expense" &&
+        selectedOwnedCategory?.household_id &&
+        onSaveAttributedExpense
+      ) {
+        if (!(accMinor > 0)) {
+          throw new Error(`Enter a valid ${accCurr} amount.`);
+        }
+        await onSaveAttributedExpense({
+          accountId,
+          amount: accMinor,
+          date,
+          payee: payee.trim().slice(0, 120),
+          notes: "",
+          tags,
+          categoryId: selectedOwnedCategory.id,
+          householdId: selectedOwnedCategory.household_id,
+          shareAmount: selectedAccount?.household_owned ? null : accMinor,
+          originalAmount: origMinor,
+          originalCurrency: txCurrency,
+          fxRate: finalRate,
+          fxRateDate: fxRateDate || date,
+          fxSource: finalSource,
+          fxStatus: finalStatus,
+        });
+        onClose();
+        return;
+      }
       await onSave("transactions", {
         type,
         amount: accMinor,
@@ -663,16 +781,48 @@ export function QuickAddModal({
                   onChange={(e) => setCategoryId(e.target.value)}
                 >
                   <option value="">{uiText("Uncategorized")}</option>
-                  {ledger.categories.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.emoji ? `${c.emoji} ` : ""}
-                      {c.name}
-                    </option>
-                  ))}
+                  {categoryGroups.length > 1
+                    ? categoryGroups.map((group) => (
+                        <optgroup key={group.id} label={group.label}>
+                          {group.categories.map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {c.emoji ? `${c.emoji} ` : ""}
+                              {c.name}
+                            </option>
+                          ))}
+                        </optgroup>
+                      ))
+                    : (categoryGroups[0]?.categories ?? ledger.categories).map(
+                        (c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.emoji ? `${c.emoji} ` : ""}
+                            {c.name}
+                          </option>
+                        ),
+                      )}
                 </select>
               </label>
             )}
           </div>
+
+          {quickPreview && (
+            <div className="attribution-preview" role="status">
+              <strong>
+                {uiText("Will be shared with")} {quickPreview.householdName}
+              </strong>
+              <p className="muted small">
+                {uiText(
+                  "Stays on your personal card and counts once toward this household's budget under",
+                )}{" "}
+                <strong>{quickPreview.categoryName}</strong>.{" "}
+                {quickPreview.showsCardName
+                  ? `${uiText("Members see the amount, date, payee, category, and card name")} (${quickPreview.accountName}).`
+                  : uiText(
+                      "Members see only the amount, date, payee, and category — never your card balance, private notes, or other transactions.",
+                    )}
+              </p>
+            </div>
+          )}
 
           {crossCurrencyTransfer && (
             <div className="form-row">

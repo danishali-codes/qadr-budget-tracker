@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { backend, type Session } from "./client";
-import type { Ledger } from "./domain";
+import type { Category, Ledger } from "./domain";
 import { HouseholdSettings, type HouseholdSection } from "./HouseholdSettings";
 
 /** The pages under Household in the sidebar: one part of the household each. */
@@ -43,6 +43,7 @@ export function HouseholdPage({
   demo,
   session,
   ledger,
+  displayCategories,
   setLedger,
   busy,
   load,
@@ -51,14 +52,16 @@ export function HouseholdPage({
 }: {
   /** Unset shows every part (the mobile app has one Household page). */
   section?: HouseholdSection;
+  /** Opens the Budgets page showing this household's budgets. */
+  onOpenBudgets?: (householdId: string) => void;
   demo: boolean;
   session: Session | null;
   ledger: Ledger;
+  displayCategories?: Category[];
   setLedger: (l: Ledger) => void;
   busy?: boolean;
   load: () => Promise<void>;
   onCreateAccount: (home: { id: string; name: string }) => void;
-  onOpenBudgets?: (householdId: string) => void;
 }) {
   const narrow = useNarrow();
   return (
@@ -72,7 +75,7 @@ export function HouseholdPage({
           userEmail={session?.user.email}
           accounts={ledger.accounts}
           budgets={ledger.budgets ?? []}
-          categories={ledger.categories}
+          categories={displayCategories ?? ledger.categories}
           ownedCategoryBackend={!demo && backend?.loadOwnedCategories ? backend : undefined}
           busy={busy}
           onLoadHouseholds={

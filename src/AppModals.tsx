@@ -33,7 +33,13 @@ import {
   type UserSettings,
 } from "./domain";
 import { ConfirmAmountsModal } from "./ConfirmAmountsModal";
-import { Editor, type EditorModalState } from "./EditorModal";
+import {
+  Editor,
+  type AttributedPersonalExpenseSave,
+  type EditorModalState,
+} from "./EditorModal";
+import type { OwnedHouseholdData } from "./householdWorkspaces";
+import type { LedgerScope } from "./scope";
 import { RulesManagerModal } from "./RulesManager";
 import { ConfirmOccurrenceModal, RecurringEditorModal } from "./RecurringView";
 import { NotificationSettings } from "./NotificationSettings";
@@ -70,6 +76,11 @@ const SmsAutoCaptureModal = lazy(() =>
 
 export function AppModals({
   accountHomes,
+  scope,
+  ownedByHome,
+  periodRange,
+  onDrillDownAccount,
+  onSaveAttributedExpense,
   demo,
   session,
   ledger,
@@ -164,6 +175,16 @@ export function AppModals({
   onStartChapter,
 }: {
   accountHomes?: { id: string; name: string }[];
+  scope?: LedgerScope;
+  ownedByHome?: Record<string, OwnedHouseholdData>;
+  periodRange?: { from?: string; to?: string; label: string };
+  onDrillDownAccount?: (
+    accountId: string,
+    filter: "all" | "personal" | "household",
+  ) => void;
+  onSaveAttributedExpense?: (
+    input: AttributedPersonalExpenseSave,
+  ) => Promise<void>;
   demo: boolean;
   session: Session | null;
   ledger: Ledger;
@@ -667,6 +688,11 @@ export function AppModals({
         <Editor
           modal={modal}
           accountHomes={accountHomes}
+          scope={scope}
+          ownedByHome={ownedByHome}
+          periodRange={periodRange}
+          onDrillDownAccount={onDrillDownAccount}
+          onSaveAttributedExpense={onSaveAttributedExpense}
           allowLoanClassification={demo || backend?.kind === "supabase"}
           userId={demo ? undefined : session?.user.id}
           ledger={ledger}

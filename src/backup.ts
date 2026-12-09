@@ -280,6 +280,17 @@ export function createBackup(
 ): QadrBackup {
   assertNoOwnedRecords(ledger.categories);
   assertNoOwnedRecords(ledger.budgets ?? []);
+  const legacyCategoryIds = new Set(ledger.categories.map((c) => c.id));
+  if (
+    ledger.transactions.some(
+      (t) =>
+        t.share_household_id &&
+        t.category_id &&
+        !legacyCategoryIds.has(t.category_id),
+    )
+  ) {
+    throw new BackupValidationError(OWNED_CATEGORY_BACKUP_ERROR);
+  }
   return {
     format_version: BACKUP_FORMAT_VERSION,
     app: "qadr",

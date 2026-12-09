@@ -16,6 +16,19 @@ test("converts an existing account in place and reverses it", async ({
     name: `Edit ${name}`,
     exact: true,
   });
+  const netWorth = nav.getByRole("button", { name: "Net Worth", exact: true });
+  const accounts = nav.getByRole("button", { name: "Accounts", exact: true });
+  await netWorth.click();
+  const liabilitiesTotal = page
+    .locator(".nw-stats")
+    .locator("article")
+    .filter({ hasText: "Total Liabilities" })
+    .getByRole("heading");
+  const before = await liabilitiesTotal.textContent();
+  await expect(
+    page.getByRole("region", { name: "Included cash & credit accounts" }),
+  ).toContainText(name);
+  await accounts.click();
   await account.click();
   const editor = page.getByRole("dialog", { name: /edit account/i });
   // Reclassifying saves only the metadata, not edits that happen to be in the form.
@@ -34,14 +47,51 @@ test("converts an existing account in place and reverses it", async ({
   await expect(
     loans.getByText("Credit card · AED", { exact: true }),
   ).toBeVisible();
+  await netWorth.click();
+  const all = page.getByRole("button", { name: /^All \(/ });
+  const assets = page.getByRole("button", { name: /^Assets \(/ });
+  const liabilities = page.getByRole("button", { name: /^Liabilities \(/ });
+  const netWorthLoans = page.getByRole("region", { name: "Loan accounts" });
+  await expect(netWorthLoans.getByText(name)).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Included cash & credit accounts" }),
+  ).not.toContainText(name);
+  await expect(liabilitiesTotal).toHaveText(before!);
+  await assets.click();
+  await expect(netWorthLoans).toBeHidden();
+  await liabilities.click();
+  await expect(netWorthLoans.getByText(name)).toBeVisible();
+  await all.click();
+  await expect(netWorthLoans.getByText(name)).toBeVisible();
+  await accounts.click();
   await loans.getByText(name, { exact: true }).click();
   await expect(
     page.getByText("Spinneys", { exact: false }).first(),
   ).toBeVisible();
   await nav.getByRole("button", { name: "Accounts", exact: true }).click();
-  await loans
-    .getByRole("button", { name: `Edit ${name}`, exact: true })
+  const editLoan = loans.getByRole("button", {
+    name: `Edit ${name}`,
+    exact: true,
+  });
+  await editLoan.click();
+  await editor.getByRole("button", { name: "Off budget", exact: true }).click();
+  await editor
+    .getByRole("button", { name: "Save changes", exact: true })
     .click();
+  await expect(editor).toBeHidden();
+  await netWorth.click();
+  await liabilities.click();
+  await expect(netWorthLoans).toContainText(name);
+  await expect(netWorthLoans).toContainText("Off budget");
+  await expect(liabilitiesTotal).not.toHaveText(before!);
+  await accounts.click();
+  await editLoan.click();
+  await editor.getByRole("button", { name: "On budget", exact: true }).click();
+  await editor
+    .getByRole("button", { name: "Save changes", exact: true })
+    .click();
+  await expect(editor).toBeHidden();
+  await editLoan.click();
   await editor
     .getByRole("button", { name: "Move out of Loans", exact: true })
     .click();
@@ -51,6 +101,11 @@ test("converts an existing account in place and reverses it", async ({
     .click();
   await expect(loans).toHaveCount(0);
   await expect(account).toBeVisible();
+  await netWorth.click();
+  await expect(netWorthLoans).toBeHidden();
+  await expect(
+    page.getByRole("region", { name: "Included cash & credit accounts" }),
+  ).toContainText(name);
 });
 
 test.describe("loan conversion on the native shell", () => {

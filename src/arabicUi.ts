@@ -954,6 +954,9 @@ export const ARABIC_UI: Record<string, string> = {
     "كيفية مطابقة معاملات البنك واستيراد CSV بالجداول النشطة",
   "Include possible duplicates (same account, date, amount and payee)":
     "تضمين التكرارات المحتملة (نفس الحساب والتاريخ والمبلغ والمستفيد)",
+  "Loan accounts": "حسابات القروض",
+  "Only negative balances on budget count toward total liabilities.":
+    "تُحتسب الأرصدة السالبة ضمن الميزانية فقط في إجمالي الالتزامات.",
   "Included cash & credit accounts": "الحسابات النقدية والائتمانية المحتسبة",
   Includes: "يشمل",
   Including: "بما فيها",

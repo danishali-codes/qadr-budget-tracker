@@ -1,14 +1,21 @@
 import type { ReactNode } from "react";
+import { accountOptionGroups } from "./accountOptionGroups";
 import type { Account } from "./domain";
 import { translateText as uiText } from "./i18n";
-import { isOffBudget } from "./offBudget";
 
-/**
- * `<option>`s for an account picker. When some accounts are off budget, they
- * go in their own "Off budget" group below the on-budget ones.
- */
+export function accountOptionGroupLabel(label: string, offBudget: boolean) {
+  return offBudget
+    ? `${uiText(label)} (${uiText("Off budget")})`
+    : uiText(label);
+}
+
+/** Native option groups keep duplicate names distinguishable without
+ * changing option values or restricting the caller's eligible accounts. */
 export function AccountOptions<
-  T extends Pick<Account, "id" | "name" | "off_budget">,
+  T extends Pick<
+    Account,
+    "id" | "name" | "off_budget" | "household_id" | "household_owned"
+  >,
 >({
   accounts,
   render = (a) => (
@@ -21,15 +28,17 @@ export function AccountOptions<
   /** Renders one `<option>` (with a key). */
   render?: (account: T) => ReactNode;
 }) {
-  const off = accounts.filter((a) => isOffBudget(a));
-  if (!off.length) return <>{accounts.map(render)}</>;
-  const on = accounts.filter((a) => !isOffBudget(a));
-  return (
-    <>
-      {on.length > 0 && (
-        <optgroup label={uiText("On budget")}>{on.map(render)}</optgroup>
-      )}
-      <optgroup label={uiText("Off budget")}>{off.map(render)}</optgroup>
-    </>
+  return accountOptionGroups(accounts).map(
+    ({ label, offBudget, accounts: choices }) =>
+      label ? (
+        <optgroup
+          key={`${label}:${offBudget}`}
+          label={accountOptionGroupLabel(label, offBudget)}
+        >
+          {choices.map(render)}
+        </optgroup>
+      ) : (
+        choices.map(render)
+      ),
   );
 }

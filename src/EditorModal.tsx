@@ -1,4 +1,5 @@
 import { AccountOptions } from "./AccountOptions";
+import { hasAccountNameConflict } from "./accountNames";
 import { translateText as uiText } from "./i18n";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -657,6 +658,14 @@ export function Editor({
             : {}),
         };
         if (!value.name) throw new Error("Enter an account name.");
+        if (
+          hasAccountNameConflict(ledger.accounts, value.name, {
+            viewerId: userId,
+            accountId: editId,
+            newHouseholdId: accountHome || undefined,
+          })
+        )
+          throw new Error(uiText("An account in this space already has that name."));
         await save("accounts", value, editId);
       } else if (modal.kind === "category") {
         const value = {

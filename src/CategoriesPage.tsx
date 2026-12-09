@@ -19,6 +19,9 @@ import { Empty } from "./TransactionList";
 
 export function CategoriesPage({
   ledger,
+  visibleCategories = ledger.categories,
+  showScopeGroups = false,
+  canAdd = true,
   density,
   busy,
   categoryCounts,
@@ -32,6 +35,9 @@ export function CategoriesPage({
   onBulkAdd,
 }: {
   ledger: Ledger;
+  visibleCategories?: Category[];
+  showScopeGroups?: boolean;
+  canAdd?: boolean;
   density: "compact" | "relaxed";
   busy: boolean;
   categoryCounts: Map<string, number>;
@@ -46,15 +52,14 @@ export function CategoriesPage({
 }) {
   const { t } = useLocale();
   const actions = useItemActions();
-  const list = ledger.categories;
-  const group = "categories";
-  const rowProps = (c: Category, index: number) => ({
+  const selected = visibleCategories.filter((c) => selectedCategories.has(c.id));
+  const rowProps = (c: Category, index: number, list: Category[], group: string) => ({
     ...reorderRowProps(c.id, group),
     ...itemMenuProps(() =>
       standardItemMenu(actions, "category", c, c.name, stepMoves(actions, "category", list, index)),
     ),
   });
-  const handle = (c: Category, index: number, size: number, axis: "y" | "grid") =>
+  const handle = (c: Category, index: number, size: number, axis: "y" | "grid", list: Category[], group: string) =>
     actions.canReorder && list.length > 1 ? (
       <button
         {...reorderHandleProps({
@@ -74,6 +79,132 @@ export function CategoriesPage({
         <GripVertical size={size} aria-hidden />
       </button>
     ) : null;
+  const renderList = (list: Category[], group: string, includeAddCard: boolean) =>
+    density === "compact" ? (
+        <section className="panel compact-list">
+          <div className="compact-head categories" aria-hidden>
+            <span>{uiText("Category")}</span>
+            <span>{uiText("Description")}</span>
+            <span className="num">{uiText("Transactions")}</span>
+            <span />
+          </div>
+          {list.map((c, index) => (
+            <div
+              className={`compact-row categories ${selectedCategories.has(c.id) ? "is-selected" : ""}`}
+              key={c.id}
+              {...rowProps(c, index, list, group)}
+            >
+              <span className="compact-name">
+                {handle(c, index, 14, "y", list, group)}
+                <input
+                  type="checkbox"
+                  className="transaction-select category-select"
+                  aria-label={`Select ${c.name}`}
+                  disabled={busy}
+                  checked={selectedCategories.has(c.id)}
+                  onChange={() => toggleCategory(c.id)}
+                />
+                <span
+                  className="compact-symbol"
+                  style={{ color: c.color, background: c.color + "18" }}
+                >
+                  {c.emoji || <Tags size={15} />}
+                </span>
+                <b>{c.name}</b>
+              </span>
+              <span className="muted compact-text" title={c.description}>
+                {c.description || "—"}
+              </span>
+              <span className="num muted">{categoryCounts.get(c.id) ?? 0}</span>
+              <span className="compact-actions">
+                <button
+                  className="icon-button"
+                  aria-label={`Edit ${c.name}`}
+                  onClick={() => onOpenModal({ kind: "category", item: c })}
+                >
+                  <Pencil size={14} />
+                </button>
+                <button
+                  className="icon-button"
+                  disabled={busy}
+                  aria-label={`Delete ${c.name}`}
+                  onClick={() => onDeleteCategories([c.id])}
+                >
+                  <Trash2 size={14} />
+                </button>
+              </span>
+            </div>
+          ))}
+        </section>
+      ) : (
+        <div className="account-grid full category-cards">
+          {list.map((c, index) => (
+            <article
+              className={`account-card ${selectedCategories.has(c.id) ? "is-selected" : ""}`}
+              key={c.id}
+              {...rowProps(c, index, list, group)}
+            >
+              <div className="account-top">
+                {handle(c, index, 16, "grid", list, group)}
+                <input
+                  type="checkbox"
+                  className="transaction-select category-select"
+                  aria-label={`Select ${c.name}`}
+                  disabled={busy}
+                  checked={selectedCategories.has(c.id)}
+                  onChange={() => toggleCategory(c.id)}
+                />
+                <span
+                  className="account-symbol"
+                  style={{ background: c.color + "18", color: c.color }}
+                >
+                  {c.emoji || <Tags size={20} />}
+                </span>
+                <div className="row-actions">
+                  <button
+                    className="icon-button"
+                    aria-label={`Edit ${c.name}`}
+                    onClick={() => onOpenModal({ kind: "category", item: c })}
+                  >
+                    <Pencil size={15} />
+                  </button>
+                  <button
+                    className="icon-button"
+                    disabled={busy}
+                    aria-label={`Delete ${c.name}`}
+                    onClick={() => onDeleteCategories([c.id])}
+                  >
+                    <Trash2 size={15} />
+                  </button>
+                </div>
+              </div>
+              <h3>{c.name}</h3>
+              <p className="muted small category-card-text">
+                {c.description || "No description"}
+              </p>
+              <span className="account-kind">
+                {plural(categoryCounts.get(c.id) ?? 0, "transaction")}
+              </span>
+            </article>
+          ))}
+          {includeAddCard && <button
+            className="add-account-card"
+            onClick={() => onOpenModal({ kind: "category" })}
+          >
+            <span>
+              <Plus size={22} />
+            </span>
+            <b>{uiText("Add a category")}</b>
+            <small>{uiText("Groceries, rent, salary, anything")}</small>
+          </button>}
+        </div>
+      );
+  const groups = showScopeGroups
+    ? [
+        { id: "personal", label: uiText("Personal categories"), list: visibleCategories.filter((c) => !c.household_id) },
+        { id: "shared", label: uiText("Shared categories"), list: visibleCategories.filter((c) => !!c.household_id) },
+      ]
+    : [{ id: "categories", label: undefined, list: visibleCategories }];
   return (
     <>
       {(onOpenRules || onOpenRecommendedCategories || onBulkAdd) && (
@@ -121,28 +252,24 @@ export function CategoriesPage({
           </div>
         </div>
       )}
-      {ledger.categories.length > 0 && (
+      {visibleCategories.length > 0 && (
         <div className="panel bulk-toolbar category-toolbar">
           <label className="selection-label">
             <input
               type="checkbox"
               disabled={busy}
               checked={
-                selectedCategories.size > 0 &&
-                ledger.categories.every((c) => selectedCategories.has(c.id))
+                selected.length === visibleCategories.length
               }
               ref={(el) => {
                 if (el)
                   el.indeterminate =
-                    selectedCategories.size > 0 &&
-                    !ledger.categories.every((c) =>
-                      selectedCategories.has(c.id),
-                    );
+                    selected.length > 0 && selected.length < visibleCategories.length;
               }}
               onChange={(e) =>
                 setSelectedCategories(
                   e.target.checked
-                    ? new Set(ledger.categories.map((c) => c.id))
+                    ? new Set(visibleCategories.map((c) => c.id))
                     : new Set(),
                 )
               }
@@ -150,22 +277,20 @@ export function CategoriesPage({
             {uiText("Select all")}{" "}
           </label>
           <span className="muted small">
-            {selectedCategories.size} {uiText("selected")}
+            {selected.length} {uiText("selected")}
           </span>
           <button
             className="secondary danger-outline"
-            disabled={busy || !selectedCategories.size}
+            disabled={busy || !selected.length}
             onClick={() =>
               onDeleteCategories(
-                ledger.categories
-                  .filter((c) => selectedCategories.has(c.id))
-                  .map((c) => c.id),
+                selected.map((c) => c.id),
               )
             }
           >
             <Trash2 size={15} /> {uiText("Delete selected")}{" "}
           </button>
-          {selectedCategories.size > 0 && (
+          {selected.length > 0 && (
             <button
               className="text-button"
               disabled={busy}
@@ -177,129 +302,24 @@ export function CategoriesPage({
           )}
         </div>
       )}
-      {density === "compact" ? (
-        <section className="panel compact-list">
-          <div className="compact-head categories" aria-hidden>
-            <span>{uiText("Category")}</span>
-            <span>{uiText("Description")}</span>
-            <span className="num">{uiText("Transactions")}</span>
-            <span />
-          </div>
-          {ledger.categories.map((c, index) => (
-            <div
-              className={`compact-row categories ${selectedCategories.has(c.id) ? "is-selected" : ""}`}
-              key={c.id}
-              {...rowProps(c, index)}
-            >
-              <span className="compact-name">
-                {handle(c, index, 14, "y")}
-                <input
-                  type="checkbox"
-                  className="transaction-select category-select"
-                  aria-label={`Select ${c.name}`}
-                  disabled={busy}
-                  checked={selectedCategories.has(c.id)}
-                  onChange={() => toggleCategory(c.id)}
-                />
-                <span
-                  className="compact-symbol"
-                  style={{ color: c.color, background: c.color + "18" }}
-                >
-                  {c.emoji || <Tags size={15} />}
-                </span>
-                <b>{c.name}</b>
-              </span>
-              <span className="muted compact-text" title={c.description}>
-                {c.description || "—"}
-              </span>
-              <span className="num muted">{categoryCounts.get(c.id) ?? 0}</span>
-              <span className="compact-actions">
-                <button
-                  className="icon-button"
-                  aria-label={`Edit ${c.name}`}
-                  onClick={() => onOpenModal({ kind: "category", item: c })}
-                >
-                  <Pencil size={14} />
-                </button>
-                <button
-                  className="icon-button"
-                  disabled={busy}
-                  aria-label={`Delete ${c.name}`}
-                  onClick={() => onDeleteCategories([c.id])}
-                >
-                  <Trash2 size={14} />
-                </button>
-              </span>
+      {groups.filter(({ list }) => list.length > 0).map(({ id, label, list }) => (
+        <section key={id} aria-label={label}>
+          {label && (
+            <div className="accounts-section-head">
+              <h2>{label}</h2>
             </div>
-          ))}
-          {!ledger.categories.length && (
-            <Empty
-              title={uiText("Make it your own")}
-              text="Create categories that fit your life."
-            />
           )}
+          {renderList(list, id, canAdd && id !== "shared")}
         </section>
-      ) : (
-        <div className="account-grid full category-cards">
-          {ledger.categories.map((c, index) => (
-            <article
-              className={`account-card ${selectedCategories.has(c.id) ? "is-selected" : ""}`}
-              key={c.id}
-              {...rowProps(c, index)}
-            >
-              <div className="account-top">
-                {handle(c, index, 16, "grid")}
-                <input
-                  type="checkbox"
-                  className="transaction-select category-select"
-                  aria-label={`Select ${c.name}`}
-                  disabled={busy}
-                  checked={selectedCategories.has(c.id)}
-                  onChange={() => toggleCategory(c.id)}
-                />
-                <span
-                  className="account-symbol"
-                  style={{ background: c.color + "18", color: c.color }}
-                >
-                  {c.emoji || <Tags size={20} />}
-                </span>
-                <div className="row-actions">
-                  <button
-                    className="icon-button"
-                    aria-label={`Edit ${c.name}`}
-                    onClick={() => onOpenModal({ kind: "category", item: c })}
-                  >
-                    <Pencil size={15} />
-                  </button>
-                  <button
-                    className="icon-button"
-                    disabled={busy}
-                    aria-label={`Delete ${c.name}`}
-                    onClick={() => onDeleteCategories([c.id])}
-                  >
-                    <Trash2 size={15} />
-                  </button>
-                </div>
-              </div>
-              <h3>{c.name}</h3>
-              <p className="muted small category-card-text">
-                {c.description || "No description"}
-              </p>
-              <span className="account-kind">
-                {plural(categoryCounts.get(c.id) ?? 0, "transaction")}
-              </span>
-            </article>
-          ))}
-          <button
-            className="add-account-card"
-            onClick={() => onOpenModal({ kind: "category" })}
-          >
-            <span>
-              <Plus size={22} />
-            </span>
-            <b>{uiText("Add a category")}</b>
-            <small>{uiText("Groceries, rent, salary, anything")}</small>
-          </button>
+      ))}
+      {!visibleCategories.length && (
+        <div className="panel">
+          <div className="panel-body">
+            <Empty
+              title={uiText("No categories in this view")}
+              text={uiText(canAdd ? "Create categories that fit your life." : "Share an existing category from Household → Shared categories.")}
+            />
+          </div>
         </div>
       )}
     </>

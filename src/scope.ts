@@ -1,4 +1,4 @@
-import type { Account, Ledger, Transaction } from "./domain.ts";
+import type { Account, Category, Ledger, Transaction } from "./domain.ts";
 import { countsInStats } from "./offBudget.ts";
 
 /**
@@ -32,6 +32,25 @@ export function accountInScope(
     return !account.user_id || !userId || account.user_id === userId;
   }
   return account.household_id === scope;
+}
+
+/**
+ * Category lists follow their explicit household link, like the budgets page.
+ * A category's automatic expense-sharing rule is not a category share.
+ */
+export function categoriesInScope(
+  categories: Category[],
+  scope: LedgerScope,
+  userId: string | null | undefined,
+): Category[] {
+  if (scope === "all") return categories;
+  if (isHouseholdScope(scope))
+    return categories.filter((category) => category.household_id === scope);
+  return categories.filter(
+    (category) =>
+      !category.household_id &&
+      (!category.user_id || !userId || category.user_id === userId),
+  );
 }
 
 /**

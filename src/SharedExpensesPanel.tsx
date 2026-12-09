@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { AccountOptions } from "./AccountOptions";
 import { parseCurrencyMinor, formatCurrencyInput } from "./currency";
 import {
   errorMessage,
@@ -310,11 +311,7 @@ export function SharedExpensesPanel({
                   <option value="">
                     {uiText("No transfer, just record it")}
                   </option>
-                  {inCurrency(homeAccounts, settling.currency).map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.name}
-                    </option>
-                  ))}
+                  <AccountOptions accounts={inCurrency(homeAccounts, settling.currency)} />
                 </select>
               </label>
               {settling.fromAccountId && (
@@ -326,11 +323,7 @@ export function SharedExpensesPanel({
                       setSettling({ ...settling, toAccountId: e.target.value })
                     }
                   >
-                    {inCurrency(myAccounts, settling.currency).map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {a.name}
-                      </option>
-                    ))}
+                    <AccountOptions accounts={inCurrency(myAccounts, settling.currency)} />
                   </select>
                 </label>
               )}

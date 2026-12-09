@@ -416,6 +416,14 @@ test.describe("Review regression browser flows", () => {
     await expect(
       main.getByText("Regression home", { exact: true }),
     ).toBeVisible();
+    await sidebar.locator('[data-tour="nav-household-accounts"]').click();
+    await page.getByRole("button", { name: "Create household account" }).click();
+    const accountDialog = page.getByRole("dialog");
+    await accountDialog.getByLabel(/Account name/i).fill("Joint groceries");
+    await accountDialog.getByRole("button", { name: "Add account", exact: true }).click();
+    const joint = page.locator(".household-share-item").filter({ hasText: "Joint groceries" });
+    await expect(joint).toContainText("Household account");
+    await expect(joint.getByRole("checkbox")).toHaveCount(0);
     await sidebar
       .getByRole("button", { name: "Shared categories", exact: true })
       .click();
@@ -451,6 +459,13 @@ test.describe("Review regression browser flows", () => {
     await main
       .getByRole("button", { name: "Create household", exact: true })
       .click();
+    await page.getByRole("button", { name: "Create household account" }).click();
+    const accountDialog = page.getByRole("dialog");
+    await accountDialog.getByLabel(/Account name/i).fill("Joint groceries");
+    await accountDialog.getByRole("button", { name: "Add account", exact: true }).click();
+    const joint = page.locator(".household-share-item").filter({ hasText: "Joint groceries" });
+    await expect(joint).toContainText("Household account");
+    await expect(joint.getByRole("checkbox")).toHaveCount(0);
     await expect(
       main.getByRole("button", { name: "Generate invite code", exact: true }),
     ).toBeVisible();

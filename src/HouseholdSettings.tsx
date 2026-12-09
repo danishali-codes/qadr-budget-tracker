@@ -60,6 +60,7 @@ export function HouseholdSettings({
   onSetMemberRole,
   onRemoveMember,
   onToggleAccountShare,
+  onCreateAccount,
   onGiveAccountToHousehold,
   onToggleBudgetShare,
   onToggleCategoryShare,
@@ -114,6 +115,7 @@ export function HouseholdSettings({
     accountId: string,
     householdId: string | null,
   ) => Promise<void>;
+  onCreateAccount?: (home: { id: string; name: string }) => void;
   onGiveAccountToHousehold?: (accountId: string) => Promise<void>;
   onToggleBudgetShare?: (
     budgetId: string,
@@ -974,6 +976,16 @@ export function HouseholdSettings({
                     )}
                   </p>
                 )}
+              {show("accounts") && canShare && onCreateAccount && (
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={disabled}
+                  onClick={() => onCreateAccount({ id: hh.id, name: hh.name })}
+                >
+                  {uiText("Create household account")}
+                </button>
+              )}
               {show("accounts") && canShare && accounts.length > 0 && (
                 <div>
                   <div className="household-section-label">

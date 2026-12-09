@@ -29,7 +29,14 @@ insert into public.qadr_accounts (id, name, household_id, household_owned)
   values ('20000000-0000-0000-0000-00000000000f', 'Joint', '10000000-0000-0000-0000-000000000001', true);
 select pg_temp.expect(true, 'owner creates a household-owned account');
 select pg_temp.as_user('0b');
+select pg_temp.expect(not exists(select 1 from public.qadr_accounts where household_owned), 'nonmember cannot read Joint');
+select pg_temp.fails($$insert into public.qadr_accounts (name, household_id, household_owned) values ('Outside', '10000000-0000-0000-0000-000000000001', true)$$, 'nonmember cannot create a household account');
 select public.qadr_household_join((select code from codes where role = 'editor'));
+insert into public.qadr_accounts (name, household_id, household_owned) values ('Editor joint', '10000000-0000-0000-0000-000000000001', true);
+select pg_temp.as_user('0a');
+select pg_temp.expect(exists(select 1 from public.qadr_accounts where name = 'Editor joint' and household_owned and user_id <> auth.uid()), 'owner sees joint account created by editor');
+delete from public.qadr_accounts where name = 'Editor joint';
+select pg_temp.as_user('0b');
 insert into public.qadr_accounts (id, name) values ('20000000-0000-0000-0000-0000000000b1', 'B card');
 select pg_temp.as_user('0c');
 select public.qadr_household_join((select code from codes where role = 'viewer'));

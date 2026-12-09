@@ -1055,3 +1055,67 @@ test("SupabaseBackend gives a shared account to the household", async () => {
   assert.equal(account.household_owned, true);
   assert.equal(account.household_id, "hh1");
 });
+
+test("Home core issues six reads; optional domains fetch only their tables", async () => {
+  const f = createFixture((url) => {
+    if (url.pathname === "/auth/v1/token") return json(makeAuthPayload());
+    if (url.pathname.startsWith("/rest/v1/qadr_")) return json([]);
+    throw new Error(`Unexpected test path: ${url.pathname}`);
+  });
+  await f.backend.signIn("danish@example.test", "secret123");
+  const readTables = () =>
+    f.calls.filter((c) => c.path.startsWith("/rest/v1/qadr_"))
+      .map((c) => c.path.split("/qadr_")[1]).sort();
+  f.calls.length = 0;
+  await f.backend.load();
+  assert.equal(readTables().length, 13);
+  f.calls.length = 0;
+  const core = await f.backend.loadWorkspaceCore();
+  assert.deepEqual(readTables(), [
+    "accounts", "budgets", "categories", "rules", "transactions", "user_settings",
+  ]);
+  assert.equal(core.net_worth_items, undefined);
+  assert.equal(core.recurring, undefined);
+  assert.equal(core.goals, undefined);
+  f.calls.length = 0;
+  await f.backend.loadWorkspaceSection("recurring");
+  assert.deepEqual(readTables(), ["recurring", "recurring_occurrences", "recurring_prefs"]);
+  f.calls.length = 0;
+  await f.backend.loadWorkspaceSection("goals");
+  assert.deepEqual(readTables(), ["goal_contributions", "goals"]);
+  f.calls.length = 0;
+  await f.backend.loadWorkspaceSection("netWorth");
+  assert.deepEqual(readTables(), [
+    "net_worth_account_inclusions", "net_worth_items", "net_worth_snapshots",
+  ]);
+  f.calls.length = 0;
+  await f.backend.loadWorkspaceSection("loanPlans");
+  assert.deepEqual(readTables(), ["loan_payoff_plans"]);
+});
+
+test("full planning read preserves existing plans even if the inclusion table is absent", async () => {
+  const f = createFixture((url) => {
+    if (url.pathname === "/auth/v1/token") return json(makeAuthPayload());
+    if (url.pathname === "/rest/v1/qadr_net_worth_account_inclusions") {
+      return json({ code: "PGRST205", message: "Missing inclusion table" }, 404);
+    }
+    if (url.pathname === "/rest/v1/qadr_loan_payoff_plans") {
+      return json([{
+        id: "test-plan",
+        account_id: "test-loan",
+        rate_type: "interest_free",
+        annual_rate_bps: 0,
+        recurring_schedule_id: "test-schedule",
+        notes: "",
+      }]);
+    }
+    throw new Error(`Unexpected test path: ${url.pathname}`);
+  });
+  await f.backend.signIn("danish@example.test", "secret123");
+  const full = await f.backend.loadNetWorthPlanning();
+  assert.equal(full.supported, false);
+  assert.deepEqual(full.inclusions, []);
+  assert.equal(full.loanPlans[0].recurring_schedule_id, "test-schedule");
+  const lazy = await f.backend.loadWorkspaceSection("loanPlans");
+  assert.deepEqual(lazy.loan_payoff_plans, full.loanPlans);
+});

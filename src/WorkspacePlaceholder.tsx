@@ -1,4 +1,5 @@
-import { useLocale } from "./i18n";
+import { useEffect, useRef } from "react";
+import { translateText as uiText, useLocale } from "./i18n";
 
 export type WorkspacePending =
   | { kind: "loading" }
@@ -8,10 +9,12 @@ export function WorkspacePlaceholder({
   page,
   state,
   onRetry,
+  announceLoading = true,
 }: {
   page: string;
   state: WorkspacePending;
   onRetry: () => void;
+  announceLoading?: boolean;
 }) {
   const { t } = useLocale();
   if (state.kind === "error") {
@@ -29,7 +32,9 @@ export function WorkspacePlaceholder({
   const cards = home || page === "Accounts";
   return (
     <section className="workspace-loading">
-      <p className="sr-only" role="status">{t("common.loadingWorkspace")}</p>
+      {announceLoading && (
+        <p className="sr-only" role="status">{t("common.loadingWorkspace")}</p>
+      )}
       <div className="workspace-skeleton" aria-hidden="true">
         {home && (
           <div className="workspace-sk-card workspace-sk-hero">
@@ -50,5 +55,39 @@ export function WorkspacePlaceholder({
         )}
       </div>
     </section>
+  );
+}
+
+/** Confirmations cannot open against incomplete dependency data. */
+export function WorkspaceDependencyDialog({
+  page,
+  state,
+  onRetry,
+  onClose,
+}: {
+  page: string;
+  state: WorkspacePending;
+  onRetry: () => void;
+  onClose: () => void;
+}) {
+  const { t } = useLocale();
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const current = dialog.current;
+    if (!current?.open) current?.showModal();
+    return () => { current?.close(); };
+  }, []);
+  return (
+    <dialog
+      ref={dialog}
+      className="modal"
+      aria-label={t("common.loadingWorkspace")}
+      onCancel={(e) => { e.preventDefault(); onClose(); }}
+    >
+      <WorkspacePlaceholder page={page} state={state} onRetry={onRetry} />
+      <button type="button" className="secondary" onClick={onClose}>
+        {uiText("Cancel")}
+      </button>
+    </dialog>
   );
 }

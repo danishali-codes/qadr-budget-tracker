@@ -86,6 +86,7 @@ export function AppModals({
   ledger,
   setLedger,
   busy,
+  backupBusy = false,
   hidden,
   concealed,
   load,
@@ -191,6 +192,7 @@ export function AppModals({
   ledger: Ledger;
   setLedger: (l: Ledger) => void;
   busy: boolean;
+  backupBusy?: boolean;
   hidden: boolean;
   concealed: (v: number, currency?: string) => string;
   load: () => Promise<void>;
@@ -460,8 +462,9 @@ export function AppModals({
             <DataBackup
               ledger={ledger}
               demo={demo}
+              ownerId={session?.user.id}
               presetStore={presetStore}
-              busy={busy}
+              busy={busy || backupBusy}
               onRestore={restoreBackup}
             />
           }

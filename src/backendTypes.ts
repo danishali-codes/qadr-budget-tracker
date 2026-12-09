@@ -40,6 +40,7 @@ import type {
 } from "./netWorth.ts";
 import type { LoanPayoffPlan, LoanPayoffPlanDraft } from "./loanPayoff.ts";
 import type { NetWorthPlanningData } from "./netWorthPlanningStore.ts";
+import type { WorkspaceSection } from "./workspaceData.ts";
 import type { UserProfile } from "./userProfile.ts";
 import type { LearnedTemplate } from "./sms/types.ts";
 import { parseOnboardingState } from "./onboarding/onboardingState.ts";
@@ -295,6 +296,9 @@ export interface QadrBackend {
   listCsvPresets(): Promise<CsvPresetRecord[]>;
   probeCollection(table: Table): Promise<boolean>;
   load(): Promise<Ledger>;
+  /** Optional phased reads; clients without both methods use the complete read. */
+  loadWorkspaceCore?(): Promise<Ledger>;
+  loadWorkspaceSection?(section: WorkspaceSection): Promise<Partial<Ledger>>;
   save<K extends Table>(
     table: K,
     value: Record<string, unknown>,

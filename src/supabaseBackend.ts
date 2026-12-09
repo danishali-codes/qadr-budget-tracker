@@ -1,3 +1,4 @@
+import type { WorkspaceSection } from "./workspaceData.ts";
 import { smsRecordId } from "./sms/hash.ts";
 import {
   createClient,
@@ -1053,64 +1054,103 @@ export class SupabaseBackend implements QadrBackend {
     throw mapped;
   }
 
-  async load(): Promise<Ledger> {
+  async loadWorkspaceCore(): Promise<Ledger> {
     if (!this.session) throw new Error("Please sign in.");
-    const [
-      accounts,
-      categories,
-      records,
-      recurring,
-      recurringOccurrences,
-      recurringPrefs,
-      userSettingsRows,
-      budgets,
-      goals,
-      goalContributions,
-      rules,
-      netWorthItems,
-      netWorthSnapshots,
-    ] = await Promise.all([
-      this.rows<Account>("accounts"),
-      this.rows<Category>("categories"),
-      this.rows<Transaction>("transactions"),
-      this.optionalRows<RecurringSchedule>("recurring"),
-      this.optionalRows<RecurringOccurrenceRecord>("recurring_occurrences"),
-      this.optionalRows<SavedRecurringPreferences>("recurring_prefs"),
-      this.optionalRows<SavedUserSettings>("user_settings"),
-      this.optionalRows<Budget>("budgets"),
-      this.optionalRows<SavingsGoal>("goals"),
-      this.optionalRows<GoalContribution>("goal_contributions"),
-      this.optionalRows<TransactionRule>("rules"),
-      this.optionalRows<NetWorthItem>("net_worth_items"),
-      this.optionalRows<NetWorthSnapshot>("net_worth_snapshots"),
-    ]);
+    const [accounts, categories, records, userSettingsRows, budgets, rules] =
+      await Promise.all([
+        this.rows<Account>("accounts"),
+        this.rows<Category>("categories"),
+        this.rows<Transaction>("transactions"),
+        this.optionalRows<SavedUserSettings>("user_settings"),
+        this.optionalRows<Budget>("budgets"),
+        this.optionalRows<TransactionRule>("rules"),
+      ]);
     return {
       accounts: accounts.map((a) => normalizeRecord("accounts", a)),
       categories: categories.map((c) => normalizeRecord("categories", c)),
       transactions: records.map((t) => normalizeRecord("transactions", t)),
-      recurring: recurring.map((r) => normalizeRecord("recurring", r)),
-      recurring_occurrences: recurringOccurrences.map((o) =>
-        normalizeRecord("recurring_occurrences", o),
-      ),
-      recurring_prefs: recurringPrefs[0]
-        ? normalizeRecord("recurring_prefs", recurringPrefs[0])
-        : { ...defaultRecurringPreferences },
       user_settings: userSettingsRows[0]
         ? normalizeRecord("user_settings", userSettingsRows[0])
         : { ...defaultUserSettings },
       budgets: budgets.map((b) => normalizeRecord("budgets", b)),
+      rules: rules.map((r) => normalizeRecord("rules", r)),
+    };
+  }
+
+  async loadWorkspaceSection(section: WorkspaceSection): Promise<Partial<Ledger>> {
+    if (!this.session) throw new Error("Please sign in.");
+    if (section === "netWorth") return this.loadNetWorthSection(true);
+    if (section === "loanPlans") {
+      const plans = await this.readPlanningRows(
+        "qadr_loan_payoff_plans",
+        normalizeLoanPayoffPlan,
+      );
+      return { loan_payoff_plans: plans.records };
+    }
+    return this.loadWorkspaceLedgerSection(section);
+  }
+
+  private async loadWorkspaceLedgerSection(
+    section: "recurring" | "goals",
+  ): Promise<Partial<Ledger>> {
+    if (section === "recurring") {
+      const [schedules, occurrences, prefs] = await Promise.all([
+        this.optionalRows<RecurringSchedule>("recurring"),
+        this.optionalRows<RecurringOccurrenceRecord>("recurring_occurrences"),
+        this.optionalRows<SavedRecurringPreferences>("recurring_prefs"),
+      ]);
+      return {
+        recurring: schedules.map((r) => normalizeRecord("recurring", r)),
+        recurring_occurrences: occurrences.map((o) =>
+          normalizeRecord("recurring_occurrences", o),
+        ),
+        recurring_prefs: prefs[0]
+          ? normalizeRecord("recurring_prefs", prefs[0])
+          : { ...defaultRecurringPreferences },
+      };
+    }
+    const [goals, contributions] = await Promise.all([
+      this.optionalRows<SavingsGoal>("goals"),
+      this.optionalRows<GoalContribution>("goal_contributions"),
+    ]);
+    return {
       goals: goals.map((g) => normalizeRecord("goals", g)),
-      goal_contributions: goalContributions.map((c) =>
+      goal_contributions: contributions.map((c) =>
         normalizeRecord("goal_contributions", c),
       ),
-      rules: rules.map((r) => normalizeRecord("rules", r)),
-      net_worth_items: netWorthItems.map((i) =>
-        normalizeRecord("net_worth_items", i),
-      ),
-      net_worth_snapshots: netWorthSnapshots.map((s) =>
+    };
+  }
+
+  private async loadNetWorthSection(
+    includeAccountInclusions: boolean,
+  ): Promise<Partial<Ledger>> {
+    const [items, snapshots, inclusions] = await Promise.all([
+      this.optionalRows<NetWorthItem>("net_worth_items"),
+      this.optionalRows<NetWorthSnapshot>("net_worth_snapshots"),
+      includeAccountInclusions
+        ? this.readPlanningRows(
+            "qadr_net_worth_account_inclusions",
+            normalizeNetWorthAccountInclusion,
+          )
+        : null,
+    ]);
+    return {
+      net_worth_items: items.map((i) => normalizeRecord("net_worth_items", i)),
+      net_worth_snapshots: snapshots.map((s) =>
         normalizeRecord("net_worth_snapshots", s),
       ),
+      ...(inclusions ? { net_worth_account_inclusions: inclusions.records } : {}),
     };
+  }
+
+  async load(): Promise<Ledger> {
+    const [core, recurring, goals, netWorth] = await Promise.all([
+      this.loadWorkspaceCore(),
+      this.loadWorkspaceLedgerSection("recurring"),
+      this.loadWorkspaceLedgerSection("goals"),
+      this.loadNetWorthSection(false),
+    ]);
+    return { ...core, ...recurring, ...goals, ...netWorth };
   }
 
   /**
@@ -2565,29 +2605,39 @@ export class SupabaseBackend implements QadrBackend {
     return normalizeRecord("budgets", budget);
   }
 
-  async loadNetWorthPlanning(): Promise<NetWorthPlanningData> {
-    if (!this.session) throw new Error("Please sign in.");
-    const [incRes, planRes] = await Promise.all([
-      this.client.from("qadr_net_worth_account_inclusions").select("*"),
-      this.client.from("qadr_loan_payoff_plans").select("*"),
-    ]);
-    if (incRes.error || planRes.error) {
-      const err = incRes.error ?? planRes.error!;
-      const status = incRes.error ? incRes.status : planRes.status;
-      const mapped = this.toError(err, status);
+  private async readPlanningRows<T>(
+    table: "qadr_net_worth_account_inclusions" | "qadr_loan_payoff_plans",
+    normalize: (record: Record<string, unknown>) => T,
+  ): Promise<{ records: T[]; supported: boolean }> {
+    const response = await this.client.from(table).select("*");
+    if (response.error) {
+      const mapped = this.toError(response.error, response.status);
       if (mapped instanceof MissingCollectionError) {
-        return { inclusions: [], loanPlans: [], supported: false };
+        return { records: [], supported: false };
       }
       throw mapped;
     }
     return {
-      inclusions: ((incRes.data ?? []) as Record<string, unknown>[]).map(
+      records: ((response.data ?? []) as Record<string, unknown>[]).map(normalize),
+      supported: true,
+    };
+  }
+
+  async loadNetWorthPlanning(): Promise<NetWorthPlanningData> {
+    if (!this.session) throw new Error("Please sign in.");
+    const [inclusions, loanPlans] = await Promise.all([
+      this.readPlanningRows(
+        "qadr_net_worth_account_inclusions",
         normalizeNetWorthAccountInclusion,
       ),
-      loanPlans: ((planRes.data ?? []) as Record<string, unknown>[]).map(
-        normalizeLoanPayoffPlan,
-      ),
-      supported: true,
+      this.readPlanningRows("qadr_loan_payoff_plans", normalizeLoanPayoffPlan),
+    ]);
+    // Keep any existing data if only one migration is installed; portable
+    // backup preflight must still detect unrepresentable records.
+    return {
+      inclusions: inclusions.records,
+      loanPlans: loanPlans.records,
+      supported: inclusions.supported && loanPlans.supported,
     };
   }
 

@@ -21,6 +21,10 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000000d', 'otherhome@example.test');
 create table fixture_attr_codes (recipient text, code text);
 grant all on fixture_attr_codes to authenticated;
+update public.qadr_owned_category_rollout
+  set enabled = false, expense_assignment_enabled = false, budget_enabled = false, auto_enroll_households = false
+  where singleton;
+delete from public.qadr_owned_household_allowlist;
 
 set role authenticated;
 select pg_temp.as_user('0a');

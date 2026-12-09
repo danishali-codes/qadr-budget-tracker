@@ -16,6 +16,10 @@ insert into auth.users (id, email) values
  ('00000000-0000-0000-0000-00000000000d', 'd@example.test');
 create table fixture_category_codes (role text, code text);
 grant all on fixture_category_codes to authenticated;
+update public.qadr_owned_category_rollout
+  set enabled = false, expense_assignment_enabled = false, budget_enabled = false, auto_enroll_households = false
+  where singleton;
+delete from public.qadr_owned_household_allowlist;
 set role authenticated;
 select pg_temp.as_user('0a');
 insert into public.qadr_households (id, name) values ('10000000-0000-0000-0000-000000000001','Home');

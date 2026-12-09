@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { Account, Budget, Ledger, Transaction } from "../src/domain.ts";
+import type { Account, Budget, Category, Ledger, Transaction } from "../src/domain.ts";
 import {
   accountInScope,
+  categoriesInScope,
   resolveScope,
   scopeLedger,
   transactionsInScope,
@@ -156,4 +157,30 @@ test("transactionsInScope keeps transfers touching the scope from either end", (
     transactionsInScope(ledger, HOME, ME).map((t) => t.id),
     ["food", "groceries", "fuel", "deposit"],
   );
+});
+
+test("category pages distinguish a household link from expense-sharing preferences", () => {
+  const category = (id: string, extra: Partial<Category> = {}): Category => ({
+    id,
+    name: id,
+    description: "",
+    color: "#54245F",
+    user_id: ME,
+    ...extra,
+  });
+  const categories = [
+    category("personal"),
+    category("expense-rule-only", { share_household_id: HOME, share_mode: "always" }),
+    category("shared-mine", { household_id: HOME }),
+    category("shared-partner", { household_id: HOME, user_id: PARTNER }),
+    category("second-household", { household_id: "home-two" }),
+    category("unlinked-other-owner", { user_id: PARTNER }),
+  ];
+  assert.strictEqual(categoriesInScope(categories, "all", ME), categories);
+  assert.deepEqual(categoriesInScope(categories, "me", ME).map((c) => c.id), [
+    "personal", "expense-rule-only",
+  ]);
+  assert.deepEqual(categoriesInScope(categories, HOME, ME).map((c) => c.id), [
+    "shared-mine", "shared-partner",
+  ]);
 });

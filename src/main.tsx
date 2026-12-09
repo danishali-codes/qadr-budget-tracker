@@ -46,6 +46,8 @@ import { type EditorModalState } from "./EditorModal";
 import { budgetLedger } from "./offBudget";
 import {
   SCOPE_STORAGE_KEY,
+  categoriesInScope,
+  isHouseholdScope,
   resolveScope,
   scopeLedger,
   transactionsInScope,
@@ -1980,6 +1982,7 @@ function App() {
     demo || apkMobile ? [] : scopeHouseholds,
   );
   const changeScope = (next: LedgerScope) => {
+    if (next !== scope) setSelectedCategories(new Set());
     setScopeChoice(next);
     if (scopeUserId) {
       try {
@@ -1988,6 +1991,15 @@ function App() {
         // Storage full or blocked: the choice still applies for this visit.
       }
     }
+  };
+  const householdScope = isHouseholdScope(scope);
+  const scopedAccountHome = householdScope
+    ? accountHomes.find((home) => home.id === scope)
+    : undefined;
+  const canAddScopedAccount = !householdScope || !!scopedAccountHome;
+  const openScopedAccount = () => {
+    if (canAddScopedAccount)
+      setModal({ kind: "account", home: scopedAccountHome });
   };
   const scopedLedger = useMemo(
     () => scopeLedger(ledger, scope, scopeUserId),
@@ -2167,13 +2179,6 @@ function App() {
       ).total,
     [statsLedger, repCurr, fxRevision],
   );
-  // Accounts lists every account, so its total ignores the scope switch.
-  const allNet = useMemo(() => {
-    if (scope === "all") return net;
-    const all = budgetLedger(ledger);
-    return totalNetBalanceInReporting(all.accounts, all.transactions, repCurr)
-      .total;
-  }, [scope, net, ledger, repCurr, fxRevision]);
   const concealed = (v: number, currency?: string) =>
     hidden ? "••••••" : money(v, currency ?? repCurr);
   const balanceNote = (a: Account, short = false) =>
@@ -2188,7 +2193,7 @@ function App() {
       : "Sum of transactions";
   const categoryCounts = useMemo(() => {
     const counts = new Map<string, number>();
-    for (const t of ledger.transactions) {
+    for (const t of scopedRows ?? ledger.transactions) {
       const seen = new Set<string>();
       for (const part of transactionCategoryAmounts(t)) {
         if (part.category_id && !seen.has(part.category_id)) {
@@ -2198,7 +2203,11 @@ function App() {
       }
     }
     return counts;
-  }, [ledger.transactions]);
+  }, [ledger.transactions, scopedRows]);
+  const visibleCategories = useMemo(
+    () => categoriesInScope(ledger.categories, scope, scopeUserId),
+    [ledger.categories, scope, scopeUserId],
+  );
   const spending = useMemo<SpendingItem[]>(() => {
     const byCategory = new Map<string, number>();
     const accCurrMap = accountCurrencyMap(ledger.accounts);
@@ -2936,6 +2945,9 @@ function App() {
       {page === "Categories" && (
         <CategoriesPage
           ledger={ledger}
+          visibleCategories={visibleCategories}
+          showScopeGroups={!apkMobile && scopeHouseholds.length > 0}
+          canAdd={!householdScope}
           density={density}
           busy={busy}
           categoryCounts={categoryCounts}
@@ -2945,8 +2957,8 @@ function App() {
           onDeleteCategories={setCategoriesToDelete}
           onOpenModal={setModal}
           onOpenRules={() => setRulesOpen(true)}
-          onOpenRecommendedCategories={() => setRecommendedCatOpen(true)}
-          onBulkAdd={() => setBulkAddKind("categories")}
+          onOpenRecommendedCategories={householdScope ? undefined : () => setRecommendedCatOpen(true)}
+          onBulkAdd={householdScope ? undefined : () => setBulkAddKind("categories")}
         />
       )}
     </>
@@ -3430,8 +3442,14 @@ function App() {
               setDemo(false);
               setLedger(emptyLedger);
             }}
+            showPrimaryAction={
+              page === "Accounts" ? canAddScopedAccount :
+              page === "Categories" ? !householdScope : true
+            }
             onPrimaryAction={() => {
-              if (page === "Recurring") {
+              if (page === "Accounts") {
+                openScopedAccount();
+              } else if (page === "Recurring") {
                 setRecurringModal({ open: true });
               } else if (page === "Budgets") {
                 setBudgetModal({ draft: { start_month: month } });
@@ -3442,11 +3460,7 @@ function App() {
               } else {
                 setModal({
                   kind:
-                    page === "Accounts"
-                      ? "account"
-                      : page === "Categories"
-                        ? "category"
-                        : "transaction",
+                    page === "Categories" ? "category" : "transaction",
                 });
               }
             }}
@@ -3576,7 +3590,9 @@ function App() {
           {page === "Accounts" && (
             <AccountsPage
               ledger={ledger}
-              net={allNet}
+              visibleAccounts={scopedLedger.accounts}
+              canAdd={canAddScopedAccount}
+              net={net}
               density={density}
               busy={busy}
               concealed={concealed}
@@ -3585,7 +3601,10 @@ function App() {
                 setPage("Transactions");
                 setAccountFilter(accountId);
               }}
-              onOpenModal={setModal}
+              onOpenModal={(modal) => {
+                if (modal?.kind === "account" && !modal.item) openScopedAccount();
+                else setModal(modal);
+              }}
               onDeleteAccount={setAccountToDelete}
               smsLinks={smsLinks}
               onOpenSmsAutoCapture={(accountId) => {

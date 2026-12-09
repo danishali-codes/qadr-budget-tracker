@@ -87,6 +87,8 @@ export function AppTopbar({
 const SCOPED_PAGES = new Set([
   "Overview",
   "Transactions",
+  "Accounts",
+  "Categories",
   "Budgets",
   "Reports",
   "Net Worth",
@@ -107,6 +109,7 @@ export function AppPageHeader({
   onScopeChange,
   onExitDemo,
   onPrimaryAction,
+  showPrimaryAction = true,
   onRetry,
   onPeriodChange,
 }: {
@@ -125,6 +128,7 @@ export function AppPageHeader({
   onScopeChange?: (next: LedgerScope) => void;
   onExitDemo: () => void;
   onPrimaryAction: () => void;
+  showPrimaryAction?: boolean;
   onRetry: () => void;
   onPeriodChange: (next: {
     span: PeriodSpan;
@@ -169,7 +173,7 @@ export function AppPageHeader({
           <h1>{title}</h1>
           <p>{subtitle}</p>
         </div>
-        {page !== "Profile" && page !== "Help" && !page.startsWith("Household") && (
+        {showPrimaryAction && page !== "Profile" && page !== "Help" && !page.startsWith("Household") && (
           <button
             className="primary"
             data-tour={page === "Accounts" ? "accounts-add" : undefined}

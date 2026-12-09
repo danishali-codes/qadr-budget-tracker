@@ -667,6 +667,8 @@ export const ARABIC_UI: Record<string, string> = {
   Transactions: "المعاملات",
   "Transactions imported": "المعاملات المستوردة",
   Transfer: "تحويل",
+  "Link transfer": "ربط تحويل",
+  "Record the transfer in Activity, then link it here.": "سجّل التحويل في صفحة المعاملات، ثم اربطه هنا.",
   "Transfer between accounts": "تحويل بين الحسابات",
   "Transfers between your accounts": "التحويلات بين حساباتك",
   "Trend range": "فترة الاتجاه",

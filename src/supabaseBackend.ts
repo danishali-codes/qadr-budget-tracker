@@ -1561,8 +1561,16 @@ export class SupabaseBackend implements QadrBackend {
         throw new Error("Cannot confirm an SMS batch without distinct transaction IDs.");
       }
       let { data, error, status } = confirmExistingSms
-        ? await collection.upsert(prepared, { onConflict: "id", ignoreDuplicates: true }).select("*")
-        : await collection.insert(prepared).select("*");
+        ? await collection
+            .upsert(prepared, {
+              onConflict: "id",
+              ignoreDuplicates: true,
+              defaultToNull: false,
+            })
+            .select("*")
+        : await collection
+            .insert(prepared, { defaultToNull: false })
+            .select("*");
       if (confirmExistingSms && !error && data?.length !== chunk.length) {
         // A replay can return fewer rows, including zero. Confirm the whole
         // owner-scoped batch and retain any edits made after the original save.

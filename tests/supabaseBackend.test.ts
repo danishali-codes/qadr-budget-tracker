@@ -1299,3 +1299,24 @@ test("verifyMfaTotp keeps profile metadata on the verified session", async () =>
   assert.equal(session.user.bio, "Made-up bio");
   assert.ok(session.user.avatarAccent);
 });
+
+test("createMany sends Prefer missing=default so heterogeneous batch rows keep DB defaults", async () => {
+  let prefer = "";
+  const f = createFixture((url, init) => {
+    if (url.pathname === "/auth/v1/token") return json(makeAuthPayload());
+    if (url.pathname === "/rest/v1/qadr_captured_alerts" && init.method === "POST") {
+      prefer = new Headers(init.headers).get("prefer") ?? "";
+      return json([
+        { id: "a1", source: "email", subject: "", raw_text: "", parsed_type: "expense", parsed_amount: 100, parsed_date: "2026-11-01", parsed_payee: "", parsed_notes: "", account_hint: "", status: "pending", created_at_iso: "2026-11-01T00:00:00Z" },
+        { id: "a2", source: "email", subject: "", raw_text: "", parsed_type: "expense", parsed_amount: 200, parsed_date: "2026-11-02", parsed_payee: "", parsed_notes: "", account_hint: "", status: "pending", created_at_iso: "2026-11-02T00:00:00Z" },
+      ]);
+    }
+    throw new Error(`Unhandled ${url.pathname}`);
+  });
+  await f.backend.signIn("user@example.test", "secret123");
+  await f.backend.createMany("captured_alerts", [
+    { source: "email", subject: "", raw_text: "", parsed_type: "expense", parsed_amount: 100, parsed_date: "2026-11-01", parsed_payee: "", parsed_notes: "", account_hint: "", status: "pending", created_at_iso: "2026-11-01T00:00:00Z", top_suggestions: [] },
+    { source: "email", subject: "", raw_text: "", parsed_type: "expense", parsed_amount: 200, parsed_date: "2026-11-02", parsed_payee: "", parsed_notes: "", account_hint: "", status: "pending", created_at_iso: "2026-11-02T00:00:00Z" },
+  ], () => {});
+  assert.match(prefer, /missing=default/);
+});

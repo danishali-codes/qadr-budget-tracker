@@ -2034,6 +2034,22 @@ function validateBackupExtensions(
         "created_at_iso",
       ] as const)
         requireString(a[key], key, { max: key === "raw_text" ? 64000 : 1000 });
+      for (const key of ["account_id", "suggested_category_id"] as const)
+        if (a[key] != null && typeof a[key] !== "string")
+          fail("Invalid captured alert " + key + ".");
+      // Suggestions are advisory: drop malformed entries instead of rejecting the backup.
+      if (a.top_suggestions !== undefined)
+        a.top_suggestions = (
+          Array.isArray(a.top_suggestions) ? a.top_suggestions : []
+        )
+          .filter(
+            (s) =>
+              isPlainObject(s) &&
+              typeof s.category_id === "string" &&
+              typeof s.name === "string" &&
+              typeof s.confidence === "number",
+          )
+          .slice(0, 20);
     },
   );
   const households = read<Household>(
@@ -2189,18 +2205,33 @@ async function restoreBackupExtensions(
         ),
       );
     const used = new Set<string>();
+    const toCreate: { oldId: string; value: Record<string, unknown> }[] = [];
     for (const original of values) {
       check();
       const value = rewrite(original);
       const match = result.find(
         (r) => !used.has(r.id) && fingerprint(clean(r)) === fingerprint(value),
       );
-      const saved =
-        match ??
-        (demo ? { ...value, id: demoId() } : await backend!.save(table, value));
-      used.add(saved.id);
-      if (!match) result.push(saved as T);
-      map.set(original.id, saved.id);
+      if (match) {
+        used.add(match.id);
+        map.set(original.id, match.id);
+      } else toCreate.push({ oldId: original.id, value });
+    }
+    const keep = (saved: { id: string }, i: number) => {
+      result.push(saved as T);
+      map.set(toCreate[i].oldId, saved.id);
+    };
+    if (demo) toCreate.forEach((x, i) => keep({ ...x.value, id: demoId() }, i));
+    else if (toCreate.length) {
+      let idx = 0;
+      await backend!.createMany(
+        table,
+        toCreate.map((x) => x.value) as never,
+        (_saved, records) => {
+          for (const rec of records) keep(rec, idx++);
+        },
+        () => (check(), true),
+      );
     }
     return { records: result, map };
   }
@@ -2250,7 +2281,22 @@ async function restoreBackupExtensions(
     "captured_alerts",
     backup.data.captured_alerts ?? [],
     existing.captured_alerts ?? [],
-    (a) => ({ ...clean(a) }),
+    // Unmapped references become null so the FK constraints never reject the row.
+    (a) => ({
+      ...clean(a),
+      account_id: a.account_id ? (accounts.get(a.account_id) ?? null) : null,
+      suggested_category_id: a.suggested_category_id
+        ? (categories.get(a.suggested_category_id) ?? null)
+        : null,
+      ...(a.top_suggestions
+        ? {
+            top_suggestions: a.top_suggestions.flatMap((s) => {
+              const category_id = categories.get(s.category_id);
+              return category_id ? [{ ...s, category_id }] : [];
+            }),
+          }
+        : {}),
+    }),
   );
   const householdMap = new Map<string, string>();
   const currentHouseholds =
@@ -2284,15 +2330,6 @@ async function restoreBackupExtensions(
       if (!backend?.shareBudgetWithHousehold)
         throw new Error("Budget sharing restore is unavailable.");
       await backend.shareBudgetWithHousehold(id, hid);
-    }
-  }
-  for (const a of backup.data.accounts) {
-    const hid = a.household_id ? householdMap.get(a.household_id) : undefined;
-    const id = accounts.get(a.id);
-    if (hid && id && !demo) {
-      if (!backend?.shareAccountWithHousehold)
-        throw new Error("Household sharing restore is unavailable.");
-      await backend.shareAccountWithHousehold(id, hid);
     }
   }
   if (backup.data.notification_prefs && !demo) {

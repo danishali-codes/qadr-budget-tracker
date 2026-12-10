@@ -1960,7 +1960,7 @@ export function TriageInboxPage({
                       value={unlockPassphrase}
                       onChange={(e) => setUnlockPassphrase(e.target.value)}
                       placeholder={uiText(
-                        "Enter 4-word pairing passphrase (e.g. amber-cedar-falcon-harbor)",
+                        "Enter pairing passphrase (e.g. amber-cedar-falcon-harbor)",
                       )}
                       style={{ paddingLeft: "30px", width: "100%" }}
                       onKeyDown={(e) => {

@@ -760,6 +760,7 @@ export class SupabaseBackend implements QadrBackend {
         email: data.session.user.email ?? "",
         verified: Boolean(data.session.user.email_confirmed_at),
         mfaEnabled: true,
+        ...extractSupabaseUserMeta(data.session.user),
       },
     };
     this.pendingMfa = false;
@@ -850,13 +851,51 @@ export class SupabaseBackend implements QadrBackend {
   }
 
   async changePassword(
-    _oldPassword: string,
+    oldPassword: string,
     password: string,
     passwordConfirm: string,
   ): Promise<void> {
     if (!this.session) throw new Error("Please sign in.");
     if (password !== passwordConfirm) {
       throw new BackendError("New passwords do not match.", 400);
+    }
+    const wrong = () =>
+      new BackendError("Current password is incorrect.", 400);
+    if (!oldPassword || !this.session.user.email) throw wrong();
+    // Verify with a direct token request so the live (possibly AAL2) session
+    // in this.client is never replaced or downgraded.
+    const response = await this.fetcher(
+      `${this.url}/auth/v1/token?grant_type=password`,
+      {
+        method: "POST",
+        headers: { apikey: this.anonKey, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: this.session.user.email,
+          password: oldPassword,
+        }),
+      },
+    );
+    if (response.status === 400 || response.status === 401) throw wrong();
+    if (!response.ok) {
+      throw new BackendError(
+        response.status === 429
+          ? "Too many attempts. Please wait and try again."
+          : "Could not verify your current password.",
+        response.status,
+      );
+    }
+    // Revoke the throwaway session the check created (best effort).
+    const check = (await response.json().catch(() => null)) as {
+      access_token?: string;
+    } | null;
+    if (check?.access_token) {
+      await this.fetcher(`${this.url}/auth/v1/logout?scope=local`, {
+        method: "POST",
+        headers: {
+          apikey: this.anonKey,
+          Authorization: `Bearer ${check.access_token}`,
+        },
+      }).catch(() => {});
     }
     const { error } = await this.client.auth.updateUser({ password });
     if (error) throw this.toError(error);
@@ -1340,54 +1379,84 @@ export class SupabaseBackend implements QadrBackend {
     removeReceipt = false,
   ): Promise<Transaction> {
     if (!this.session) throw new Error("Please sign in.");
+    const bucket = () => this.client.storage.from(RECEIPTS_BUCKET);
+    const listNames = async (folder: string) => {
+      const listed = await bucket()
+        .list(folder)
+        .catch(() => ({ data: null }));
+      return (listed.data ?? []).map((f) => f.name).filter(Boolean);
+    };
+    const removeFiles = async (folder: string, names: string[]) => {
+      if (!names.length) return;
+      await bucket()
+        .remove(names.map((n) => `${folder}/${n}`))
+        .catch(() => {});
+    };
     if (!receiptFile) {
-      if (removeReceipt && id) {
-        const listed = await this.client.storage
-          .from(RECEIPTS_BUCKET)
-          .list(id)
-          .catch(() => ({ data: null }));
-        const paths = (listed.data ?? [])
-          .filter((f) => f.name)
-          .map((f) => `${id}/${f.name}`);
-        if (paths.length) {
-          await this.client.storage
-            .from(RECEIPTS_BUCKET)
-            .remove(paths)
-            .catch(() => {});
-        }
-      }
-      const nextValue = removeReceipt ? { ...value, receipt: null } : value;
-      return this.save("transactions", nextValue, id);
+      const saved = await this.save(
+        "transactions",
+        removeReceipt ? { ...value, receipt: null } : value,
+        id,
+      );
+      // Delete stored files only once the row no longer points at them.
+      if (removeReceipt && id) await removeFiles(id, await listNames(id));
+      return saved;
     }
 
     const session = this.session;
     const safeName = sanitizeFilename(receiptFile.name);
+    const upload = async (folder: string) => {
+      const { error } = await bucket().upload(
+        `${folder}/${safeName}`,
+        receiptFile,
+        { upsert: true, contentType: receiptFile.type || undefined },
+      );
+      if (error) throw this.toError(error);
+    };
     if (id) {
-      const { error: uploadErr } = await this.client.storage
-        .from(RECEIPTS_BUCKET)
-        .upload(`${id}/${safeName}`, receiptFile, {
-          upsert: true,
-          contentType: receiptFile.type || undefined,
-        });
-      if (uploadErr) throw this.toError(uploadErr);
-      return this.save("transactions", { ...value, receipt: safeName }, id);
+      const before = await listNames(id);
+      await upload(id);
+      let saved: Transaction;
+      try {
+        saved = await this.save(
+          "transactions",
+          { ...value, receipt: safeName },
+          id,
+        );
+      } catch (err) {
+        // The old row still points at its old file; drop only the new upload.
+        if (!before.includes(safeName)) await removeFiles(id, [safeName]);
+        throw err;
+      }
+      await removeFiles(
+        id,
+        before.filter((n) => n !== safeName),
+      );
+      return saved;
     }
 
     const created = await this.save("transactions", {
       ...value,
       receipt: null,
     });
-    const { error: uploadErr } = await this.client.storage
-      .from(RECEIPTS_BUCKET)
-      .upload(`${created.id}/${safeName}`, receiptFile, {
-        upsert: true,
-        contentType: receiptFile.type || undefined,
-      });
-    if (uploadErr) throw this.toError(uploadErr);
-    if (this.session?.user.id !== session.user.id) {
-      throw new Error("Session changed. Please sign in again.");
+    let uploaded = false;
+    try {
+      await upload(created.id);
+      uploaded = true;
+      if (this.session?.user.id !== session.user.id) {
+        throw new Error("Session changed. Please sign in again.");
+      }
+      return await this.save(
+        "transactions",
+        { receipt: safeName },
+        created.id,
+      );
+    } catch (err) {
+      // Roll back so retrying Save does not leave a duplicate transaction.
+      if (uploaded) await removeFiles(created.id, [safeName]);
+      await this.remove("transactions", created.id).catch(() => {});
+      throw err;
     }
-    return this.save("transactions", { receipt: safeName }, created.id);
   }
 
   async getReceiptBlob(txId: string, filename: string): Promise<Blob> {

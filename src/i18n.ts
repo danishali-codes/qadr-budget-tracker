@@ -87,6 +87,7 @@ const en = {
   "nav.Overview": "Overview",
   "nav.Transactions": "Transactions",
   "nav.Inbox": "Inbox",
+  "nav.FX review": "FX review",
   "nav.Recurring": "Recurring",
   "nav.Budgets": "Budgets",
   "nav.Goals": "Goals",
@@ -109,6 +110,8 @@ const en = {
     "The small details behind the bigger picture.",
   "header.subtitle.Inbox":
     "Sort scanned bank transactions grouped by merchant, at your own pace.",
+  "header.subtitle.FX review":
+    "Check and correct converted values from foreign-currency transactions.",
   "header.subtitle.Recurring":
     "Subscriptions, bills and regular income — balances stay untouched until paid.",
   "header.subtitle.Budgets":
@@ -406,6 +409,7 @@ const ar: Record<TranslationKey, string> = {
   "nav.Overview": "نظرة عامة",
   "nav.Transactions": "المعاملات",
   "nav.Inbox": "الوارد",
+  "nav.FX review": "مراجعة الصرف",
   "nav.Recurring": "المدفوعات المتكررة",
   "nav.Budgets": "الميزانيات",
   "nav.Goals": "الأهداف",
@@ -426,6 +430,7 @@ const ar: Record<TranslationKey, string> = {
   "header.subtitle.Overview": "شؤونك المالية اليومية في مكان واحد هادئ.",
   "header.subtitle.Transactions": "التفاصيل الصغيرة التي تصنع الصورة الكبيرة.",
   "header.subtitle.Inbox": "رتّب المعاملات الممسوحة حسب التاجر في وقتك المناسب.",
+  "header.subtitle.FX review": "راجع وصحّح القيم المحوّلة لمعاملات العملات الأجنبية.",
   "header.subtitle.Recurring":
     "الاشتراكات والفواتير والدخل المنتظم — تبقى الأرصدة كما هي حتى الدفع.",
   "header.subtitle.Budgets": "الحدود الشهرية لكل فئة، ومدى توافق إنفاقك معها.",

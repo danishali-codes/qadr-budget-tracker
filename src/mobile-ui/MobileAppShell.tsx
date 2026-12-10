@@ -40,6 +40,7 @@ const SECONDARY_PAGES = new Set([
   "Categories",
   "Help",
   "Household",
+  "FX review",
 ]);
 
 export function MobileAppShell({

@@ -331,6 +331,20 @@ export function MobileMore({
         <button
           type="button"
           className="m-pref-row"
+          onClick={() => onNavigate("FX review")}
+        >
+          <span className="m-pref-left">
+            <Globe2 size={16} />
+            <span>{uiText("FX review")}</span>
+          </span>
+          <span className="m-pref-right">
+            <ChevronRight size={15} className="rtl-flip" />
+          </span>
+        </button>
+
+        <button
+          type="button"
+          className="m-pref-row"
           onClick={() => onNavigate("Accounts")}
         >
           <span className="m-pref-left">

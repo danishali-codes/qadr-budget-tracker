@@ -156,6 +156,7 @@ import { useNativeMobile } from "./mobile/useNativeMobile";
 import { LearnedTemplatesSection } from "./LearnedTemplatesSection";
 import type { TeachSmsTarget } from "./TeachSmsModal";
 import { TriageInboxPage } from "./TriageInboxPage";
+import { FxReviewPage } from "./FxReviewPage";
 import { parseSmsV1 } from "./sms/parse";
 import type { LearnedTemplate } from "./sms/types";
 import { isMobileApkMode } from "./mobile-ui/isMobileApkMode";
@@ -3479,6 +3480,14 @@ function App() {
 
   const secondaryPages = (
     <>
+      {page === "FX review" && (
+        <FxReviewPage
+          ledger={ledger}
+          reportingCurrency={repCurr}
+          busy={busy}
+          onConfirm={handleConfirmForeignAmount}
+        />
+      )}
       {page === "Recurring" && (
         <Suspense
           fallback={<div className="loading-inline">{uiText("Loading…")}</div>}

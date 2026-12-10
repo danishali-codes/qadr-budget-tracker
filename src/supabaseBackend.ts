@@ -111,6 +111,7 @@ const PAGE_SIZE = 500;
 
 const NULLABLE_TEXT_FIELDS = new Set([
   "to_account_id",
+  "recurring_schedule_id",
   "category_id",
   "end_date",
   "match_source",

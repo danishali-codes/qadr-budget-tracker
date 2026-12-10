@@ -942,6 +942,9 @@ export function normalizeRecord<K extends Table>(
       current_amount: Math.trunc(Number(g.current_amount ?? 0)),
       target_date: g.target_date || null,
       account_id: g.account_id || null,
+      ...(g.recurring_schedule_id
+        ? { recurring_schedule_id: g.recurring_schedule_id }
+        : {}),
       color: g.color || "#1d5b48",
       emoji: g.emoji || undefined,
       kind: g.kind === "sinking_fund" ? "sinking_fund" : "savings",

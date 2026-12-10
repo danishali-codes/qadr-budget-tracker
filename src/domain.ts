@@ -257,6 +257,8 @@ export interface SavingsGoal {
   current_amount: number;
   target_date: string | null;
   account_id: string | null;
+  /** Recurring transfer earmarked to fund this goal. Planning only: it never moves money. */
+  recurring_schedule_id?: string | null;
   color: string;
   emoji?: string;
   kind: GoalKind;

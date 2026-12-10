@@ -693,6 +693,7 @@ export class PocketBaseBackend implements QadrBackend {
         };
     for (const key of [
       "to_account_id",
+      "recurring_schedule_id",
       "category_id",
       "end_date",
       "match_source",

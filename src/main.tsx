@@ -93,7 +93,7 @@ import {
   shouldSignOutForIdle,
   type AppLockConfig,
   type StorageLike,
-} from "./appLock";
+} from "./appLockState";
 const BudgetsPage = lazy(() =>
   import("./BudgetsView").then((m) => ({ default: m.BudgetsPage })),
 );
@@ -243,7 +243,7 @@ import {
   useOnlineStatus,
 } from "./pwa";
 import { PwaBanners, QuickAddFab, QuickAddModal } from "./QuickAdd";
-import { parseQuickAddUrl, type QuickAddDraft } from "./quickAdd";
+import { parseQuickAddUrl, type QuickAddDraft } from "./quickAddLogic";
 import { LocaleProvider, useLocale } from "./i18n";
 function demoId() {
   const bytes = crypto.getRandomValues(new Uint8Array(16));

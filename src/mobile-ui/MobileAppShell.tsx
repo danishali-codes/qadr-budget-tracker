@@ -1,7 +1,7 @@
 import { WorkspacePlaceholder, type WorkspacePending } from "../WorkspacePlaceholder";
 import React, { useEffect } from "react";
 import { ArrowLeft, Plus } from "lucide-react";
-import type { AppLockConfig } from "../appLock";
+import type { AppLockConfig } from "../appLockState";
 import { pendingCapturedAlerts } from "../captureAlerts";
 import type { Session } from "../client";
 import type { ImportTransaction } from "../csv";
@@ -17,7 +17,7 @@ import type { LearningStore } from "../ledger/learningStore";
 import { LedgerScopeSwitch } from "../LedgerScopeSwitch";
 import type { SmsAccountLink, SmsLinkAction } from "../mobile/smsLinks";
 import type { SpendingItem } from "../OverviewPage";
-import type { QuickAddDraft } from "../quickAdd";
+import type { QuickAddDraft } from "../quickAddLogic";
 import { isHouseholdScope, type LedgerScope, type ScopeHousehold } from "../scope";
 import { MobileAccounts } from "./MobileAccounts";
 import { MobileBottomNav, mobileTabs, type MobileTabId } from "./MobileBottomNav";

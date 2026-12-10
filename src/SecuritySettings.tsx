@@ -15,7 +15,7 @@ import {
   saveIdleSessionTimeout,
   type AppLockConfig,
   type StorageLike,
-} from "./appLock";
+} from "./appLockState";
 
 export function SecuritySettings({
   session,

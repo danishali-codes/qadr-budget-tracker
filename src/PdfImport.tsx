@@ -18,7 +18,7 @@ import {
   type PdfBank,
   type PdfLine,
   type PdfPreviewRow,
-} from "./pdfImport";
+} from "./pdfImportParser";
 import {
   appliedMatches,
   findTransferMatches,

@@ -29,7 +29,7 @@ import {
   readRememberedAccount,
   saveRememberedAccount,
   type QuickAddDraft,
-} from "../quickAdd";
+} from "../quickAddLogic";
 import { evaluateCalculatorExpression } from "./isMobileApkMode";
 
 const NUMPAD_KEYS = [

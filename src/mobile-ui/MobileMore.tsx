@@ -25,7 +25,7 @@ import {
   Wallet,
   Wand2,
 } from "lucide-react";
-import type { AppLockConfig } from "../appLock";
+import type { AppLockConfig } from "../appLockState";
 import type { Session } from "../client";
 import { money, reportingCurrency, type Ledger } from "../domain";
 import { translateText as uiText, useLocale } from "../i18n";

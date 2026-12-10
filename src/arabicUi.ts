@@ -785,6 +785,8 @@ export const ARABIC_UI: Record<string, string> = {
   "Saved toward goals": "المدخر للأهداف",
   "Savings goal": "هدف ادخاري",
   "Savings goals": "الأهداف الادخارية",
+  "Savings Goals": "الأهداف الادخارية",
+  "Recurring & Bills": "المدفوعات المتكررة والفواتير",
   "Savings rate": "معدل الادخار",
   "Saving…": "جارٍ الحفظ…",
   "Scan transactions": "فحص المعاملات",

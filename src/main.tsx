@@ -3485,6 +3485,7 @@ function App() {
           ledger={ledger}
           reportingCurrency={repCurr}
           busy={busy}
+          hidden={hidden}
           onConfirm={handleConfirmForeignAmount}
         />
       )}

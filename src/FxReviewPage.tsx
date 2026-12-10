@@ -46,11 +46,13 @@ export function FxReviewPage({
   ledger,
   reportingCurrency,
   busy = false,
+  hidden = false,
   onConfirm,
 }: {
   ledger: Ledger;
   reportingCurrency: string;
   busy?: boolean;
+  hidden?: boolean;
   onConfirm: (tx: Transaction, patch: ConfirmPatch) => Promise<void>;
 }) {
   const [filters, setFilters] = useState(DEFAULT_FX_FILTERS);
@@ -59,6 +61,8 @@ export function FxReviewPage({
   const [input, setInput] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const show = (minor: number, currency: string) =>
+    hidden ? "••••••" : formatCurrency(minor, currency);
 
   const rows = useMemo(
     () => fxWorkbenchRows(ledger, reportingCurrency),
@@ -196,9 +200,9 @@ export function FxReviewPage({
                       {tx.payee || uiText("No payee")}
                       <div className="muted small">{accName.get(tx.account_id) ?? ""}</div>
                     </td>
-                    <td className="num">{formatCurrency(row.originalAmount, row.originalCurrency)}</td>
+                    <td className="num">{show(row.originalAmount, row.originalCurrency)}</td>
                     <td className="num">
-                      {tx.amount > 0 ? formatCurrency(tx.amount, row.accountCurrency) : "—"}
+                      {tx.amount > 0 ? show(tx.amount, row.accountCurrency) : "—"}
                       {row.correctable && tx.fx_rate ? (
                         <div className="muted small">
                           1 {row.originalCurrency} = {formatFxRate(tx.fx_rate)} {row.accountCurrency}
@@ -206,14 +210,14 @@ export function FxReviewPage({
                       ) : null}
                     </td>
                     <td className="num">
-                      {row.reportingAmount === null ? "—" : formatCurrency(row.reportingAmount, reportingCurrency)}
+                      {row.reportingAmount === null ? "—" : show(row.reportingAmount, reportingCurrency)}
                     </td>
                     <td>
                       <span className={`status-pill ${qClass}`}>{uiText(qLabel)}</span>
                     </td>
                     <td>{uiText(PROVENANCE_LABEL[row.provenance])}</td>
                     <td>
-                      {row.correctable && !isEditing && (
+                      {row.correctable && !hidden && !isEditing && (
                         <button
                           type="button"
                           className="text-button"

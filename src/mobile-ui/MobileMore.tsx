@@ -4,6 +4,7 @@ import {
   BarChart3,
   ChevronRight,
   CircleHelp,
+  ClipboardList,
   Compass,
   Fingerprint,
   Globe,
@@ -249,6 +250,18 @@ export function MobileMore({
 
       <h2 className="m-section-title">{uiText("Workspace")}</h2>
       <div className="m-list-card">
+        <button
+          type="button"
+          className="m-pref-row"
+          onClick={() => onNavigate("Plan")}
+        >
+          <span className="m-pref-left">
+            <ClipboardList size={16} style={{ color: "var(--m-accent)" }} />
+            <span>{uiText("Plan")}</span>
+          </span>
+          <ChevronRight size={15} className="rtl-flip" />
+        </button>
+
         <button
           type="button"
           className="m-pref-row"

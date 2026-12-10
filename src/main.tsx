@@ -4133,6 +4133,7 @@ function App() {
                 onRestartWalkthrough={tour.restartWalkthrough}
                 onStartChapter={tour.startChapter}
                 onOpenHelpArticle={(id) => setContextHelpArticleId(id)}
+                sharedExpenses={sharedExpenses}
                 secondaryContent={
                   <>
                     {secondaryPages}

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { SettleHouseholdInput } from "./backendTypes";
 import { OwnedHouseholdCategories, type OwnedCategoryBackend } from "./OwnedHouseholdCategories";
 import { SharedExpensesPanel } from "./SharedExpensesPanel";
+import { HouseholdMonthClosePanel } from "./HouseholdMonthClosePanel";
 import { confirmDialog } from "./dialogStore";
 import {
   Check,
@@ -966,6 +967,24 @@ export function HouseholdSettings({
                         }
                       : undefined
                   }
+                />
+              )}
+
+              {show("expenses") && shared && (
+                <HouseholdMonthClosePanel
+                  household={hh}
+                  memberIds={activeMembers
+                    .map((m) => m.user_id)
+                    .filter((id): id is string => !!id)}
+                  userId={effectiveUserId}
+                  expenses={shared.expenses}
+                  settlements={shared.settlements}
+                  budgets={budgets}
+                  categories={categories}
+                  memberLabel={(uid) => {
+                    const m = activeMembers.find((x) => x.user_id === uid);
+                    return m ? memberLabel(m) : uiText("A former member");
+                  }}
                 />
               )}
 

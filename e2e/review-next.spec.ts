@@ -3,8 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 async function demo(page: Page, native = false, arabic = false) {
   await page.clock.setFixedTime(new Date("2026-12-10T06:00:00Z"));
   await page.goto(native ? `${process.env.QADR_TEST_DEV_URL ?? "http://127.0.0.1:4184"}/?apk=1` : "/?login=1");
-  await page
-    .locator(".auth-form")
+  await (native ? page : page.locator(".auth-form"))
     .getByRole("button", {
       name: arabic ? /تجريب|عرض|استكشف/ : /explore the demo/i,
     })
@@ -32,7 +31,7 @@ test("review imports agrees with Inbox and dismissal survives navigation within 
     page.getByText("Review 10 imports", { exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByText(/3 pending · 0 low confidence · 3 unparsed/),
+    page.getByText(/7 pending · 3 low confidence · 3 unparsed/),
   ).toBeVisible();
   await nav.getByRole("button", { name: "Home", exact: true }).click();
   await card
@@ -102,7 +101,7 @@ test("mobile Home, More and SMS inbox agree and expose the unparsed queue", asyn
   await page.getByText("Review 10 imports", { exact: true }).click();
   await expect(page.locator(".m-sms-topbar")).toContainText("Review 10 imports");
   await expect(
-    page.getByText(/3 pending · 0 low confidence · 3 unparsed/),
+    page.getByText(/7 pending · 3 low confidence · 3 unparsed/),
   ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Unparsed SMS (3)" }),

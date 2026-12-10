@@ -241,12 +241,6 @@ export function OverviewPage({
     [hidden, stats, firstMonth, month, repCurr, fxRevision],
   );
   const latest = trend.at(-1);
-  // Review next needs these sections immediately, even before lower cards scroll into view.
-  useEffect(() => {
-    for (const part of ["recurring", "goals"] as const) {
-      if (sectionPending?.(part)?.kind === "loading") onRequestSection?.(part);
-    }
-  }, [sectionPending, onRequestSection]);
 
   return (
     <>

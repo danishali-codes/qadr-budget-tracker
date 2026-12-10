@@ -258,7 +258,7 @@ export function MobileMore({
         >
           <span className="m-pref-left">
             <MessageSquareText size={16} style={{ color: "var(--m-accent)" }} />
-            <span>{queueSummary.totalNeedsReview > 0 ? capturedAlertQueueLabel(queueSummary.totalNeedsReview, uiText) : uiText("SMS Inbox & Auto-Capture")}</span>
+            <span>{uiText("SMS Inbox & Auto-Capture")}</span>
           </span>
           <span className="m-pref-right">
             {queueSummary.totalNeedsReview > 0 ? (
@@ -266,7 +266,7 @@ export function MobileMore({
                 className="m-mini-tag"
                 style={{ background: "var(--m-warn-soft)", color: "var(--m-warn)" }}
               >
-                {queueSummary.totalNeedsReview}
+                {capturedAlertQueueLabel(queueSummary.totalNeedsReview, uiText)}
               </span>
             ) : (
               <span>

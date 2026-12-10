@@ -119,6 +119,8 @@ export interface LowBalanceWarning {
   accountName: string;
   currency: string;
   currentBalance: number;
+  // True for credit cards: balances are available credit (limit + balance), not the card balance.
+  availableCredit: boolean;
   threshold: number;
   lowestProjectedExpected: number;
   lowestProjectedWorst: number;
@@ -164,6 +166,14 @@ export function lowBalanceWarnings(
   );
   const warnings: LowBalanceWarning[] = [];
   for (const { account, currentBalance } of accounts) {
+    if (account.is_loan) continue;
+    // Cards carry a negative balance by design, so project their available credit; without a limit there is nothing to measure.
+    const creditLimit =
+      account.type === "credit_card" && typeof account.credit_limit === "number" && account.credit_limit > 0
+        ? Math.trunc(account.credit_limit)
+        : 0;
+    if (account.type === "credit_card" && !creditLimit) continue;
+    const startBalance = currentBalance + creditLimit;
     const currency = accountCurrency(account);
     const buffer = options?.thresholdsByCurrency?.[currency] ?? threshold;
     const accountThreshold =
@@ -222,13 +232,13 @@ export function lowBalanceWarnings(
           amount: expected,
         });
     }
-    let expected = currentBalance;
-    let worst = currentBalance;
-    let best = currentBalance;
+    let expected = startBalance;
+    let worst = startBalance;
+    let best = startBalance;
     let lowestProjectedExpected = expected;
     let lowestProjectedWorst = worst;
     let lowestProjectedBest = best;
-    let firstDipDate = currentBalance < accountThreshold ? asOfDate : null;
+    let firstDipDate = startBalance < accountThreshold ? asOfDate : null;
     for (const [date, delta] of [...days].sort(([a], [b]) =>
       a.localeCompare(b),
     )) {
@@ -246,7 +256,8 @@ export function lowBalanceWarnings(
       accountId: account.id,
       accountName: account.name,
       currency,
-      currentBalance,
+      currentBalance: startBalance,
+      availableCredit: creditLimit > 0,
       threshold: accountThreshold,
       lowestProjectedExpected,
       lowestProjectedWorst,
@@ -257,7 +268,7 @@ export function lowBalanceWarnings(
       hasEstimatedFx,
       hasUnavailableFx,
       causingSchedules:
-        currentBalance < accountThreshold
+        startBalance < accountThreshold
           ? []
           : outflows
               .filter((item) => item.date <= firstDipDate)

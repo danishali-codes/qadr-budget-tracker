@@ -20,6 +20,7 @@ export const ARABIC_UI: Record<string, string> = {
   "Remind me after": "ذكّرني بعد",
   "manual valuations are ready for a review.": "تقييمات يدوية حان وقت مراجعتها.",
   "Low-balance outlook": "توقعات انخفاض الرصيد",
+  "Available credit": "الائتمان المتاح",
   "Estimated daily balances from recurring payments only; other spending is not included. Variable bills may change the outcome.": "أرصدة يومية تقديرية تعتمد على الدفعات المتكررة فقط ولا تشمل الإنفاق الآخر. قد تؤثر الفواتير المتغيرة في النتيجة.",
   "Uses predicted payment dates, nets same-day payments, and treats overdue unpaid items as due today.": "تعتمد على تواريخ الدفع المتوقعة وصافي دفعات اليوم الواحد، وتعتبر الدفعات المتأخرة غير المسددة مستحقة اليوم.",
   "Buffer currency": "عملة الرصيد الاحتياطي",

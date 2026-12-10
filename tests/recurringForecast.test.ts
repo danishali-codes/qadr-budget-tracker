@@ -294,3 +294,37 @@ test("already-low accounts warn today without blaming future schedules", () => {
   assert.equal(warning.firstDipDate, today);
   assert.deepEqual(warning.causingSchedules, []);
 });
+
+test("credit cards are measured on available credit, and loans or cards without a limit are skipped", () => {
+  const card: Account = { ...account, id: "card", type: "credit_card", credit_limit: 100_000 };
+  // A normal card balance (500.00 owed) with no upcoming charges is not a dip.
+  assert.deepEqual(
+    lowBalanceWarnings([{ account: card, currentBalance: -50_000 }], [], today, 30),
+    [],
+  );
+  // A charge that exceeds the remaining 500.00 of credit is.
+  const [warning] = lowBalanceWarnings(
+    [{ account: card, currentBalance: -50_000 }],
+    [occurrence("big", "2026-01-15", 60_000, { account_id: "card" })],
+    today,
+    30,
+  );
+  assert.equal(warning.firstDipDate, "2026-01-15");
+  assert.equal(warning.currentBalance, 50_000);
+  assert.equal(warning.availableCredit, true);
+  assert.equal(warning.causingSchedules.length, 1);
+  const noLimit: Account = { ...card, credit_limit: undefined };
+  const loan: Account = { ...account, id: "loan", is_loan: true };
+  assert.deepEqual(
+    lowBalanceWarnings(
+      [
+        { account: noLimit, currentBalance: -50_000 },
+        { account: loan, currentBalance: -900_000 },
+      ],
+      [],
+      today,
+      30,
+    ),
+    [],
+  );
+});

@@ -227,7 +227,7 @@ export function RecurringInsightsTab({
                 {concealed(warning.threshold, warning.currency)}
               </p>
               <p>
-                {uiText("Current balance")}:{" "}
+                {uiText(warning.availableCredit ? "Available credit" : "Current balance")}:{" "}
                 {concealed(warning.currentBalance, warning.currency)}
               </p>
               <p>

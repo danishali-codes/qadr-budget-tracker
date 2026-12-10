@@ -49,6 +49,7 @@ import { rebaseEdit } from "./bulk";
 import { type BudgetDraft } from "./BudgetsView";
 import { validateBudget } from "./budgets";
 import { TransactionsPanel } from "./TransactionTable";
+import type { ReportTransactionDrillThrough } from "./reportsDrillThrough";
 import { useDensity } from "./density";
 import { MfaRequiredError } from "./backend";
 import { Auth, type PendingMfaChallenge } from "./Auth";
@@ -302,6 +303,8 @@ function App() {
   const [workspaceParts, setWorkspaceParts] = useState<
     Partial<Record<WorkspaceSection, WorkspacePending | "ready">>
   >({});
+  const [reportDrillThrough, setReportDrillThrough] = useState<ReportTransactionDrillThrough | null>(null);
+  useEffect(() => setReportDrillThrough(null), [session?.user.id, demo]);
   const readyWorkspaceParts = useRef(new Set<WorkspaceSection>());
   const workspacePartRequests = useRef(new Map<WorkspaceSection, Promise<void>>());
   const lazyWorkspace = Boolean(backend?.loadWorkspaceCore && backend?.loadWorkspaceSection);
@@ -2469,6 +2472,7 @@ function App() {
   );
   const changeScope = (next: LedgerScope) => {
     if (next !== scope) {
+      setReportDrillThrough(null);
       setSelectedCategories(new Set());
       if (apkMobile) {
         setAccountFilter("");
@@ -3573,6 +3577,14 @@ function App() {
             spending={spending}
             concealed={concealed}
             onManageBudgets={() => setPage("Budgets")}
+            onOpenTransactions={(filter) => {
+              setReportDrillThrough(filter);
+              setSearch("");
+              setAccountFilter("");
+              setKindFilter("");
+              setAttributionFilter("all");
+              setPage("Transactions");
+            }}
           />
         </Suspense>
       )}
@@ -4122,7 +4134,8 @@ function App() {
                 demo={demo}
                 session={session}
                 userProfile={userProfile}
-                inboxCount={openingWorkspace ? 0 : pendingCapturedAlerts(ledger.captured_alerts).length}
+                capturedAlerts={openingWorkspace ? [] : ledger.captured_alerts}
+                unparsedSmsCount={openingWorkspace ? 0 : unparsedSmsItems.length}
                 onNavigate={navigatePage}
                 onOpenSettings={() => setSettingsOpen(true)}
                 onSignOutDemo={(empty) => {
@@ -4275,7 +4288,7 @@ function App() {
               month={month}
               busy={busy}
               estimatedCount={estimatedList.length}
-              webInboxCount={pendingCapturedAlerts(ledger.captured_alerts).length}
+              unparsedSmsCount={unparsedSmsItems.length}
               topBanner={renderHomePrompts(tour)}
               onOpenConfirmAmounts={openConfirmAmounts}
               onNavigate={setPage}
@@ -4388,7 +4401,9 @@ function App() {
             <TransactionsPanel
               key={demo ? "demo" : session?.user.id}
               ledger={ledger}
-              visibleTransactions={scopedRows ?? undefined}
+              visibleTransactions={reportDrillThrough ? new Set(statsLedger.transactions) : scopedRows ?? undefined}
+              drillThroughFilter={reportDrillThrough}
+              onClearDrillThrough={() => setReportDrillThrough(null)}
               displayCategories={displayCategories}
               households={scopeHouseholds}
               attributionFilter={attributionFilter}

@@ -44,6 +44,8 @@ export function SmsImport({
     progress: (n: number) => void,
     /** Called with how many of the rows (in order) are confirmed saved, possibly after the dialog closed. */
     onSaved: (n: number) => void,
+    /** Rows left out of this import, for the import history. */
+    stats: { excluded: number; duplicates: number },
   ) => Promise<void>;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -338,6 +340,17 @@ export function SmsImport({
           );
         },
         onSaved,
+        {
+          duplicates: includeDuplicates
+            ? 0
+            : importable.filter((r) => r.duplicate).length,
+          excluded:
+            rows.length -
+            selected.length -
+            (includeDuplicates
+              ? 0
+              : importable.filter((r) => r.duplicate).length),
+        },
       );
       // Saving continues in the background queue.
       onClose();

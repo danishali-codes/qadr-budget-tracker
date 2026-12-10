@@ -29,6 +29,7 @@ import {
   type Session,
 } from "./client";
 import { ConfirmHost } from "./ConfirmHost";
+import { MissingCollectionError } from "./backendTypes";
 import { ItemMenuHost } from "./ui/ItemMenu";
 import { ItemActionsContext, type ItemActionsApi } from "./itemActions";
 import {
@@ -189,6 +190,7 @@ import {
   type Ledger,
   type SavingsGoal,
   type Transaction,
+  type ImportBatch,
   type TransactionRule,
   type UserSettings,
 } from "./domain";
@@ -2135,6 +2137,20 @@ function App() {
     setAccountFilter,
     updateTransactions,
   });
+  /** Import history: the batches, plus the sections the undo check reads links from. */
+  async function loadImportBatches() {
+    if (demo || !backend || !session) return;
+    requestWorkspacePart("recurring");
+    requestWorkspacePart("goals");
+    const stillOwner = ownerGuard();
+    let batches: ImportBatch[] = [];
+    try {
+      batches = await backend.list("import_batches");
+    } catch (e) {
+      if (!(e instanceof MissingCollectionError)) throw e;
+    }
+    if (stillOwner()) setLedger((l) => ({ ...l, import_batches: batches }));
+  }
   const routeSections = workspacePageSections(page);
   const hasPendingDeletion = Boolean(accountToDelete || categoriesToDelete || transactionsToDelete);
   useEffect(() => {
@@ -3029,7 +3045,7 @@ function App() {
     transactions: ImportTransaction[],
   ) {
     if (!alerts.length || !transactions.length) return;
-    await importTransactions(transactions, () => {}, "Triage inbox:");
+    await importTransactions(transactions, () => {}, "Triage inbox:", undefined, [], false, { source: "capture" });
     const alertIds = alerts.map((a) => a.id);
     if (!demo && backend) {
       if (backend.updateCapturedAlertsStatusMany) {
@@ -3790,6 +3806,8 @@ function App() {
         transactionsToDelete={pendingDeletionPart ? null : transactionsToDelete}
         setTransactionsToDelete={setTransactionsToDelete}
         deleteTransactions={deleteTransactions}
+        onLoadImportBatches={demo ? undefined : loadImportBatches}
+        importLinksReady={!workspacePartPending("recurring") && !workspacePartPending("goals")}
         bulkItems={bulkItems}
         setBulkItems={setBulkItems}
         bulkUpdate={bulkUpdate}

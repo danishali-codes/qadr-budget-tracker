@@ -355,6 +355,17 @@ export interface CapturedAlert {
   merchant_key?: string;
   txn_type?: string;
 }
+export type ImportBatchSource = "csv" | "pdf" | "sms" | "capture";
+/** One import run. `fingerprints` maps each created transaction id to its state at import time (see src/importBatches.ts). */
+export interface ImportBatch {
+  id: string;
+  source: ImportBatchSource;
+  imported_at: string;
+  included: number;
+  excluded: number;
+  duplicates: number;
+  fingerprints: Record<string, string>;
+}
 /** Opt-in end-to-end encrypted (AES-256-GCM) unparsed SMS cluster synced for desktop teaching. */
 export interface EncryptedSmsClusterRecord {
   id: string;
@@ -384,6 +395,8 @@ export interface Ledger {
   net_worth_snapshots?: NetWorthSnapshot[];
   net_worth_account_inclusions?: NetWorthAccountInclusion[];
   loan_payoff_plans?: LoanPayoffPlan[];
+  /** Loaded on demand by the import history panel; not part of backups. */
+  import_batches?: ImportBatch[];
 }
 export const emptyLedger: Ledger = {
   accounts: [],

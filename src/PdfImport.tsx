@@ -41,6 +41,8 @@ export function PdfImport({
     rows: ImportTransaction[],
     progress: (n: number) => void,
     paired: Transaction[],
+    /** Rows left out of this import, for the import history. */
+    stats: { excluded: number; duplicates: number },
   ) => Promise<void>;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -244,6 +246,13 @@ export function PdfImport({
           );
         },
         paired,
+        {
+          duplicates: includeDuplicates ? 0 : duplicateCount,
+          excluded:
+            rows.length -
+            selected.length -
+            (includeDuplicates ? 0 : duplicateCount),
+        },
       );
       onClose();
     } catch (e) {

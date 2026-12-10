@@ -60,6 +60,8 @@ export function CsvImport({
     progress: (n: number) => void,
     /** Existing transactions that become transfers because their other leg is in this file. */
     paired: Transaction[],
+    /** Rows left out of this import, for the import history. */
+    stats: { excluded: number; duplicates: number },
   ) => Promise<void>;
   onOpenHelpArticle?: (articleId: string) => void;
 }) {
@@ -688,6 +690,13 @@ export function CsvImport({
           );
         },
         paired,
+        {
+          duplicates: preview.filter(skippedDuplicate).length,
+          excluded:
+            preview.length -
+            selected.length -
+            preview.filter(skippedDuplicate).length,
+        },
       );
       // Saving continues in the background queue.
       onClose();

@@ -29,6 +29,7 @@ import {
   reportingCurrency,
   today,
   type Category,
+  type Kind,
   type Ledger,
   type Transaction,
 } from "./domain";
@@ -53,6 +54,11 @@ import { standardItemMenu, useItemActions } from "./itemActions";
 import type { DropPosition } from "./ordering";
 import { itemMenuProps } from "./ui/ItemMenu";
 import { reorderHandleProps, reorderRowProps } from "./ui/reorder";
+import {
+  drillThroughLabel,
+  matchesDrillThrough,
+  type ReportTransactionDrillThrough,
+} from "./reportsDrillThrough";
 
 const DEFAULT_PAGE_SIZE = 100;
 const PAGE_SIZE_OPTIONS = [50, 100, 250] as const;
@@ -112,6 +118,8 @@ export function TransactionsPanel({
   ownedCategoryReader,
   ownedCategoryHomes,
   onAssignOwnedCategory,
+  drillThroughFilter,
+  onClearDrillThrough,
 }: {
   ledger: Ledger;
   /** Only list these (balances still come from the whole ledger). */
@@ -149,6 +157,8 @@ export function TransactionsPanel({
   ownedCategoryReader?: QadrBackend["loadOwnedCategories"];
   ownedCategoryHomes?: { id: string }[];
   onAssignOwnedCategory?: (home: string, tx: Transaction, category: Category | null) => Promise<void>;
+  drillThroughFilter?: ReportTransactionDrillThrough | null;
+  onClearDrillThrough?: () => void;
 }) {
   const [categoryTargetId, setCategoryTargetId] = useState<string | null>(null);
   const categoryTarget = ledger.transactions.find((tx) => tx.id === categoryTargetId);
@@ -213,6 +223,7 @@ export function TransactionsPanel({
     sort.key,
     sort.dir,
     pageSize,
+    drillThroughFilter,
   ]);
 
   const ledgerTags = useMemo(() => collectLedgerTags(ledger), [ledger]);
@@ -234,24 +245,27 @@ export function TransactionsPanel({
   }, [ledger, account?.id, repCurr, visibleTransactions]);
   const rows = useMemo(() => {
     const base = filterRegister(register, ledger, {
-      from,
-      to,
-      search,
-      kind: kindFilter as "",
-      category: categoryFilter,
-      tag: tagFilter,
+      from: drillThroughFilter ? undefined : from,
+      to: drillThroughFilter ? undefined : to,
+      search: drillThroughFilter ? "" : search,
+      kind: drillThroughFilter ? "" : (kindFilter as Kind | ""),
+      category: drillThroughFilter ? "" : categoryFilter,
+      tag: drillThroughFilter ? "" : tagFilter,
     });
+    const reportRows = drillThroughFilter
+      ? base.filter((entry) => matchesDrillThrough(entry.tx, drillThroughFilter))
+      : base;
     const scopedByAttribution =
       attributionFilter === "household"
-        ? base.filter((e) => e.tx.type === "expense" && Boolean(e.tx.share_household_id))
+        ? reportRows.filter((e) => e.tx.type === "expense" && Boolean(e.tx.share_household_id))
         : attributionFilter === "personal"
-          ? base.filter(
+          ? reportRows.filter(
               (e) =>
                 e.tx.type !== "expense" ||
                 !e.tx.share_household_id ||
                 (e.tx.share_amount != null && e.tx.share_amount < e.tx.amount),
             )
-          : base;
+          : reportRows;
     return sortRegister(scopedByAttribution, ledger, sort.key, sort.dir);
   }, [
     register,
@@ -263,6 +277,7 @@ export function TransactionsPanel({
     attributionFilter,
     categoryFilter,
     tagFilter,
+    drillThroughFilter,
     sort,
   ]);
   const totalPages = Math.max(1, Math.ceil(rows.length / pageSize));
@@ -744,7 +759,30 @@ export function TransactionsPanel({
 
   return (
     <section className="panel">
-      <div className="filters" data-tour="tx-search-filters">
+      {drillThroughFilter && (
+        <div className="panel-inset tx-drill-filter" role="status">
+          <span>
+            <strong>{uiText("Filtered from Insights")}:</strong>{" "}
+            {uiText(drillThroughLabel(drillThroughFilter))}
+          </span>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => {
+              setCategoryFilter("");
+              setTagFilter("");
+              onSearch("");
+              onAccountFilter("");
+              onKindFilter("");
+              onAttributionFilter?.("all");
+              onClearDrillThrough?.();
+            }}
+          >
+            {uiText("Clear filters")}
+          </button>
+        </div>
+      )}
+      <div className="panel-bleed filters" data-tour="tx-search-filters">
         {estimatedCount > 0 && onOpenConfirmAmounts && (
           <button
             type="button"

@@ -1,3 +1,4 @@
+import { summarizeCapturedAlertQueue } from "../triageInbox";
 import { WorkspacePlaceholder, type WorkspacePending } from "../WorkspacePlaceholder";
 import React, { useEffect } from "react";
 import { ArrowLeft, Plus } from "lucide-react";
@@ -221,6 +222,7 @@ export function MobileAppShell({
   }, []);
 
   const pendingAlerts = pendingCapturedAlerts(ledger.captured_alerts);
+  const queueSummary = summarizeCapturedAlertQueue(ledger.captured_alerts, unparsedSmsCount);
   const householdScope = isHouseholdScope(scope);
   const scopePicker = (
     <div className="m-scope-picker">
@@ -289,7 +291,7 @@ export function MobileAppShell({
           monthly={monthly}
           spending={spending}
           hidden={hidden}
-          pendingAlertCount={householdScope ? 0 : pendingAlerts.length}
+          queueSummary={householdScope ? summarizeCapturedAlertQueue([]) : queueSummary}
           pendingAlertPreview={householdScope ? "" : pendingAlertPreview}
           estimatedCount={householdScope ? 0 : estimatedCount}
           error={error}
@@ -367,6 +369,8 @@ export function MobileAppShell({
       {isSmsReview && (
         <MobileSmsInbox
           ledger={ledger}
+          queueSummary={queueSummary}
+          onOpenUnparsedSms={onOpenUnparsedSms}
           owner={owner}
           learning={learningStore}
           smsLinks={smsLinks}
@@ -389,7 +393,7 @@ export function MobileAppShell({
           online={online}
           hidden={hidden}
           lockConfig={lockConfig}
-          pendingAlertCount={pendingAlerts.length}
+          queueSummary={queueSummary}
           unparsedSmsCount={unparsedSmsCount}
           estimatedCount={estimatedCount}
           smsLinks={smsLinks}
@@ -459,7 +463,7 @@ export function MobileAppShell({
       {!isSmsReview && (
         <MobileBottomNav
           activeTab={activeTab}
-          pendingAlertCount={workspacePending ? 0 : pendingAlerts.length + unparsedSmsCount}
+          pendingAlertCount={workspacePending ? 0 : queueSummary.totalNeedsReview}
           onSelectTab={(tab) => onNavigate(tab)}
         />
       )}

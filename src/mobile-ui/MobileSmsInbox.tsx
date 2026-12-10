@@ -1,3 +1,4 @@
+import { capturedAlertQueueLabel, capturedAlertQueueDetail, capturedAlertQueueSources, type CapturedAlertQueueSummary } from "../triageInbox";
 import { AccountOptions } from "../AccountOptions";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -58,6 +59,8 @@ interface AlertEditState {
 
 export function MobileSmsInbox({
   ledger,
+  queueSummary,
+  onOpenUnparsedSms,
   owner,
   learning,
   smsLinks,
@@ -70,6 +73,8 @@ export function MobileSmsInbox({
   onLinksChange,
 }: {
   ledger: Ledger;
+  queueSummary: CapturedAlertQueueSummary;
+  onOpenUnparsedSms?: () => void;
   owner: string;
   learning: LearningStore;
   smsLinks: SmsAccountLink[];
@@ -367,7 +372,7 @@ export function MobileSmsInbox({
               {uiText("SMS Inbox")}
             </div>
             <div style={{ fontSize: 11, color: "var(--m-muted)" }}>
-              {pending.length} {uiText("to review")}
+              {capturedAlertQueueLabel(queueSummary.totalNeedsReview, uiText)}
             </div>
           </div>
         </div>
@@ -394,6 +399,13 @@ export function MobileSmsInbox({
         </div>
       </div>
 
+      <div className="m-card" style={{ padding: "var(--sl-space-4)", marginInline: "var(--sl-space-4)", marginBlockEnd: "var(--sl-space-3)" }}>
+        <p>{capturedAlertQueueDetail(queueSummary, uiText)}</p>
+        <p>{capturedAlertQueueSources(queueSummary, uiText)}</p>
+        {queueSummary.unparsedCount > 0 && onOpenUnparsedSms && <button type="button" className="secondary" onClick={onOpenUnparsedSms}>
+          {uiText("Unparsed SMS")} ({queueSummary.unparsedCount})
+        </button>}
+      </div>
       {tab === "queue" ? (
         current && currentResolved ? (
           <>

@@ -1,3 +1,4 @@
+import { capturedAlertQueueLabel, type CapturedAlertQueueSummary } from "../triageInbox";
 import { useState } from "react";
 import {
   AlertCircle,
@@ -44,7 +45,7 @@ export function MobileMore({
   online,
   hidden,
   lockConfig,
-  pendingAlertCount,
+  queueSummary,
   unparsedSmsCount = 0,
   estimatedCount = 0,
   smsLinks,
@@ -68,7 +69,7 @@ export function MobileMore({
   online: boolean;
   hidden: boolean;
   lockConfig: AppLockConfig | null;
-  pendingAlertCount: number;
+  queueSummary: CapturedAlertQueueSummary;
   unparsedSmsCount?: number;
   estimatedCount?: number;
   smsLinks: SmsAccountLink[];
@@ -257,15 +258,15 @@ export function MobileMore({
         >
           <span className="m-pref-left">
             <MessageSquareText size={16} style={{ color: "var(--m-accent)" }} />
-            <span>{uiText("SMS Inbox & Auto-Capture")}</span>
+            <span>{queueSummary.totalNeedsReview > 0 ? capturedAlertQueueLabel(queueSummary.totalNeedsReview, uiText) : uiText("SMS Inbox & Auto-Capture")}</span>
           </span>
           <span className="m-pref-right">
-            {pendingAlertCount > 0 ? (
+            {queueSummary.totalNeedsReview > 0 ? (
               <span
                 className="m-mini-tag"
                 style={{ background: "var(--m-warn-soft)", color: "var(--m-warn)" }}
               >
-                {pendingAlertCount} {uiText("pending")}
+                {queueSummary.totalNeedsReview}
               </span>
             ) : (
               <span>

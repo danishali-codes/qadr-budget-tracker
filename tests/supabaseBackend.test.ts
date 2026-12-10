@@ -1119,3 +1119,221 @@ test("full planning read preserves existing plans even if the inclusion table is
   const lazy = await f.backend.loadWorkspaceSection("loanPlans");
   assert.deepEqual(lazy.loan_payoff_plans, full.loanPlans);
 });
+
+function receiptFixture(opts: {
+  existing?: string[];
+  failList?: boolean | "throw";
+  failUpload?: boolean;
+  failPatch?: boolean;
+}) {
+  const txRow = (receipt: string | null) => ({
+    id: "txreceipt000002",
+    type: "expense",
+    amount: 5000,
+    account_id: "acc1",
+    to_account_id: null,
+    category_id: "cat1",
+    date: "2026-11-20",
+    payee: "Cafe",
+    notes: "",
+    receipt,
+  });
+  const events: string[] = [];
+  const f = createFixture((url, init, body) => {
+    const method = (init.method ?? "GET").toUpperCase();
+    if (url.pathname === "/auth/v1/token") return json(makeAuthPayload());
+    if (url.pathname === "/rest/v1/qadr_transactions") {
+      events.push(`${method} tx`);
+      if (method === "POST") return json(txRow(null));
+      if (method === "PATCH") {
+        if (opts.failPatch) return json({ message: "boom", code: "XX000" }, 500);
+        return json(txRow((body as { receipt?: string | null }).receipt ?? null));
+      }
+      if (method === "DELETE") return json(null, 204);
+    }
+    if (url.pathname === "/storage/v1/object/list/receipts") {
+      if (opts.failList === "throw") {
+        throw new TypeError("Failed to fetch");
+      }
+      if (opts.failList) {
+        return json({ statusCode: "500", error: "Internal", message: "List failed" }, 500);
+      }
+      return json((opts.existing ?? []).map((name) => ({ name, id: name })));
+    }
+    if (url.pathname === "/storage/v1/object/receipts" && method === "DELETE") {
+      events.push(`remove ${(body as { prefixes: string[] }).prefixes.join(",")}`);
+      return json([]);
+    }
+    if (url.pathname.startsWith("/storage/v1/object/receipts/") && method === "POST") {
+      events.push(`upload ${url.pathname.slice("/storage/v1/object/receipts/".length)}`);
+      if (opts.failUpload) return json({ statusCode: "400", error: "Bad", message: "Upload refused" }, 400);
+      return json({ Key: url.pathname });
+    }
+    throw new Error(`Unhandled ${method} ${url.pathname}${url.search}`);
+  });
+  return { ...f, events };
+}
+
+const receiptTx = {
+  type: "expense",
+  amount: 5000,
+  account_id: "acc1",
+  category_id: "cat1",
+  date: "2026-11-20",
+  payee: "Cafe",
+  notes: "",
+};
+
+test("removing a receipt clears the row before deleting the stored file", async () => {
+  const failing = receiptFixture({ existing: ["old.pdf"], failPatch: true });
+  await failing.backend.signIn("user@example.test", "secret123");
+  await assert.rejects(
+    failing.backend.saveTransactionWithReceipt(receiptTx, "txreceipt000002", null, true),
+  );
+  assert.deepEqual(failing.events, ["PATCH tx"], "file stays when the row update fails");
+
+  const ok = receiptFixture({ existing: ["old.pdf"] });
+  await ok.backend.signIn("user@example.test", "secret123");
+  const saved = await ok.backend.saveTransactionWithReceipt(receiptTx, "txreceipt000002", null, true);
+  assert.equal(saved.receipt ?? null, null);
+  assert.deepEqual(ok.events, ["PATCH tx", "remove txreceipt000002/old.pdf"]);
+});
+
+test("a failed receipt upload or link rolls back the new transaction", async () => {
+  const file = new File(["PDF"], "bill.pdf", { type: "application/pdf" });
+  const upload = receiptFixture({ failUpload: true });
+  await upload.backend.signIn("user@example.test", "secret123");
+  await assert.rejects(
+    upload.backend.saveTransactionWithReceipt(receiptTx, undefined, file),
+    /Upload refused/,
+  );
+  assert.deepEqual(upload.events, ["POST tx", "upload txreceipt000002/bill.pdf", "DELETE tx"]);
+
+  const link = receiptFixture({ failPatch: true });
+  await link.backend.signIn("user@example.test", "secret123");
+  await assert.rejects(link.backend.saveTransactionWithReceipt(receiptTx, undefined, file));
+  assert.deepEqual(link.events, [
+    "POST tx",
+    "upload txreceipt000002/bill.pdf",
+    "PATCH tx",
+    "remove txreceipt000002/bill.pdf",
+    "DELETE tx",
+  ]);
+});
+
+test("replacing a receipt removes the old file only after the row points at the new one", async () => {
+  const file = new File(["PDF"], "new.pdf", { type: "application/pdf" });
+  const ok = receiptFixture({ existing: ["old.pdf"] });
+  await ok.backend.signIn("user@example.test", "secret123");
+  const saved = await ok.backend.saveTransactionWithReceipt(receiptTx, "txreceipt000002", file);
+  assert.equal(saved.receipt, "new.pdf");
+  assert.deepEqual(ok.events, ["upload txreceipt000002/new.pdf", "PATCH tx", "remove txreceipt000002/old.pdf"]);
+
+  const failing = receiptFixture({ existing: ["old.pdf"], failPatch: true });
+  await failing.backend.signIn("user@example.test", "secret123");
+  await assert.rejects(failing.backend.saveTransactionWithReceipt(receiptTx, "txreceipt000002", file));
+  assert.deepEqual(failing.events, ["upload txreceipt000002/new.pdf", "PATCH tx", "remove txreceipt000002/new.pdf"]);
+
+  const sameName = receiptFixture({ existing: ["new.pdf"], failPatch: true });
+  await sameName.backend.signIn("user@example.test", "secret123");
+  await assert.rejects(sameName.backend.saveTransactionWithReceipt(receiptTx, "txreceipt000002", file));
+  assert.deepEqual(sameName.events, ["upload txreceipt000002/new.pdf", "PATCH tx"], "an overwritten file is never deleted");
+
+  const listError = receiptFixture({ failList: true, failPatch: true });
+  await listError.backend.signIn("user@example.test", "secret123");
+  await assert.rejects(listError.backend.saveTransactionWithReceipt(receiptTx, "txreceipt000002", file));
+  assert.deepEqual(listError.events, ["upload txreceipt000002/new.pdf", "PATCH tx"], "list error skips rollback delete");
+
+  const listThrow = receiptFixture({ failList: "throw", failPatch: true });
+  await listThrow.backend.signIn("user@example.test", "secret123");
+  await assert.rejects(listThrow.backend.saveTransactionWithReceipt(receiptTx, "txreceipt000002", file));
+  assert.deepEqual(listThrow.events, ["upload txreceipt000002/new.pdf", "PATCH tx"], "list throw skips rollback delete");
+});
+
+test("changePassword verifies the current password without replacing the live session", async () => {
+  let tokenCalls = 0;
+  const f = createFixture((url, init, body) => {
+    if (url.pathname === "/auth/v1/token") {
+      tokenCalls++;
+      if (tokenCalls === 1) return json(makeAuthPayload());
+      const { password } = body as { password: string };
+      if (password !== "current-pass") {
+        return json({ error: "invalid_grant", error_description: "Invalid login credentials" }, 400);
+      }
+      return json({ ...makeAuthPayload(), access_token: "throwaway-token" });
+    }
+    if (url.pathname === "/auth/v1/logout") return json(null, 204);
+    if (url.pathname === "/auth/v1/user" && (init.method ?? "GET").toUpperCase() === "PUT") {
+      return json(makeAuthPayload().user);
+    }
+    throw new Error(`Unhandled ${init.method ?? "GET"} ${url.pathname}`);
+  });
+  const session = await f.backend.signIn("user@example.test", "current-pass");
+  const updates = () => f.calls.filter((c) => c.path === "/auth/v1/user" && c.method === "PUT").length;
+
+  await assert.rejects(
+    f.backend.changePassword("", "new-password-1", "new-password-1"),
+    /Current password is incorrect/,
+  );
+  await assert.rejects(
+    f.backend.changePassword("wrong-pass", "new-password-1", "new-password-1"),
+    (err: unknown) => err instanceof BackendError && /Current password is incorrect/.test(err.message),
+  );
+  assert.equal(updates(), 0);
+
+  await f.backend.changePassword("current-pass", "new-password-1", "new-password-1");
+  assert.equal(updates(), 1);
+  const update = f.calls.find((c) => c.path === "/auth/v1/user" && c.method === "PUT")!;
+  assert.equal(update.headers.get("authorization"), `Bearer ${session.token}`);
+  const logout = f.calls.find((c) => c.path === "/auth/v1/logout")!;
+  assert.equal(logout.headers.get("authorization"), "Bearer throwaway-token");
+  assert.equal((await f.backend.getSession())?.token, session.token);
+});
+
+test("verifyMfaTotp keeps profile metadata on the verified session", async () => {
+  const factor = { id: "factor-totp-1", factor_type: "totp", status: "verified" };
+  const withMeta = (aal: "aal1" | "aal2") => {
+    const payload = makeAuthPayload({ aal, factors: [factor] });
+    payload.user.user_metadata = {
+      display_name: "Demo User",
+      bio: "Made-up bio",
+      avatar_accent: "#2d6a4f",
+    } as never;
+    return payload;
+  };
+  const f = createFixture((url) => {
+    if (url.pathname === "/auth/v1/token") return json(withMeta("aal1"));
+    if (url.pathname === "/auth/v1/user") return json(withMeta("aal1").user);
+    if (url.pathname === "/auth/v1/factors/factor-totp-1/challenge") {
+      return json({ id: "challenge-1", type: "totp", expires_at: Math.floor(Date.now() / 1000) + 300 });
+    }
+    if (url.pathname === "/auth/v1/factors/factor-totp-1/verify") return json(withMeta("aal2"));
+    throw new Error(`Unhandled ${url.pathname}`);
+  });
+  await assert.rejects(f.backend.signIn("user@example.test", "secret123"), MfaRequiredError);
+  const session = await f.backend.verifyMfaTotp("factor-totp-1", "challenge-1", "123456");
+  assert.equal(session.user.displayName, "Demo User");
+  assert.equal(session.user.bio, "Made-up bio");
+  assert.ok(session.user.avatarAccent);
+});
+
+test("createMany sends Prefer missing=default so heterogeneous batch rows keep DB defaults", async () => {
+  let prefer = "";
+  const f = createFixture((url, init) => {
+    if (url.pathname === "/auth/v1/token") return json(makeAuthPayload());
+    if (url.pathname === "/rest/v1/qadr_captured_alerts" && init.method === "POST") {
+      prefer = new Headers(init.headers).get("prefer") ?? "";
+      return json([
+        { id: "a1", source: "email", subject: "", raw_text: "", parsed_type: "expense", parsed_amount: 100, parsed_date: "2026-11-01", parsed_payee: "", parsed_notes: "", account_hint: "", status: "pending", created_at_iso: "2026-11-01T00:00:00Z" },
+        { id: "a2", source: "email", subject: "", raw_text: "", parsed_type: "expense", parsed_amount: 200, parsed_date: "2026-11-02", parsed_payee: "", parsed_notes: "", account_hint: "", status: "pending", created_at_iso: "2026-11-02T00:00:00Z" },
+      ]);
+    }
+    throw new Error(`Unhandled ${url.pathname}`);
+  });
+  await f.backend.signIn("user@example.test", "secret123");
+  await f.backend.createMany("captured_alerts", [
+    { source: "email", subject: "", raw_text: "", parsed_type: "expense", parsed_amount: 100, parsed_date: "2026-11-01", parsed_payee: "", parsed_notes: "", account_hint: "", status: "pending", created_at_iso: "2026-11-01T00:00:00Z", top_suggestions: [] },
+    { source: "email", subject: "", raw_text: "", parsed_type: "expense", parsed_amount: 200, parsed_date: "2026-11-02", parsed_payee: "", parsed_notes: "", account_hint: "", status: "pending", created_at_iso: "2026-11-02T00:00:00Z" },
+  ], () => {});
+  assert.match(prefer, /missing=default/);
+});

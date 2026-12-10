@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { fileURLToPath } from "node:url";
 import {
   classNamesInTsx,
   cssClassSelectors,
@@ -41,7 +42,7 @@ test("classNamesInTsx handles strings, templates and conditional expressions", (
 });
 
 test("every className used in src has a CSS selector or an allowlist reason", () => {
-  const root = new URL("..", import.meta.url).pathname;
+  const root = fileURLToPath(new URL("..", import.meta.url));
   const result = findUnstyledClasses(root, loadAllowlist(root));
   assert.equal(
     formatReport(result),

@@ -10,7 +10,7 @@ import {
   readRememberedAccount,
   saveRememberedAccount,
   type StorageLike,
-} from "../src/quickAdd.ts";
+} from "../src/quickAddLogic.ts";
 import { emptyLedger, type Ledger } from "../src/domain.ts";
 
 function makeMemoryStorage(): StorageLike {

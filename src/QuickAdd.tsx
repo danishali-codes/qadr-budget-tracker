@@ -36,7 +36,7 @@ import {
   saveRememberedAccount,
   type QuickAddDraft,
   type QuickAddKind,
-} from "./quickAdd";
+} from "./quickAddLogic";
 import { isHouseholdScope, type LedgerScope, type ScopeHousehold } from "./scope";
 import {
   buildAttributionPreview,

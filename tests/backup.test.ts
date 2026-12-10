@@ -605,3 +605,113 @@ test("portable format refuses a flagged household budget even if its category ha
     presetStore: { save: write }, demo: true, demoId: write,
   }), error);
 });
+
+test("restore remaps captured alert references and nulls unknown ones", async () => {
+  const base = sampleLedger();
+  const alert = {
+    source: "sms_native" as const,
+    subject: "",
+    raw_text: "Card purchase AED 12.50",
+    parsed_type: "expense" as const,
+    parsed_amount: 1250,
+    parsed_date: "2026-03-01",
+    parsed_payee: "Demo Store",
+    parsed_notes: "",
+    account_hint: "",
+    status: "pending" as const,
+    created_at_iso: "2026-03-01T10:00:00.000Z",
+  };
+  base.captured_alerts = [
+    {
+      ...alert,
+      id: "old_alert_1",
+      account_id: "old_acc_2",
+      suggested_category_id: "old_cat_1",
+      top_suggestions: [
+        { category_id: "old_cat_1", name: "Groceries", confidence: 0.9 },
+        { category_id: "gone_cat", name: "Gone", confidence: 0.1 },
+      ],
+    },
+    {
+      ...alert,
+      id: "old_alert_2",
+      account_id: "gone_acc",
+      suggested_category_id: "gone_cat",
+    },
+  ];
+  const { backup } = parseAndValidateBackup(
+    serializeBackup(createBackup(base, [])),
+  );
+  let seq = 0;
+  const created = new Map<string, Record<string, unknown>[]>();
+  const saved: string[] = [];
+  const mockBackend: RestoreBackend = {
+    async save(table, value) {
+      saved.push(table);
+      return { ...value, id: `pb_${++seq}` };
+    },
+    async createMany(table, values, progress) {
+      const records = values.map((v) => ({ ...v, id: `pb_${++seq}` }));
+      created.set(table, [...(created.get(table) ?? []), ...records]);
+      progress(records.length, records as never);
+    },
+  };
+  const { ledger } = await executeRestore({
+    backup,
+    mode: "empty",
+    existingLedger: emptyLedger,
+    existingPresets: [],
+    presetStore: { save: async () => ({ presets: [], replaced: false }) },
+    backend: mockBackend,
+    demo: false,
+    demoId: () => "unused",
+  });
+  const accId = (name: string) => ledger.accounts.find((a) => a.name === name)!.id;
+  const catId = ledger.categories.find((c) => c.name === "Groceries")!.id;
+  const rows = created.get("captured_alerts")!;
+  assert.equal(rows.length, 2, "alerts are created in one batch");
+  assert.ok(!saved.includes("captured_alerts"));
+  assert.equal(rows[0].account_id, accId("Liv Savings"));
+  assert.equal(rows[0].suggested_category_id, catId);
+  assert.deepEqual(rows[0].top_suggestions, [
+    { category_id: catId, name: "Groceries", confidence: 0.9 },
+  ]);
+  assert.equal(rows[1].account_id, null);
+  assert.equal(rows[1].suggested_category_id, null);
+  assert.deepEqual(
+    ledger.captured_alerts!.map((a) => a.id),
+    rows.map((r) => r.id),
+  );
+});
+
+test("backup validation rejects non-string alert references and drops malformed suggestions", () => {
+  const base = sampleLedger();
+  base.captured_alerts = [
+    {
+      id: "old_alert_1",
+      source: "email",
+      subject: "",
+      raw_text: "",
+      parsed_type: "expense",
+      parsed_amount: 100,
+      parsed_date: "2026-03-01",
+      parsed_payee: "",
+      parsed_notes: "",
+      account_hint: "",
+      status: "pending",
+      created_at_iso: "2026-03-01T10:00:00.000Z",
+      top_suggestions: [
+        { category_id: "old_cat_1", name: "Groceries", confidence: 1 },
+        { name: "No id" } as never,
+      ],
+    },
+  ];
+  const ok = parseAndValidateBackup(serializeBackup(createBackup(base, [])));
+  assert.equal(ok.backup.data.captured_alerts![0].top_suggestions!.length, 1);
+  const bad = createBackup(base, []);
+  (bad.data.captured_alerts![0] as unknown as Record<string, unknown>).account_id = 7;
+  assert.throws(
+    () => parseAndValidateBackup(serializeBackup(bad)),
+    /captured alert account_id/,
+  );
+});

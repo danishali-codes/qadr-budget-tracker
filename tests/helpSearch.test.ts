@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   getHelpArticleById,
   HELP_ARTICLES,
@@ -99,7 +100,7 @@ test("every Help article tourId exists in tours.ts and every related id exists",
 });
 
 test("every data-tour target named in tours.ts appears in at least one .tsx file", async () => {
-  const srcDir = new URL("../src", import.meta.url).pathname;
+  const srcDir = fileURLToPath(new URL("../src", import.meta.url));
   const tsxFiles = await collectTsxFiles(srcDir);
   const sources = await Promise.all(
     tsxFiles.map((file) => readFile(file, "utf8")),

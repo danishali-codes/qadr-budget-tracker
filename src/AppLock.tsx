@@ -9,7 +9,7 @@ import {
   verifyPin,
   type AppLockConfig,
   type StorageLike,
-} from "./appLock";
+} from "./appLockState";
 import { platformBridge } from "./mobile/platformBridge";
 
 export function AppLockScreen({

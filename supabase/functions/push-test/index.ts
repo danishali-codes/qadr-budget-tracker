@@ -13,6 +13,7 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
+import { isAllowedPushEndpoint } from "./validate.ts";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -74,12 +75,14 @@ Deno.serve(async (req: Request) => {
     );
   }
 
-  const { data: subs } = await admin
+  const { data: allSubs } = await admin
     .from("qadr_push_subscriptions")
     .select("id, endpoint, p256dh, auth")
     .eq("user_id", user.id)
     .limit(50);
-  if (!subs || subs.length === 0) {
+  // Never send to an endpoint that isn't a known browser push service.
+  const subs = (allSubs ?? []).filter((sub) => isAllowedPushEndpoint(sub.endpoint));
+  if (subs.length === 0) {
     return json({ message: "No Web Push subscriptions found for your account." }, 400);
   }
 

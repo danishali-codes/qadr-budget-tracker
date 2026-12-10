@@ -64,6 +64,20 @@ select pg_temp.fails($$insert into public.qadr_transactions (type, amount, accou
 select pg_temp.expect((select count(*) from public.qadr_transactions) = 3, 'B sees all three Joint transactions, including A''s deposit');
 select pg_temp.expect(pg_temp.rows($$update public.qadr_transactions set payee = 'x' where id = '30000000-0000-0000-0000-000000000001'$$) = 0, 'B cannot edit A''s deposit');
 select pg_temp.expect(pg_temp.rows($$delete from public.qadr_transactions where id = '30000000-0000-0000-0000-000000000001'$$) = 0, 'B cannot delete A''s deposit');
+-- The bulk-edit RPC follows the same rule as the tx_update policy.
+select pg_temp.expect((public.qadr_update_transactions('[{"id":"30000000-0000-0000-0000-000000000003","payee":"Groceries (weekly)"}]'))->0->>'payee' = 'Groceries (weekly)', 'B edits their own Joint expense through the RPC');
+select pg_temp.fails($$select public.qadr_update_transactions('[{"id":"30000000-0000-0000-0000-000000000003","account_id":"20000000-0000-0000-0000-0000000000a1"}]')$$, 'B cannot move their Joint expense onto A''s private account through the RPC');
+select pg_temp.as_user('0a');
+insert into public.qadr_transactions (id, type, amount, account_id, to_account_id, date, payee)
+  values ('30000000-0000-0000-0000-000000000005', 'transfer', 700, '20000000-0000-0000-0000-00000000000f', '20000000-0000-0000-0000-0000000000a1', '2026-12-02', 'Card payment');
+select pg_temp.as_user('0b');
+select pg_temp.fails($$select public.qadr_update_transactions('[{"id":"30000000-0000-0000-0000-000000000005","payee":"x","amount":1}]')$$, 'editor B cannot edit A''s Joint -> private transfer through the RPC');
+select pg_temp.fails($$select public.qadr_update_transactions('[{"id":"30000000-0000-0000-0000-000000000005","type":"expense","to_account_id":null}]')$$, 'editor B cannot turn A''s Joint -> private transfer into a Joint expense through the RPC');
+select pg_temp.expect((select type || ':' || amount || ':' || to_account_id || ':' || payee from public.qadr_transactions where id = '30000000-0000-0000-0000-000000000005')
+  = 'transfer:700:20000000-0000-0000-0000-0000000000a1:Card payment', 'A''s transfer is unchanged');
+select pg_temp.as_user('0a');
+select pg_temp.expect(pg_temp.rows($$delete from public.qadr_transactions where id = '30000000-0000-0000-0000-000000000005'$$) = 1, 'A removes their own transfer');
+select pg_temp.as_user('0b');
 select pg_temp.as_user('0a');
 select pg_temp.expect(pg_temp.rows($$delete from public.qadr_transactions where id = '30000000-0000-0000-0000-000000000002'$$) = 0, 'A cannot delete B''s card payment (touches B''s card)');
 select pg_temp.as_user('0c');
@@ -99,8 +113,11 @@ select public.qadr_household_leave('10000000-0000-0000-0000-000000000001',
   (select id from public.qadr_household_members where user_id = '00000000-0000-0000-0000-00000000000b'));
 select pg_temp.expect(not exists (select 1 from public.qadr_accounts where id = '20000000-0000-0000-0000-00000000000f'), 'A lost Joint, which they created');
 select pg_temp.expect((select array_agg(id::text) from public.qadr_transactions) = array['30000000-0000-0000-0000-000000000001'], 'A still sees their own deposit from their salary account, nothing else');
+select pg_temp.fails($$select public.qadr_update_transactions('[{"id":"30000000-0000-0000-0000-000000000004","payee":"changed after leaving"}]')$$, 'former member A cannot edit their old Joint expense through the RPC');
+select pg_temp.fails($$select public.qadr_update_transactions('[{"id":"30000000-0000-0000-0000-000000000004","account_id":"20000000-0000-0000-0000-0000000000a1"}]')$$, 'former member A cannot move their old Joint expense to their own account through the RPC');
 select pg_temp.as_user('0b');
 select pg_temp.expect(exists (select 1 from public.qadr_accounts where id = '20000000-0000-0000-0000-00000000000f'), 'Joint stays with the household');
+select pg_temp.expect((select account_id::text || ':' || payee from public.qadr_transactions where id = '30000000-0000-0000-0000-000000000004') = '20000000-0000-0000-0000-00000000000f:Bakery', 'A''s old Joint expense is unchanged');
 select pg_temp.expect(pg_temp.rows($$update public.qadr_transactions set payee = 'Bakery (bread)' where id = '30000000-0000-0000-0000-000000000004'$$) = 1, 'B edits the expense A entered on Joint after A left');
 
 -- A deletes their login: Joint survives (created by A), the deposit stays as income on Joint.

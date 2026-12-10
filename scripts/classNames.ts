@@ -2,6 +2,7 @@
 // Run with `npm run check:classes`; `tests/classNames.test.ts` runs the same check.
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
+import { pathToFileURL } from "node:url";
 
 export type ClassUse = { name: string; file: string };
 
@@ -167,7 +168,7 @@ export function formatReport(result: ReturnType<typeof findUnstyledClasses>): st
   return lines.join("\n");
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const root = process.cwd();
   const result = findUnstyledClasses(root, loadAllowlist(root));
   const report = formatReport(result);

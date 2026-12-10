@@ -1380,11 +1380,14 @@ export class SupabaseBackend implements QadrBackend {
   ): Promise<Transaction> {
     if (!this.session) throw new Error("Please sign in.");
     const bucket = () => this.client.storage.from(RECEIPTS_BUCKET);
-    const listNames = async (folder: string) => {
-      const listed = await bucket()
-        .list(folder)
-        .catch(() => ({ data: null }));
-      return (listed.data ?? []).map((f) => f.name).filter(Boolean);
+    const listNames = async (folder: string): Promise<string[] | null> => {
+      try {
+        const listed = await bucket().list(folder);
+        if (listed.error || !listed.data) return null;
+        return listed.data.map((f) => f.name).filter(Boolean);
+      } catch {
+        return null;
+      }
     };
     const removeFiles = async (folder: string, names: string[]) => {
       if (!names.length) return;
@@ -1399,7 +1402,10 @@ export class SupabaseBackend implements QadrBackend {
         id,
       );
       // Delete stored files only once the row no longer points at them.
-      if (removeReceipt && id) await removeFiles(id, await listNames(id));
+      if (removeReceipt && id) {
+        const names = await listNames(id);
+        if (names) await removeFiles(id, names);
+      }
       return saved;
     }
 
@@ -1424,14 +1430,19 @@ export class SupabaseBackend implements QadrBackend {
           id,
         );
       } catch (err) {
-        // The old row still points at its old file; drop only the new upload.
-        if (!before.includes(safeName)) await removeFiles(id, [safeName]);
+        // The old row still points at its old file; drop only a newly uploaded
+        // file when listing succeeded and confirmed it did not overwrite one.
+        if (before && !before.includes(safeName)) {
+          await removeFiles(id, [safeName]);
+        }
         throw err;
       }
-      await removeFiles(
-        id,
-        before.filter((n) => n !== safeName),
-      );
+      if (before) {
+        await removeFiles(
+          id,
+          before.filter((n) => n !== safeName),
+        );
+      }
       return saved;
     }
 

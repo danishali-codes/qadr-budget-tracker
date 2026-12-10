@@ -1122,6 +1122,7 @@ test("full planning read preserves existing plans even if the inclusion table is
 
 function receiptFixture(opts: {
   existing?: string[];
+  failList?: boolean | "throw";
   failUpload?: boolean;
   failPatch?: boolean;
 }) {
@@ -1151,6 +1152,12 @@ function receiptFixture(opts: {
       if (method === "DELETE") return json(null, 204);
     }
     if (url.pathname === "/storage/v1/object/list/receipts") {
+      if (opts.failList === "throw") {
+        throw new TypeError("Failed to fetch");
+      }
+      if (opts.failList) {
+        return json({ statusCode: "500", error: "Internal", message: "List failed" }, 500);
+      }
       return json((opts.existing ?? []).map((name) => ({ name, id: name })));
     }
     if (url.pathname === "/storage/v1/object/receipts" && method === "DELETE") {
@@ -1231,6 +1238,16 @@ test("replacing a receipt removes the old file only after the row points at the 
   await sameName.backend.signIn("user@example.test", "secret123");
   await assert.rejects(sameName.backend.saveTransactionWithReceipt(receiptTx, "txreceipt000002", file));
   assert.deepEqual(sameName.events, ["upload txreceipt000002/new.pdf", "PATCH tx"], "an overwritten file is never deleted");
+
+  const listError = receiptFixture({ failList: true, failPatch: true });
+  await listError.backend.signIn("user@example.test", "secret123");
+  await assert.rejects(listError.backend.saveTransactionWithReceipt(receiptTx, "txreceipt000002", file));
+  assert.deepEqual(listError.events, ["upload txreceipt000002/new.pdf", "PATCH tx"], "list error skips rollback delete");
+
+  const listThrow = receiptFixture({ failList: "throw", failPatch: true });
+  await listThrow.backend.signIn("user@example.test", "secret123");
+  await assert.rejects(listThrow.backend.saveTransactionWithReceipt(receiptTx, "txreceipt000002", file));
+  assert.deepEqual(listThrow.events, ["upload txreceipt000002/new.pdf", "PATCH tx"], "list throw skips rollback delete");
 });
 
 test("changePassword verifies the current password without replacing the live session", async () => {

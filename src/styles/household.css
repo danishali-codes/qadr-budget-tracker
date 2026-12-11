@@ -467,3 +467,10 @@ button.account-breakdown-cell:focus-visible {
   }
 }
 
+
+/* Demo: the offer to load a made-up household. */
+.household-demo-sample {
+  display: grid;
+  gap: var(--sl-space-2, 8px);
+  justify-items: start;
+}

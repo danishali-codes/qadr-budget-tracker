@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import {
   errorMessage,
+  today,
   type Account,
   type Budget,
   type Category,
@@ -29,6 +30,7 @@ import {
   HOUSEHOLD_ROLE_LABELS,
   canChangeRole,
   createDemoHouseholdState,
+  demoSampleHousehold,
   generateDemoInviteCode,
   householdMembersFor,
   inviteDaysLeft,
@@ -67,6 +69,7 @@ export function HouseholdSettings({
   onToggleCategoryShare,
   ownedCategoryBackend,
   onReloadLedger,
+  onDemoSample,
   onLoadSharedExpenses,
   onSettle,
   onDeleteSettlement,
@@ -129,6 +132,8 @@ export function HouseholdSettings({
     householdId: string | null,
   ) => Promise<void>;
   onReloadLedger?: () => Promise<void>;
+  /** Demo only: add the sample household's joint account to the ledger. */
+  onDemoSample?: () => void;
   onLoadSharedExpenses?: () => Promise<{
     expenses: HouseholdExpense[];
     settlements: HouseholdSettlement[];
@@ -193,7 +198,7 @@ export function HouseholdSettings({
   const [shared, setShared] = useState<{
     expenses: HouseholdExpense[];
     settlements: HouseholdSettlement[];
-  } | null>(null);
+  } | null>(() => (demo ? (demoStore.shared ?? null) : null));
   const refreshShared = useCallback(async () => {
     if (demo || !onLoadSharedExpenses) return;
     try {
@@ -206,6 +211,41 @@ export function HouseholdSettings({
   useEffect(() => {
     void refreshShared();
   }, [refreshShared]);
+
+  // The demo has no server, so it offers a made-up household to look around.
+  function loadDemoSample() {
+    const sample = demoSampleHousehold(effectiveUserId, effectiveEmail, today());
+    demoStore.households = [...demoStore.households, ...sample.households];
+    demoStore.members = [...demoStore.members, ...sample.members];
+    demoStore.shared = sample.shared;
+    setHouseholds([...demoStore.households]);
+    setMembers([...demoStore.members]);
+    setShared(sample.shared);
+    onDemoSample?.();
+    setStatus(uiText("Added a sample household. Everything in it is made up."));
+  }
+
+  async function demoSettle(input: SettleHouseholdInput) {
+    const settlement: HouseholdSettlement = {
+      id: `demo-settle-${Date.now()}`,
+      household_id: input.householdId,
+      created_by: effectiveUserId,
+      from_user: input.fromUser ?? effectiveUserId,
+      to_user: input.toUser ?? null,
+      for_account_id: input.forAccountId ?? null,
+      amount: Math.trunc(input.amount),
+      currency: input.currency ?? "AED",
+      date: input.date ?? today(),
+      transaction_id: null,
+      note: input.note ?? "",
+    };
+    const next = {
+      expenses: shared?.expenses ?? [],
+      settlements: [...(shared?.settlements ?? []), settlement],
+    };
+    demoStore.shared = next;
+    setShared(next);
+  }
 
   const disabled = Boolean(busy || loading || working || !supported);
   const show = (part: HouseholdSection) => !section || section === part;
@@ -905,9 +945,13 @@ export function HouseholdSettings({
 
               {show("expenses") && !shared && section === "expenses" && (
                 <p className="muted small">
-                  {uiText(
-                    "Shared expenses need the latest server update before they show here.",
-                  )}
+                  {demo
+                    ? uiText(
+                        "The demo has no server, so shared expenses only show for the sample household.",
+                      )
+                    : uiText(
+                        "Shared expenses need the latest server update before they show here.",
+                      )}
                 </p>
               )}
               {show("expenses") && shared && (
@@ -927,7 +971,9 @@ export function HouseholdSettings({
                     return m ? memberLabel(m) : uiText("A former member");
                   }}
                   onSettle={
-                    onSettle
+                    demo
+                      ? demoSettle
+                      : onSettle
                       ? async (input) => {
                           await onSettle(input);
                           await refreshShared();
@@ -1192,6 +1238,23 @@ export function HouseholdSettings({
                   <Plus size={14} /> {uiText("Create household")}{" "}
                 </button>
               </form>
+            )}
+            {demo && households.length === 0 && (
+              <div className="household-demo-sample">
+                <p className="muted small">
+                  {uiText(
+                    "Or look around a sample household: you and a partner, a joint account and a few shared expenses.",
+                  )}
+                </p>
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={disabled}
+                  onClick={loadDemoSample}
+                >
+                  <Users size={14} /> {uiText("Try a sample household")}
+                </button>
+              </div>
             )}
             <form
               className="household-inline-form"

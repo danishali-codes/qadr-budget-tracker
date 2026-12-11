@@ -464,3 +464,61 @@ export function needsConvertedTotal(b: HouseholdBalances | null): boolean {
   }
   return currencies.size > 1 || (currencies.size === 1 && !currencies.has(b.currency));
 }
+
+/** One person's row in the "who shares this expense" editor. */
+export interface ShareChoice {
+  userId: string;
+  included: boolean;
+  /** Fixed part in minor units, used when splitting by exact amounts. */
+  amount: number | null;
+}
+
+export type SharesRequest =
+  | { ok: true; shares: { people: string[] } | { amounts: Record<string, number> } }
+  | { ok: false; reason: "nobody" | "amount" | "sum"; sum?: number };
+
+/**
+ * Turns the editor's rows into what the server takes, or says why it can't
+ * be saved: nobody chosen, a missing or negative amount, or exact amounts
+ * that don't add up to the expense.
+ */
+export function sharesRequest(
+  total: number,
+  choices: readonly ShareChoice[],
+  exact: boolean,
+): SharesRequest {
+  const chosen = choices.filter((c) => c.included);
+  if (!chosen.length) return { ok: false, reason: "nobody" };
+  if (!exact) {
+    return { ok: true, shares: { people: [...new Set(chosen.map((c) => c.userId))] } };
+  }
+  const amounts: Record<string, number> = {};
+  let sum = 0;
+  for (const c of chosen) {
+    const a = c.amount;
+    if (a === null || !Number.isInteger(a) || a < 0) return { ok: false, reason: "amount" };
+    amounts[c.userId] = (amounts[c.userId] ?? 0) + a;
+    sum += a;
+  }
+  if (sum !== total) return { ok: false, reason: "sum", sum };
+  if (!Object.values(amounts).some((a) => a > 0)) return { ok: false, reason: "nobody" };
+  return { ok: true, shares: { amounts } };
+}
+
+/**
+ * True when an expense's saved parts are not the plain even split between
+ * the household's current members, so the list should say who shares it.
+ */
+export function hasCustomShares(
+  expense: HouseholdExpense,
+  memberIds: readonly string[],
+): boolean {
+  const parts = expense.shares ?? [];
+  if (!parts.length) return false;
+  const people = new Set(parts.map((p) => p.user_id ?? ""));
+  if (people.size !== new Set(memberIds).size || memberIds.some((id) => !people.has(id))) {
+    return true;
+  }
+  const amounts = parts.map((p) => p.amount);
+  return Math.max(...amounts) - Math.min(...amounts) > 1;
+}

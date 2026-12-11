@@ -300,3 +300,28 @@ test("server balances are read safely and only shown when currencies mix", () =>
   assert.equal(needsConvertedTotal(missing), true, "a missing rate is worth showing");
   assert.equal(needsConvertedTotal(null), false);
 });
+
+test("sharesRequest builds a people or amounts request", async () => {
+  const { sharesRequest } = await import("../src/sharedExpenses.ts");
+  const rows = [
+    { userId: ME, included: true, amount: 300 },
+    { userId: PARTNER, included: true, amount: 700 },
+    { userId: "user-guest", included: false, amount: 50 },
+  ];
+  assert.deepEqual(sharesRequest(1000, rows, false), { ok: true, shares: { people: [ME, PARTNER] } });
+  assert.deepEqual(sharesRequest(1000, rows, true), { ok: true, shares: { amounts: { [ME]: 300, [PARTNER]: 700 } } });
+  assert.deepEqual(sharesRequest(900, rows, true), { ok: false, reason: "sum", sum: 1000 });
+  assert.deepEqual(sharesRequest(1000, rows.map((r) => ({ ...r, included: false })), false), { ok: false, reason: "nobody" });
+  assert.deepEqual(sharesRequest(1000, [{ userId: ME, included: true, amount: null }], true), { ok: false, reason: "amount" });
+  assert.deepEqual(sharesRequest(0, [{ userId: ME, included: true, amount: 0 }], true), { ok: false, reason: "nobody" });
+});
+
+test("hasCustomShares spots a split that isn't everyone evenly", async () => {
+  const { hasCustomShares } = await import("../src/sharedExpenses.ts");
+  const base = { id: "x", household_id: HOME, amount: 300, currency: "AED", status: "open" } as HouseholdExpense;
+  assert.equal(hasCustomShares(base, [ME, PARTNER]), false);
+  assert.equal(hasCustomShares({ ...base, shares: [{ user_id: ME, amount: 150 }, { user_id: PARTNER, amount: 150 }] }, [ME, PARTNER]), false);
+  assert.equal(hasCustomShares({ ...base, shares: [{ user_id: ME, amount: 101 }, { user_id: PARTNER, amount: 100 }] }, [ME, PARTNER]), false);
+  assert.equal(hasCustomShares({ ...base, shares: [{ user_id: ME, amount: 300 }] }, [ME, PARTNER]), true);
+  assert.equal(hasCustomShares({ ...base, shares: [{ user_id: ME, amount: 100 }, { user_id: PARTNER, amount: 200 }] }, [ME, PARTNER]), true);
+});

@@ -629,6 +629,11 @@ export const ARABIC_UI: Record<string, string> = {
   "Open / Download": "فتح / تنزيل",
   "Open Net Worth": "فتح صافي الثروة",
   "Opening Qadr…": "جارٍ فتح قدر…",
+  "Loading your accounts…": "جارٍ تحميل حساباتك…",
+  "Loading your transactions…": "جارٍ تحميل معاملاتك…",
+  "Loading your household…": "جارٍ تحميل بيانات الأسرة…",
+  "Getting your home page ready…": "جارٍ تجهيز صفحتك الرئيسية…",
+  "{count} loaded": "تم تحميل {count}",
   Optional: "اختياري",
   "Optional details (institution, weight, rate...)":
     "تفاصيل اختيارية (الجهة أو الوزن أو السعر...)",

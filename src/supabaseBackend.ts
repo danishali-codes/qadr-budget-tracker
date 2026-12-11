@@ -1,4 +1,5 @@
 import type { WorkspaceSection } from "./workspaceData.ts";
+import { readAllByKeyset, type KeysetProgress } from "./keysetPages.ts";
 import { smsRecordId } from "./sms/hash.ts";
 import {
   createClient,
@@ -70,6 +71,7 @@ import {
   type ExpenseSharesInput,
   type SettleHouseholdInput,
   type TotpEnrollment,
+  type WorkspaceCoreProgress,
 } from "./backendTypes.ts";
 import {
   attachShares,
@@ -980,20 +982,30 @@ export class SupabaseBackend implements QadrBackend {
     return { session: null, verificationRequired: true };
   }
 
-  private async rows<T>(table: Table): Promise<T[]> {
-    const items: T[] = [];
-    for (let from = 0; ; from += PAGE_SIZE) {
-      const { data, error, status } = await this.client
-        .from(`qadr_${table}`)
-        .select("*")
+  private async rows<T>(
+    table: Table,
+    onProgress?: (progress: KeysetProgress) => void,
+  ): Promise<T[]> {
+    return this.keysetRows<T>(`qadr_${table}`, { table }, onProgress);
+  }
+
+  /** Reads a whole table without OFFSET, so later pages stay as cheap as the first. */
+  private keysetRows<T>(
+    name: string,
+    context?: { table: Table },
+    onProgress?: (progress: KeysetProgress) => void,
+  ): Promise<T[]> {
+    return readAllByKeyset<T & { id: string }>(async (bounds, limit) => {
+      let query = this.client.from(name).select("*");
+      if (bounds.after) query = query.gt("id", bounds.after);
+      if (bounds.from) query = query.gte("id", bounds.from);
+      if (bounds.before) query = query.lt("id", bounds.before);
+      const { data, error, status } = await query
         .order("id", { ascending: true })
-        .range(from, from + PAGE_SIZE - 1);
-      if (error) throw this.toError(error, status, { table });
-      const page = (data ?? []) as T[];
-      items.push(...page);
-      if (page.length < PAGE_SIZE) break;
-    }
-    return items;
+        .limit(limit);
+      if (error) throw this.toError(error, status, context);
+      return (data ?? []) as Array<T & { id: string }>;
+    }, { pageSize: PAGE_SIZE, onProgress });
   }
 
   private async optionalRows<T>(table: Table): Promise<T[]> {
@@ -1101,13 +1113,17 @@ export class SupabaseBackend implements QadrBackend {
     throw mapped;
   }
 
-  async loadWorkspaceCore(): Promise<Ledger> {
+  async loadWorkspaceCore(
+    onProgress?: (progress: WorkspaceCoreProgress) => void,
+  ): Promise<Ledger> {
     if (!this.session) throw new Error("Please sign in.");
     const [accounts, categories, records, userSettingsRows, budgets, rules] =
       await Promise.all([
         this.rows<Account>("accounts"),
         this.rows<Category>("categories"),
-        this.rows<Transaction>("transactions"),
+        this.rows<Transaction>("transactions", (p) =>
+          onProgress?.({ transactions: p }),
+        ),
         this.optionalRows<SavedUserSettings>("user_settings"),
         this.optionalRows<Budget>("budgets"),
         this.optionalRows<TransactionRule>("rules"),
@@ -2508,20 +2524,8 @@ export class SupabaseBackend implements QadrBackend {
     return normalizeRecord("accounts", account);
   }
 
-  private async sharedRows<T>(table: string): Promise<T[]> {
-    const items: T[] = [];
-    for (let from = 0; ; from += PAGE_SIZE) {
-      const { data, error, status } = await this.client
-        .from(table)
-        .select("*")
-        .order("id", { ascending: true })
-        .range(from, from + PAGE_SIZE - 1);
-      if (error) throw this.toError(error, status);
-      const page = (data ?? []) as T[];
-      items.push(...page);
-      if (page.length < PAGE_SIZE) break;
-    }
-    return items;
+  private sharedRows<T>(table: string): Promise<T[]> {
+    return this.keysetRows<T>(table);
   }
 
   async loadSharedExpenses(): Promise<{

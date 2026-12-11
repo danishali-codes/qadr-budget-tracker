@@ -10,6 +10,12 @@ import {
   workspaceSectionPage,
   type WorkspaceSection,
 } from "./workspaceData";
+import {
+  LoadProgressBar,
+  LoadProgressContext,
+  combineLoadProgress,
+  type LoadProgress,
+} from "./LoadProgress";
 import React, {
   Suspense,
   lazy,
@@ -306,6 +312,7 @@ function App() {
   const readyWorkspaceParts = useRef(new Set<WorkspaceSection>());
   const workspacePartRequests = useRef(new Map<WorkspaceSection, Promise<void>>());
   const lazyWorkspace = Boolean(backend?.loadWorkspaceCore && backend?.loadWorkspaceSection);
+  const [loadProgress, setLoadProgress] = useState<LoadProgress | null>(null);
   const [helpDeepLinkArticle, setHelpDeepLinkArticle] = useState<string | null>(
     initialHelpArticle,
   );
@@ -688,6 +695,7 @@ function App() {
         setLoadedWorkspaceOwner(null);
         setWorkspaceLoadFailure(null);
         setLoading(false);
+        setLoadProgress(null);
         setLedger(emptyLedger);
         setOwnedByHome({});
         setSharedExpenses([]);
@@ -794,10 +802,42 @@ function App() {
     setWorkspaceLoadFailure(null);
     if (!sameOwner) setOnboardingReady(false);
     setError("");
+    // Real loading stages drive the progress line and the loading caption.
+    const progressParts = {
+      transactions: 0,
+      transactionCount: 0,
+      sideDone: 0,
+      sideTotal: 3,
+      coreDone: false,
+    };
+    const showProgress = () => {
+      if (belongsToOwner()) setLoadProgress(combineLoadProgress(progressParts));
+    };
+    const sidePart = <T,>(promise: Promise<T>): Promise<T> => {
+      void promise.then(
+        () => { progressParts.sideDone++; showProgress(); },
+        () => {},
+      );
+      return promise;
+    };
+    showProgress();
     try {
-      const readCore = lazyWorkspace ? api.loadWorkspaceCore!() : api.load();
+      const readCore = (lazyWorkspace
+        ? api.loadWorkspaceCore!((p) => {
+            progressParts.transactions = p.transactions.fraction;
+            progressParts.transactionCount = p.transactions.loaded;
+            showProgress();
+          })
+        : api.load()
+      ).then((core) => {
+        progressParts.coreDone = true;
+        showProgress();
+        return core;
+      });
       const readHouseholds = api.loadHouseholds?.() ?? Promise.resolve(null);
-      const household = lazyWorkspace ? readHouseholds : readHouseholds.catch(() => null);
+      const household = sidePart(
+        lazyWorkspace ? readHouseholds : readHouseholds.catch(() => null),
+      );
       // Membership must resolve before household endpoints, but the shared
       // ledger need not wait for the larger transaction query to finish.
       const emptyShared = { expenses: [], settlements: [], supported: false };
@@ -811,9 +851,33 @@ function App() {
         const read = api.loadSharedExpenses();
         return lazyWorkspace ? read : read.catch(() => emptyShared);
       });
+      void sidePart(shared);
+      // Household categories for homes the user can edit only need the
+      // membership read, so start them now instead of after every other read.
+      const editableHomes = household.then((result) =>
+        result?.supported
+          ? result.households
+              .filter((h) =>
+                canEditHouseholdRole(
+                  userRoleInHousehold(result.members, h.id, userId, h.owner_id),
+                ),
+              )
+              .map((h) => h.id)
+          : [],
+      ).catch(() => [] as string[]);
+      const readOwned = (homeId: string) =>
+        api.loadOwnedCategories!(homeId).then(
+          (owned) => [homeId, owned] as const,
+          () => [homeId, null] as const,
+        );
+      const earlyOwned = editableHomes.then((homes) =>
+        typeof api.loadOwnedCategories === "function"
+          ? Promise.all(homes.map(readOwned))
+          : ([] as Array<readonly [string, OwnedHouseholdData | null]>),
+      );
       const [core, alertsRes, hhRes, nwPlanRes, refreshParts, sharedRes] = await Promise.all([
         readCore,
-        api.loadCapturedAlerts().catch(() => ({ alerts: [], supported: false })),
+        sidePart(api.loadCapturedAlerts().catch(() => ({ alerts: [], supported: false }))),
         household,
         !lazyWorkspace && api.loadNetWorthPlanning
           ? api.loadNetWorthPlanning().catch(() => null)
@@ -892,20 +956,15 @@ function App() {
             }
           }
         }
-        const ownedEntries =
-          typeof backend.loadOwnedCategories === "function" &&
-          homesToLoadOwned.size > 0
-            ? await Promise.all(
-                [...homesToLoadOwned].map(async (homeId) => {
-                  try {
-                    const owned = await backend!.loadOwnedCategories!(homeId);
-                    return [homeId, owned] as const;
-                  } catch {
-                    return [homeId, null] as const;
-                  }
-                }),
-              )
-            : ([] as Array<readonly [string, OwnedHouseholdData | null]>);
+        const early = await earlyOwned;
+        const earlyHomes = new Set(early.map(([homeId]) => homeId));
+        const lateHomes = [...homesToLoadOwned].filter((homeId) => !earlyHomes.has(homeId));
+        const ownedEntries = [
+          ...early.filter(([homeId]) => homesToLoadOwned.has(homeId)),
+          ...(typeof backend.loadOwnedCategories === "function" && lateHomes.length > 0
+            ? await Promise.all(lateHomes.map(readOwned))
+            : []),
+        ];
         if (!belongsToOwner()) return;
         const nextOwnedByHome: Record<string, OwnedHouseholdData> = {};
         for (const [hid, owned] of ownedEntries) {
@@ -967,7 +1026,10 @@ function App() {
         setWorkspaceLoadFailure({ owner: session.user.id, message });
       }
     } finally {
-      if (belongsToOwner()) setLoading(false);
+      if (belongsToOwner()) {
+        setLoading(false);
+        setLoadProgress(null);
+      }
     }
   }
   async function refreshSharedExpenses() {
@@ -3963,6 +4025,8 @@ function App() {
 
   return (
     <ItemActionsContext.Provider value={itemActions}>
+    <LoadProgressContext.Provider value={demo ? null : loadProgress}>
+    <LoadProgressBar progress={demo ? null : loadProgress} />
     <AccountViewerContext.Provider value={demo ? null : (session?.user.id ?? null)}>
     <TourProvider
       state={onboardingState}
@@ -4483,6 +4547,7 @@ function App() {
       </TourConsumer>
     </TourProvider>
     </AccountViewerContext.Provider>
+    </LoadProgressContext.Provider>
     </ItemActionsContext.Provider>
   );
 }

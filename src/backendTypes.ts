@@ -46,6 +46,10 @@ import type {
 import type { LoanPayoffPlan, LoanPayoffPlanDraft } from "./loanPayoff.ts";
 import type { NetWorthPlanningData } from "./netWorthPlanningStore.ts";
 import type { WorkspaceSection } from "./workspaceData.ts";
+import type { KeysetProgress } from "./keysetPages.ts";
+
+/** How far the first workspace read has got, for the loading screen. */
+export type WorkspaceCoreProgress = { transactions: KeysetProgress };
 import type { UserProfile } from "./userProfile.ts";
 import type { LearnedTemplate } from "./sms/types.ts";
 import { parseOnboardingState } from "./onboarding/onboardingState.ts";
@@ -308,7 +312,9 @@ export interface QadrBackend {
   probeCollection(table: Table): Promise<boolean>;
   load(): Promise<Ledger>;
   /** Optional phased reads; clients without both methods use the complete read. */
-  loadWorkspaceCore?(): Promise<Ledger>;
+  loadWorkspaceCore?(
+    onProgress?: (progress: WorkspaceCoreProgress) => void,
+  ): Promise<Ledger>;
   loadWorkspaceSection?(section: WorkspaceSection): Promise<Partial<Ledger>>;
   save<K extends Table>(
     table: K,

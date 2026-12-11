@@ -141,7 +141,7 @@ export function HouseholdSettings({
     supported: boolean;
   }>;
   onSettle?: (input: SettleHouseholdInput) => Promise<void>;
-  onDeleteSettlement?: (id: string) => Promise<void>;
+  onDeleteSettlement?: (id: string, removeTransfer?: boolean) => Promise<void>;
   onSetSettleMode?: (
     householdId: string,
     mode: HouseholdSettleMode,
@@ -1042,10 +1042,10 @@ export function HouseholdSettings({
                   }
                   onDeleteSettlement={
                     onDeleteSettlement
-                      ? async (id) => {
+                      ? async (id, removeTransfer) => {
                           setError("");
                           try {
-                            await onDeleteSettlement(id);
+                            await onDeleteSettlement(id, removeTransfer);
                             await refreshShared();
                             await onReloadLedger?.();
                           } catch (e) {

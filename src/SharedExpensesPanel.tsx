@@ -13,6 +13,7 @@ import {
   type HouseholdSettlement,
 } from "./domain";
 import type { SettleHouseholdInput } from "./backendTypes";
+import { confirmDialog } from "./dialogStore";
 import { translateText as uiText } from "./i18n";
 import {
   openExpenses,
@@ -57,7 +58,7 @@ export function SharedExpensesPanel({
   disabled: boolean;
   memberLabel: (userId: string | null) => string;
   onSettle?: (input: SettleHouseholdInput) => Promise<void>;
-  onDeleteSettlement?: (id: string) => Promise<void>;
+  onDeleteSettlement?: (id: string, removeTransfer?: boolean) => Promise<void>;
   onSetSettleMode?: (mode: HouseholdSettleMode) => Promise<void>;
   /** Server totals in the household's currency (null on older servers). */
   loadBalances?: (householdId: string) => Promise<HouseholdBalances | null>;
@@ -118,7 +119,13 @@ export function SharedExpensesPanel({
   const categoryName = (id: string | null) =>
     categories.find((c) => c.id === id)?.name ?? "";
 
-  const homeAccounts = accounts.filter((a) => a.household_id === household.id);
+  // Pay back from an account the household owns, or one of yours you shared:
+  // another member's shared card is theirs to move money from.
+  const homeAccounts = accounts.filter(
+    (a) =>
+      a.household_id === household.id &&
+      (a.household_owned || a.user_id === userId),
+  );
   const myAccounts = accounts.filter(
     (a) => !a.household_owned && (!a.user_id || a.user_id === userId),
   );
@@ -184,6 +191,30 @@ export function SharedExpensesPanel({
     } finally {
       setWorking(false);
     }
+  }
+
+  // Undo keeps the transfer unless they choose to remove it: the money may
+  // really have moved between the accounts.
+  async function undoSettlement(s: HouseholdSettlement) {
+    if (!onDeleteSettlement) return;
+    const ok = await confirmDialog({
+      title: uiText("Undo this settle-up?"),
+      message: uiText("Balances go back to how they were before it."),
+      confirmLabel: uiText("Undo"),
+    });
+    if (!ok) return;
+    const removeTransfer = s.transaction_id
+      ? await confirmDialog({
+          title: uiText("Remove the transfer too?"),
+          message: uiText(
+            "This settle-up also recorded a transfer between accounts. Keep it if the money really moved.",
+          ),
+          confirmLabel: uiText("Remove transfer"),
+          cancelLabel: uiText("Keep transfer"),
+          tone: "danger",
+        })
+      : false;
+    await onDeleteSettlement(s.id, removeTransfer);
   }
 
   const myBalances = balances.filter((b) => b.userId === userId);
@@ -508,7 +539,7 @@ export function SharedExpensesPanel({
                     type="button"
                     className="text-button"
                     disabled={busy}
-                    onClick={() => void onDeleteSettlement(s.id)}
+                    onClick={() => void undoSettlement(s)}
                   >
                     {uiText("Undo")}
                   </button>

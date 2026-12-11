@@ -1454,6 +1454,13 @@ export const ARABIC_UI: Record<string, string> = {
   "Just me": "لي فقط",
   "A former member": "عضو سابق",
   "All settled up.": "تمت التسوية بالكامل.",
+  "Undo this settle-up?": "التراجع عن هذه التسوية؟",
+  "Balances go back to how they were before it.": "تعود الأرصدة إلى ما كانت عليه قبلها.",
+  "Remove the transfer too?": "حذف التحويل أيضاً؟",
+  "This settle-up also recorded a transfer between accounts. Keep it if the money really moved.":
+    "سجلت هذه التسوية أيضاً تحويلاً بين الحسابات. أبقِه إذا انتقل المال فعلاً.",
+  "Remove transfer": "احذف التحويل",
+  "Keep transfer": "أبقِ التحويل",
   "You're owed": "لك مبلغ",
   "You owe": "عليك",
   "is owed": "له مبلغ",

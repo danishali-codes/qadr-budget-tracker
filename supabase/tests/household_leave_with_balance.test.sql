@@ -67,13 +67,13 @@ select pg_temp.expect((select count(*) = 2 from public.qadr_household_departures
 
 -- The former member can still be settled with, but only while something is open.
 select public.qadr_household_settle('10000000-0000-0000-0000-000000000001', 300,
-  from_user => '00000000-0000-0000-0000-00000000000c', to_user => '00000000-0000-0000-0000-00000000000a');
+  from_user => '00000000-0000-0000-0000-00000000000c', to_user => '00000000-0000-0000-0000-00000000000a', note => 'Paid in cash');
 select pg_temp.expect(coalesce((select (p->>'total')::int
                          from jsonb_array_elements(public.qadr_household_balances('10000000-0000-0000-0000-000000000001')->'people') p
                         where p->>'user_id' = '00000000-0000-0000-0000-00000000000c'), 0) = 0,
   'a settle-up with a former member clears their balance');
 select pg_temp.fails($$select public.qadr_household_settle('10000000-0000-0000-0000-000000000001', 100,
-  from_user => '00000000-0000-0000-0000-00000000000c', to_user => '00000000-0000-0000-0000-00000000000a')$$,
+  from_user => '00000000-0000-0000-0000-00000000000c', to_user => '00000000-0000-0000-0000-00000000000a', note => 'Paid in cash')$$,
   'nothing more can be settled with someone who left and owes nothing');
 
 -- C sees their own departure record, not the household's other ones.

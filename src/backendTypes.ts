@@ -8,6 +8,7 @@ import {
   type Category,
   type ConfirmForeignMode,
   type HouseholdDeparture,
+  type HouseholdDeleteRequest,
   type DigestDay,
   type EncryptedSmsClusterRecord,
   type GoalContribution,
@@ -464,6 +465,15 @@ export interface QadrBackend {
     keepBalance?: boolean,
   ): Promise<void>;
   removeHouseholdMember(memberId: string, keepBalance?: boolean): Promise<void>;
+  /** Delete a household others are still in: takes its name, and every
+   * owner's agreement when there are several. Not every server supports it. */
+  deleteHousehold?(
+    householdId: string,
+    confirmName: string,
+  ): Promise<{ deleted: boolean; waitingFor: string[] }>;
+  /** Owners who asked to delete a household and are waiting for the others. */
+  loadHouseholdDeleteRequests?(): Promise<HouseholdDeleteRequest[]>;
+  cancelHouseholdDelete?(householdId: string): Promise<void>;
   /** Change a member's role (owners only). Not every server supports it. */
   setHouseholdMemberRole?(
     memberId: string,

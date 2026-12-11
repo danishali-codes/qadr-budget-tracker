@@ -109,7 +109,23 @@ export function HouseholdPage({
           }
           onDeleteHousehold={
             !demo && backend
-              ? (householdId) => backend!.remove("households", householdId)
+              ? async (householdId, confirmName) => {
+                  if (backend!.deleteHousehold) {
+                    return backend!.deleteHousehold(householdId, confirmName);
+                  }
+                  await backend!.remove("households", householdId);
+                  return { deleted: true, waitingFor: [] };
+                }
+              : undefined
+          }
+          onLoadDeleteRequests={
+            !demo && backend?.loadHouseholdDeleteRequests
+              ? () => backend!.loadHouseholdDeleteRequests!()
+              : undefined
+          }
+          onCancelDelete={
+            !demo && backend?.cancelHouseholdDelete
+              ? (householdId) => backend!.cancelHouseholdDelete!(householdId)
               : undefined
           }
           onSetMemberRole={

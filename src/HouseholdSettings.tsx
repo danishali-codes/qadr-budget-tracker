@@ -5,6 +5,8 @@ import { OwnedHouseholdCategories, type OwnedCategoryBackend } from "./OwnedHous
 import { SharedExpensesPanel } from "./SharedExpensesPanel";
 import type { HouseholdBalances } from "./sharedExpenses";
 import { confirmDialog } from "./dialogStore";
+import { downloadBlob } from "./export";
+import { householdToCsv } from "./householdExport";
 import {
   Check,
   Copy,
@@ -22,6 +24,7 @@ import {
   type Category,
   type Household,
   type HouseholdDeparture,
+  type HouseholdDeleteRequest,
   type HouseholdExpense,
   type HouseholdMember,
   type HouseholdRole,
@@ -61,6 +64,8 @@ export function HouseholdSettings({
   onJoinHousehold,
   onLeaveHousehold,
   onDeleteHousehold,
+  onLoadDeleteRequests,
+  onCancelDelete,
   onSetMemberRole,
   onRemoveMember,
   onToggleAccountShare,
@@ -114,7 +119,12 @@ export function HouseholdSettings({
     successorMemberId?: string,
     keepBalance?: boolean,
   ) => Promise<void>;
-  onDeleteHousehold?: (householdId: string) => Promise<void>;
+  onDeleteHousehold?: (
+    householdId: string,
+    confirmName: string,
+  ) => Promise<{ deleted: boolean; waitingFor: string[] }>;
+  onLoadDeleteRequests?: () => Promise<HouseholdDeleteRequest[]>;
+  onCancelDelete?: (householdId: string) => Promise<void>;
   onSetMemberRole?: (
     memberId: string,
     role: HouseholdRole,
@@ -173,6 +183,20 @@ export function HouseholdSettings({
   const [leavingId, setLeavingId] = useState<string | null>(null);
   const [successorId, setSuccessorId] = useState("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [deleteName, setDeleteName] = useState("");
+  const [deleteRequests, setDeleteRequests] = useState<HouseholdDeleteRequest[]>([]);
+  const refreshDeleteRequests = useCallback(async () => {
+    if (demo || !onLoadDeleteRequests) return;
+    try {
+      setDeleteRequests(await onLoadDeleteRequests());
+    } catch {
+      setDeleteRequests([]);
+    }
+  }, [demo, onLoadDeleteRequests]);
+  useEffect(() => {
+    void refreshDeleteRequests();
+  }, [refreshDeleteRequests]);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
 
@@ -208,11 +232,15 @@ export function HouseholdSettings({
     settlements: HouseholdSettlement[];
     departures?: HouseholdDeparture[];
   } | null>(null);
+  // True once shared expenses have loaded (or don't apply), so a copy made
+  // before then can't leave them out.
+  const [sharedReady, setSharedReady] = useState(demo || !onLoadSharedExpenses);
   const refreshShared = useCallback(async () => {
     if (demo || !onLoadSharedExpenses) return;
     try {
       const res = await onLoadSharedExpenses();
       setShared(res.supported ? res : null);
+      setSharedReady(true);
     } catch (e) {
       setError(errorMessage(e));
     }
@@ -514,20 +542,37 @@ export function HouseholdSettings({
     }
   }
 
-  async function handleDeleteHousehold(household: Household) {
+  function handleDeleteHousehold(household: Household) {
     setError("");
     setStatus("");
-    const ok = await confirmDialog({
-      title: uiText("Delete household?"),
-      message: uiText(
-        "This removes the household for every member. Shared accounts and budgets go back to the people who shared them.",
-      ),
-      confirmLabel: uiText("Delete household"),
-      tone: "danger",
+    setDeleteName("");
+    setDeletingId(household.id);
+  }
+
+  // A copy of the household's members, shared expenses and settle-ups.
+  function exportHousehold(household: Household) {
+    const csv = householdToCsv({
+      household,
+      members,
+      expenses: shared?.expenses ?? [],
+      settlements: shared?.settlements ?? [],
+      label: (uid) => {
+        const m = members.find(
+          (x) => x.household_id === household.id && x.user_id === uid,
+        );
+        return m ? memberLabel(m) : uiText("A former member");
+      },
     });
-    if (!ok) return;
+    const safeName = household.name.replace(/[^\p{L}\p{N}]+/gu, "-") || "household";
+    downloadBlob(csv, `${safeName}-household.csv`, "text/csv;charset=utf-8");
+  }
+
+  async function finishDeleteHousehold(household: Household) {
+    setError("");
+    setStatus("");
     try {
       setWorking(true);
+      let deleted = true;
       if (demo) {
         demoStore.households = demoStore.households.filter(
           (h) => h.id !== household.id,
@@ -537,16 +582,45 @@ export function HouseholdSettings({
         );
         await demoReleaseAccounts(household.id);
       } else if (onDeleteHousehold) {
-        await onDeleteHousehold(household.id);
+        const res = await onDeleteHousehold(household.id, deleteName);
+        deleted = res.deleted;
+        if (!deleted) {
+          const names = res.waitingFor.map((uid) => {
+            const m = members.find(
+              (x) => x.household_id === household.id && x.user_id === uid,
+            );
+            return m ? memberLabel(m) : uiText("another owner");
+          });
+          setStatus(
+            `${uiText("Your request is saved. The household is deleted once every owner agrees. Waiting for")}: ${names.join(", ")}.`,
+          );
+        }
       }
-      setHouseholds((prev) => prev.filter((h) => h.id !== household.id));
-      setMembers((prev) => prev.filter((m) => m.household_id !== household.id));
-      await onReloadLedger?.();
-      setStatus(`${uiText("Deleted household")} "${household.name}".`);
+      setDeletingId(null);
+      setDeleteName("");
+      if (deleted) {
+        setHouseholds((prev) => prev.filter((h) => h.id !== household.id));
+        setMembers((prev) => prev.filter((m) => m.household_id !== household.id));
+        await onReloadLedger?.();
+        setStatus(`${uiText("Deleted household")} "${household.name}".`);
+      }
+      await refreshDeleteRequests();
     } catch (err) {
       setError(errorMessage(err));
     } finally {
       setWorking(false);
+    }
+  }
+
+  async function cancelDeleteRequest(household: Household) {
+    if (!onCancelDelete) return;
+    setError("");
+    try {
+      await onCancelDelete(household.id);
+      await refreshDeleteRequests();
+      setStatus(uiText("Your request to delete the household is cancelled."));
+    } catch (err) {
+      setError(errorMessage(err));
     }
   }
 
@@ -819,6 +893,114 @@ export function HouseholdSettings({
                   </div>
                 )}
               </div>
+
+              {show("members") &&
+                deleteRequests.some((r) => r.household_id === hh.id) && (
+                  <div className="household-leave-panel" role="status">
+                    <p className="muted small">
+                      {deleteRequests
+                        .filter((r) => r.household_id === hh.id)
+                        .map((r) => {
+                          const m = hhMembers.find((x) => x.user_id === r.user_id);
+                          return r.user_id === effectiveUserId
+                            ? uiText("You")
+                            : m
+                              ? memberLabel(m)
+                              : uiText("An owner");
+                        })
+                        .join(", ")}{" "}
+                      {uiText(
+                        "asked to delete this household. It is deleted once every owner agrees, within 7 days.",
+                      )}
+                    </p>
+                    {onCancelDelete &&
+                      deleteRequests.some(
+                        (r) =>
+                          r.household_id === hh.id && r.user_id === effectiveUserId,
+                      ) && (
+                        <div className="household-card-actions">
+                          <button
+                            type="button"
+                            className="secondary"
+                            disabled={disabled}
+                            onClick={() => void cancelDeleteRequest(hh)}
+                          >
+                            {uiText("Cancel my request")}
+                          </button>
+                        </div>
+                      )}
+                  </div>
+                )}
+
+              {show("members") && deletingId === hh.id && (
+                <div
+                  className="household-leave-panel"
+                  role="group"
+                  aria-label={uiText("Delete household")}
+                >
+                  <p>
+                    <strong>{uiText("Delete this household for everyone?")}</strong>
+                  </p>
+                  <p className="muted small">
+                    {uiText(
+                      "Every member loses it. Shared accounts and budgets go back to the people who shared them. This can't be undone.",
+                    )}
+                  </p>
+                  {activeMembers.filter(
+                    (m) => m.role === "owner" && m.user_id !== effectiveUserId,
+                  ).length > 0 && (
+                    <p className="muted small">
+                      {uiText(
+                        "This household has other owners. It is deleted only once every owner asks.",
+                      )}
+                    </p>
+                  )}
+                  <div className="household-card-actions">
+                    <button
+                      type="button"
+                      className="secondary"
+                      disabled={disabled || !sharedReady}
+                      onClick={() => exportHousehold(hh)}
+                    >
+                      {uiText("Download a copy first (CSV)")}
+                    </button>
+                  </div>
+                  <label>
+                    {uiText("Type the household's name to confirm")}
+                    <input
+                      value={deleteName}
+                      disabled={disabled}
+                      autoComplete="off"
+                      onChange={(e) => setDeleteName(e.target.value)}
+                    />
+                  </label>
+                  <div className="household-card-actions">
+                    <button
+                      type="button"
+                      className="primary danger"
+                      disabled={
+                        disabled ||
+                        deleteName.trim().toLowerCase() !==
+                          hh.name.trim().toLowerCase()
+                      }
+                      onClick={() => void finishDeleteHousehold(hh)}
+                    >
+                      {uiText("Delete household")}
+                    </button>
+                    <button
+                      type="button"
+                      className="secondary"
+                      disabled={working}
+                      onClick={() => {
+                        setDeletingId(null);
+                        setDeleteName("");
+                      }}
+                    >
+                      {uiText("Cancel")}
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {show("members") && leavingId === hh.id && (
                 <div

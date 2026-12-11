@@ -20,6 +20,7 @@ import {
   type GoalContribution,
   type Household,
   type HouseholdDeparture,
+  type HouseholdDeleteRequest,
   type HouseholdExpense,
   type HouseholdMember,
   type HouseholdRole,
@@ -2414,6 +2415,45 @@ export class SupabaseBackend implements QadrBackend {
     if (member) {
       await this.remove("household_members", member.id);
     }
+  }
+
+  async deleteHousehold(
+    householdId: string,
+    confirmName: string,
+  ): Promise<{ deleted: boolean; waitingFor: string[] }> {
+    if (!this.session) throw new Error("Please sign in.");
+    try {
+      const res = await this.rpc<{ deleted?: boolean; waiting_for?: string[] }>(
+        "qadr_household_delete",
+        { household_id: householdId, confirm_name: confirmName },
+      );
+      return {
+        deleted: res?.deleted === true,
+        waitingFor: Array.isArray(res?.waiting_for) ? res.waiting_for : [],
+      };
+    } catch (e) {
+      if (!(e instanceof MissingCollectionError)) throw e;
+    }
+    // Older server: a plain delete, as before.
+    await this.remove("households", householdId);
+    return { deleted: true, waitingFor: [] };
+  }
+
+  async loadHouseholdDeleteRequests(): Promise<HouseholdDeleteRequest[]> {
+    if (!this.session) return [];
+    const { data, error, status } = await this.client
+      .from("qadr_household_delete_requests")
+      .select("household_id, user_id, created");
+    if (error) {
+      const err = this.toError(error, status);
+      if (err instanceof MissingCollectionError) return [];
+      throw err;
+    }
+    return (data ?? []) as HouseholdDeleteRequest[];
+  }
+
+  async cancelHouseholdDelete(householdId: string): Promise<void> {
+    await this.rpc("qadr_household_cancel_delete", { household_id: householdId });
   }
 
   async removeHouseholdMember(

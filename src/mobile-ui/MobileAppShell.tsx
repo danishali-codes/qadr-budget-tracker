@@ -30,6 +30,8 @@ import { MobileTransactions } from "./MobileTransactions";
 import { MobileTxDetailSheet } from "./MobileTxRow";
 import { ProfilePage } from "../ProfilePage";
 import type { UserProfile } from "../userProfile";
+import type { AttributedPersonalExpenseSave } from "../EditorModal";
+import type { OwnedHouseholdData } from "../householdWorkspaces";
 import type { ChapterId, OnboardingState } from "../onboarding/onboardingState";
 
 const SECONDARY_PAGES = new Set([
@@ -122,6 +124,8 @@ export function MobileAppShell({
   onRestartWalkthrough,
   onStartChapter,
   onOpenHelpArticle,
+  ownedByHome,
+  onSaveAttributedExpense,
 }: {
   page: string;
   /** Full authorized ledger for editors and global tools. */
@@ -214,6 +218,9 @@ export function MobileAppShell({
   onRestartWalkthrough?: () => void;
   onStartChapter?: (chapterId: ChapterId) => void;
   onOpenHelpArticle?: (articleId: string) => void;
+  /** Household-owned categories by household, for filing quick adds under them. */
+  ownedByHome?: Record<string, OwnedHouseholdData>;
+  onSaveAttributedExpense?: (input: AttributedPersonalExpenseSave) => Promise<void>;
 }) {
   useEffect(() => {
     document.body.classList.add("is-apk-mode");
@@ -504,6 +511,11 @@ export function MobileAppShell({
           onSave={onSaveTransaction}
           onAddAccount={onAddAccount}
           onOpenFullEditor={onOpenFullTxEditor}
+          scope={scope}
+          userId={demo ? undefined : session?.user.id}
+          households={scopeHouseholds}
+          ownedByHome={ownedByHome}
+          onSaveAttributedExpense={onSaveAttributedExpense}
         />
       )}
     </div>

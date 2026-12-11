@@ -26,6 +26,7 @@ import {
   type TransactionRule,
   type UserSettings,
 } from "./domain.ts";
+import type { HouseholdBalances } from "./sharedExpenses.ts";
 import {
   DEFAULT_CURRENCY,
   isValidFxSource,
@@ -521,6 +522,8 @@ export interface QadrBackend {
     settlements: HouseholdSettlement[];
     supported: boolean;
   }>;
+  /** Who owes whom, worked out by the server in the household currency. */
+  loadHouseholdBalances?(householdId: string): Promise<HouseholdBalances | null>;
   settleHousehold?(input: SettleHouseholdInput): Promise<HouseholdSettlement>;
   deleteHouseholdSettlement?(id: string): Promise<void>;
   /** Change a household's settle mode (owners). */

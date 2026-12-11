@@ -69,8 +69,10 @@ import {
 } from "./backendTypes.ts";
 import {
   attachShares,
+  normalizeHouseholdBalances,
   normalizeHouseholdExpense,
   normalizeHouseholdSettlement,
+  type HouseholdBalances,
   type HouseholdExpenseShareRow,
 } from "./sharedExpenses.ts";
 import {
@@ -2497,6 +2499,21 @@ export class SupabaseBackend implements QadrBackend {
       if (e instanceof MissingCollectionError) {
         return { expenses: [], settlements: [], supported: false };
       }
+      throw e;
+    }
+  }
+
+  async loadHouseholdBalances(
+    householdId: string,
+  ): Promise<HouseholdBalances | null> {
+    try {
+      const raw = await this.rpc<unknown>("qadr_household_balances", {
+        p_household_id: householdId,
+      });
+      return normalizeHouseholdBalances(raw);
+    } catch (e) {
+      // Older server: the app shows its own per-currency balances.
+      if (e instanceof MissingCollectionError) return null;
       throw e;
     }
   }

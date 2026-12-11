@@ -1,4 +1,8 @@
-import type { HouseholdExpense, HouseholdSettlement } from "./domain.ts";
+import type {
+  HouseholdExpense,
+  HouseholdExpenseShare,
+  HouseholdSettlement,
+} from "./domain.ts";
 
 const text = (v: unknown) => (typeof v === "string" ? v : "");
 const textOrNull = (v: unknown) => (typeof v === "string" && v ? v : null);
@@ -43,6 +47,36 @@ export function normalizeHouseholdSettlement(
     transaction_id: textOrNull(raw.transaction_id),
     note: text(raw.note),
   };
+}
+
+/** A row of qadr_household_expense_shares. */
+export interface HouseholdExpenseShareRow {
+  expense_id: string;
+  user_id: string | null;
+  amount: number;
+}
+
+/**
+ * Puts each expense's saved parts on it. Expenses without rows keep no
+ * `shares`, so the split falls back to today's members for them.
+ */
+export function attachShares(
+  expenses: readonly HouseholdExpense[],
+  rows: readonly HouseholdExpenseShareRow[],
+): HouseholdExpense[] {
+  const byExpense = new Map<string, HouseholdExpenseShare[]>();
+  for (const r of rows) {
+    const amount = int(r.amount);
+    if (amount <= 0) continue;
+    const id = String(r.expense_id);
+    const list = byExpense.get(id) ?? [];
+    list.push({ user_id: textOrNull(r.user_id), amount });
+    byExpense.set(id, list);
+  }
+  return expenses.map((e) => {
+    const shares = byExpense.get(e.id);
+    return shares ? { ...e, shares } : e;
+  });
 }
 
 /** Part of what the household owes a member, by the account that paid. */
@@ -170,9 +204,15 @@ export interface Debt {
 }
 
 /**
- * Split mode: every shared expense is split between the active members by
- * their weights (equal when none are set); settle-ups move money between
+ * Split mode: each shared expense is split between the people it was split
+ * between when it was shared (its `shares`); settle-ups move money between
  * two members. Returns the fewest payments that clear the balances.
+ *
+ * Former members stay in the balances once any expense carries its parts,
+ * so leaving doesn't wipe out what someone owes or is owed. Expenses without
+ * parts (a server without per-expense shares) fall back to the old rule:
+ * split between `memberIds` by `weights` (equal when none are set), and only
+ * members count.
  */
 export function splitDebts(
   householdId: string,
@@ -181,7 +221,11 @@ export function splitDebts(
   settlements: readonly HouseholdSettlement[],
   weights: Record<string, number> = {},
 ): Debt[] {
-  if (!memberIds.length) return [];
+  const mine = expenses.filter(
+    (e) => e.household_id === householdId && e.status === "open" && !!e.paid_by,
+  );
+  const snapshots = mine.some((e) => !!e.shares?.length);
+  if (!memberIds.length && !snapshots) return [];
   const custom = memberIds.some((id) => Number(weights[id]) > 0);
   const w = (id: string) => {
     if (!custom) return 1;
@@ -190,18 +234,22 @@ export function splitDebts(
   };
   const total = memberIds.reduce((sum, id) => sum + w(id), 0);
   const nets = new Map<string, Map<string, number>>();
-  const add = (currency: string, user: string, delta: number) => {
+  const add = (currency: string, user: string | null, delta: number) => {
+    if (!user) return;
     let m = nets.get(currency);
     if (!m) {
       m = new Map(memberIds.map((id) => [id, 0]));
       nets.set(currency, m);
     }
-    if (m.has(user)) m.set(user, (m.get(user) ?? 0) + delta);
+    if (snapshots || m.has(user)) m.set(user, (m.get(user) ?? 0) + delta);
   };
-  for (const e of expenses) {
-    if (e.household_id !== householdId || e.status !== "open" || !e.paid_by)
+  for (const e of mine) {
+    if (e.shares?.length) {
+      add(e.currency, e.paid_by, e.amount);
+      for (const part of e.shares) add(e.currency, part.user_id, -part.amount);
       continue;
-    if (!memberIds.includes(e.paid_by)) continue;
+    }
+    if (!memberIds.includes(e.paid_by!) || !total) continue;
     add(e.currency, e.paid_by, e.amount);
     for (const id of memberIds)
       add(e.currency, id, (-e.amount * w(id)) / total);

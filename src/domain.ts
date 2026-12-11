@@ -219,6 +219,17 @@ export interface HouseholdExpense {
   paid_from_account_id: string | null;
   paid_from_label: string | null;
   status: "open" | "void";
+  /**
+   * Who carries which part, fixed when the expense was shared. Missing on a
+   * server without per-expense shares (the app then splits by today's members).
+   */
+  shares?: HouseholdExpenseShare[];
+}
+/** One person's part of a shared expense, in minor units of its currency. */
+export interface HouseholdExpenseShare {
+  /** null: the person's login was deleted. */
+  user_id: string | null;
+  amount: number;
 }
 export interface HouseholdSettlement {
   id: string;

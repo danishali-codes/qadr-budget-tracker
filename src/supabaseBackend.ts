@@ -68,8 +68,10 @@ import {
   type TotpEnrollment,
 } from "./backendTypes.ts";
 import {
+  attachShares,
   normalizeHouseholdExpense,
   normalizeHouseholdSettlement,
+  type HouseholdExpenseShareRow,
 } from "./sharedExpenses.ts";
 import {
   isValidAvatarUrl,
@@ -2475,12 +2477,19 @@ export class SupabaseBackend implements QadrBackend {
   }> {
     if (!this.session) throw new Error("Please sign in.");
     try {
-      const [expenses, settlements] = await Promise.all([
+      const [expenses, settlements, shares] = await Promise.all([
         this.sharedRows<HouseholdExpense>("qadr_household_expenses"),
         this.sharedRows<HouseholdSettlement>("qadr_household_settlements"),
+        // Older servers have no per-expense parts: split by today's members.
+        this.sharedRows<HouseholdExpenseShareRow>(
+          "qadr_household_expense_shares",
+        ).catch((e) => {
+          if (e instanceof MissingCollectionError) return [];
+          throw e;
+        }),
       ]);
       return {
-        expenses: expenses.map(normalizeHouseholdExpense),
+        expenses: attachShares(expenses.map(normalizeHouseholdExpense), shares),
         settlements: settlements.map(normalizeHouseholdSettlement),
         supported: true,
       };

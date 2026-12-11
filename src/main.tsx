@@ -810,8 +810,12 @@ function App() {
       sideTotal: 3,
       coreDone: false,
     };
+    // Reads still in flight after a failure must not bring the line back.
+    let finished = false;
     const showProgress = () => {
-      if (belongsToOwner()) setLoadProgress(combineLoadProgress(progressParts));
+      if (!finished && belongsToOwner()) {
+        setLoadProgress(combineLoadProgress(progressParts));
+      }
     };
     const sidePart = <T,>(promise: Promise<T>): Promise<T> => {
       void promise.then(
@@ -1026,6 +1030,7 @@ function App() {
         setWorkspaceLoadFailure({ owner: session.user.id, message });
       }
     } finally {
+      finished = true;
       if (belongsToOwner()) {
         setLoading(false);
         setLoadProgress(null);

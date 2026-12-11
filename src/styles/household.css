@@ -273,6 +273,18 @@ label.household-share-item > span {
   gap: 2px;
 }
 
+.household-share-row {
+  display: grid;
+  grid-template-columns: auto 1fr minmax(6rem, 8rem);
+  align-items: center;
+  gap: var(--sl-space-2, 8px);
+}
+
+.household-share-row input[inputmode="decimal"] {
+  inline-size: 100%;
+  text-align: end;
+}
+
 .household-member-info {
   flex-wrap: wrap;
 }
@@ -467,6 +479,28 @@ button.account-breakdown-cell:focus-visible {
   }
 }
 
+
+/* Household activity feed (under shared expenses). */
+.household-activity {
+  display: grid;
+  gap: var(--sl-space-2, 8px);
+  margin-block-start: var(--sl-space-3, 12px);
+}
+.household-activity-list {
+  display: grid;
+  gap: var(--sl-space-1, 4px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.household-activity-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--sl-space-2, 8px);
+  padding-block: var(--sl-space-1, 4px);
+  border-block-end: 1px solid var(--line);
+}
 
 /* Demo: the offer to load a made-up household. */
 .household-demo-sample {

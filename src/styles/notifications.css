@@ -25,6 +25,11 @@
   font-weight: 500;
 }
 
+.notifications-icon {
+  vertical-align: -2px;
+  margin-inline-end: var(--sl-space-2);
+}
+
 .notifications-events {
   display: grid;
   gap: 8px;

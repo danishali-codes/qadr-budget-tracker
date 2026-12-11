@@ -99,6 +99,7 @@ Shared expenses (read-only for the client; written by triggers and `qadr_househo
 | `qadr_household_expense_shares` | `id`, `expense_id`, `household_id`, `user_id` (null: deleted login), `amount`; one row per person per shared expense, written by the server when the expense is shared (members at that moment, weighted by `split`) and rescaled when its amount changes; read-only to clients |
 | `qadr_household_settlements` | `id`, `household_id`, `created_by`, `from_user` (null: the household paid), `to_user`, `for_account_id?`, `amount`, `currency`, `date`, `transaction_id?`, `note`; the creator can delete it |
 | `qadr_household_departures` | `id`, `household_id`, `user_id`, `member_email`, `role`, `reason` (`left`/`removed`), `currency`, `total`, `by_currency`, `missing`, `left_at`; written by leave/remove with the position at that moment; members and the person who left can read it |
+| `qadr_household_delete_requests` | `household_id`, `user_id`, `created`; owners' asks to delete the household, read-only to members |
 
 `qadr_households` also has `currency`, `settle_mode` (`reimburse`/`split`) and `split` (weights by user id).
 
@@ -110,6 +111,8 @@ Shared expenses (read-only for the client; written by triggers and `qadr_househo
 | `qadr_household_set_role` | `member_id`, `role` | household member (owners only; refuses to leave no owner) |
 | `qadr_household_leave` | `household_id`, `successor_member_id?`, `keep_balance?` | `{ deleted }` (last owner must name a successor while others remain; refuses while you owe or are owed money unless `keep_balance`) |
 | `qadr_household_remove_member` | `member_id`, `keep_balance?` | nothing (owners only; also revokes pending invites; refuses while the member has an open balance unless `keep_balance`) |
+| `qadr_household_delete` | `household_id`, `confirm_name` | `{ deleted, waiting_for? }` (owners; the household's name typed out; with several owners every owner must ask within 7 days; a plain delete is refused while others are members) |
+| `qadr_household_cancel_delete` | `household_id` | nothing (withdraws your own ask) |
 | `qadr_household_join` | `code` | `{ household, member }` |
 | `qadr_share_account` | `account_id`, `household_id` | account (not for household-owned accounts) |
 | `qadr_account_give_to_household` | `account_id` | account (`household_owned: true`; only the person who shared it) |

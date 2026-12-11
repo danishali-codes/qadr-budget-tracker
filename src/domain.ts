@@ -243,6 +243,12 @@ export interface HouseholdDeparture {
   by_currency: Record<string, number>;
   left_at: string;
 }
+/** An owner's ask to delete a household (it goes once every owner asks). */
+export interface HouseholdDeleteRequest {
+  household_id: string;
+  user_id: string;
+  created: string;
+}
 export interface HouseholdSettlement {
   id: string;
   household_id: string;

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { SettleHouseholdInput } from "./backendTypes";
 import { OwnedHouseholdCategories, type OwnedCategoryBackend } from "./OwnedHouseholdCategories";
 import { SharedExpensesPanel } from "./SharedExpensesPanel";
+import type { HouseholdBalances } from "./sharedExpenses";
 import { confirmDialog } from "./dialogStore";
 import {
   Check,
@@ -71,6 +72,7 @@ export function HouseholdSettings({
   onSettle,
   onDeleteSettlement,
   onSetSettleMode,
+  onLoadBalances,
   section,
   onOpenBudgets,
 }: {
@@ -140,6 +142,8 @@ export function HouseholdSettings({
     householdId: string,
     mode: HouseholdSettleMode,
   ) => Promise<Household>;
+  /** Balances worked out on the server, in the household's currency. */
+  onLoadBalances?: (householdId: string) => Promise<HouseholdBalances | null>;
 }) {
   const effectiveUserId = demo ? "demo-user" : (userId ?? "");
   const effectiveEmail = demo ? "demo@qadr.local" : (userEmail ?? "");
@@ -919,6 +923,7 @@ export function HouseholdSettings({
                   categories={categories}
                   expenses={shared.expenses}
                   settlements={shared.settlements}
+                  loadBalances={onLoadBalances}
                   canEdit={canShare}
                   isOwner={isOwner}
                   disabled={disabled}

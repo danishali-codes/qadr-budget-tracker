@@ -184,6 +184,11 @@ export function HouseholdPage({
               ? () => backend!.loadSharedExpenses!()
               : undefined
           }
+          onLoadBalances={
+            !demo && backend?.loadHouseholdBalances
+              ? (id) => backend!.loadHouseholdBalances!(id)
+              : undefined
+          }
           onSettle={
             !demo && backend?.settleHousehold
               ? async (input) => {

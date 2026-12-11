@@ -114,6 +114,7 @@ Shared expenses (read-only for the client; written by triggers and `qadr_househo
 | `qadr_account_give_to_household` | `account_id` | account (`household_owned: true`; only the person who shared it) |
 | `qadr_account_return_to_member` | `account_id`, `member_id` | account (household owners only) |
 | `qadr_household_settle` | `household_id`, `amount`, `to_user?`, `from_user?`, `for_account_id?`, `from_account_id?`, `to_account_id?`, `settle_date?`, `note?`, `currency?` | settlement (owners and editors; with both accounts it also records the transfer) |
+| `qadr_household_balances` | `p_household_id` | jsonb `{household_id, currency, mode, people:[{user_id, active, total, missing[], by_currency{}}], debts:[{from,to,amount,currency}]}`; totals in the household currency using the latest stored rate on or before today (members only) |
 | `qadr_share_budget` | `budget_id`, `household_id` | budget |
 | `qadr_contribute_goal` | `goal_id`, `payload` | `{ goal, contribution, transaction }` |
 | `qadr_remove_goal_contribution` | `contribution_id` | goal |

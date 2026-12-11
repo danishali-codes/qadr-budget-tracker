@@ -1454,6 +1454,10 @@ export const ARABIC_UI: Record<string, string> = {
   "Just me": "لي فقط",
   "A former member": "عضو سابق",
   "All settled up.": "تمت التسوية بالكامل.",
+  "In": "بعملة",
+  "No exchange rate yet for": "لا يوجد سعر صرف بعد لـ",
+  "Those amounts are left out of this total and shown in their own currency above.":
+    "هذه المبالغ غير محسوبة في هذا المجموع وتظهر بعملتها أعلاه.",
   "Always with": "دائماً مع",
   "Choose a member": "اختر عضواً",
   "Enter an amount to settle.": "أدخل مبلغ التسوية.",

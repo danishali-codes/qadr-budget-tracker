@@ -391,6 +391,80 @@ export function shareFields(
   };
 }
 
+/** One person in the server's balance answer (qadr_household_balances). */
+export interface HouseholdBalancePerson {
+  userId: string;
+  /** false: no longer a member, but still owed or owing. */
+  active: boolean;
+  /** In the household currency, minor units. Positive: owed to them. */
+  total: number;
+  /** Currencies with no stored exchange rate, left out of `total`. */
+  missing: string[];
+  /** Per currency, minor units of each. */
+  byCurrency: Record<string, number>;
+}
+
+/** The server's balances for one household, in its currency. */
+export interface HouseholdBalances {
+  householdId: string;
+  currency: string;
+  mode: "reimburse" | "split";
+  people: HouseholdBalancePerson[];
+  /** Split mode: the fewest payments, in `currency`, that settle everyone. */
+  debts: Debt[];
+}
+
+const record = (v: unknown): Record<string, unknown> =>
+  v && typeof v === "object" && !Array.isArray(v)
+    ? (v as Record<string, unknown>)
+    : {};
+const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+
+export function normalizeHouseholdBalances(raw: unknown): HouseholdBalances {
+  const r = record(raw);
+  const currency = text(r.currency) || "AED";
+  return {
+    householdId: text(r.household_id),
+    currency,
+    mode: r.mode === "split" ? "split" : "reimburse",
+    people: list(r.people)
+      .map(record)
+      .filter((p) => text(p.user_id))
+      .map((p) => ({
+        userId: text(p.user_id),
+        active: p.active !== false,
+        total: int(p.total),
+        missing: list(p.missing).map(text).filter(Boolean),
+        byCurrency: Object.fromEntries(
+          Object.entries(record(p.by_currency)).map(([k, v]) => [k, int(v)]),
+        ),
+      })),
+    debts: list(r.debts)
+      .map(record)
+      .filter((d) => text(d.from) && text(d.to) && int(d.amount) > 0)
+      .map((d) => ({
+        from: text(d.from),
+        to: text(d.to),
+        currency: text(d.currency) || currency,
+        amount: int(d.amount),
+      })),
+  };
+}
+
+/**
+ * Whether the converted totals add anything to the per-currency balances:
+ * only when more than one currency is involved or a rate is missing.
+ */
+export function needsConvertedTotal(b: HouseholdBalances | null): boolean {
+  if (!b) return false;
+  const currencies = new Set<string>();
+  for (const p of b.people) {
+    for (const c of Object.keys(p.byCurrency)) currencies.add(c);
+    if (p.missing.length) return true;
+  }
+  return currencies.size > 1 || (currencies.size === 1 && !currencies.has(b.currency));
+}
+
 /** One person's row in the "who shares this expense" editor. */
 export interface ShareChoice {
   userId: string;

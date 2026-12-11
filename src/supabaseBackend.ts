@@ -19,6 +19,7 @@ import {
   type EncryptedSmsClusterRecord,
   type GoalContribution,
   type Household,
+  type HouseholdDeparture,
   type HouseholdExpense,
   type HouseholdMember,
   type HouseholdRole,
@@ -70,8 +71,10 @@ import {
 } from "./backendTypes.ts";
 import {
   attachShares,
+  normalizeHouseholdBalances,
   normalizeHouseholdExpense,
   normalizeHouseholdSettlement,
+  type HouseholdBalances,
   type HouseholdExpenseShareRow,
 } from "./sharedExpenses.ts";
 import {
@@ -2380,12 +2383,15 @@ export class SupabaseBackend implements QadrBackend {
   async leaveHousehold(
     householdId: string,
     successorMemberId?: string,
+    keepBalance?: boolean,
   ): Promise<void> {
     if (!this.session) throw new Error("Please sign in.");
     try {
+      // keep_balance is sent only when set, so servers without it still work.
       await this.rpc("qadr_household_leave", {
         household_id: householdId,
         successor_member_id: successorMemberId ?? null,
+        ...(keepBalance ? { keep_balance: true } : {}),
       });
       return;
     } catch (e) {
@@ -2410,10 +2416,16 @@ export class SupabaseBackend implements QadrBackend {
     }
   }
 
-  async removeHouseholdMember(memberId: string): Promise<void> {
+  async removeHouseholdMember(
+    memberId: string,
+    keepBalance?: boolean,
+  ): Promise<void> {
     if (!this.session) throw new Error("Please sign in.");
     try {
-      await this.rpc("qadr_household_remove_member", { member_id: memberId });
+      await this.rpc("qadr_household_remove_member", {
+        member_id: memberId,
+        ...(keepBalance ? { keep_balance: true } : {}),
+      });
       return;
     } catch (e) {
       if (!(e instanceof MissingCollectionError)) throw e;
@@ -2474,30 +2486,52 @@ export class SupabaseBackend implements QadrBackend {
   async loadSharedExpenses(): Promise<{
     expenses: HouseholdExpense[];
     settlements: HouseholdSettlement[];
+    departures: HouseholdDeparture[];
     supported: boolean;
   }> {
     if (!this.session) throw new Error("Please sign in.");
     try {
-      const [expenses, settlements, shares] = await Promise.all([
+      const optional = <T,>(table: string) =>
+        this.sharedRows<T>(table).catch((e) => {
+          if (e instanceof MissingCollectionError) return [] as T[];
+          throw e;
+        });
+      const [expenses, settlements, shares, departures] = await Promise.all([
         this.sharedRows<HouseholdExpense>("qadr_household_expenses"),
         this.sharedRows<HouseholdSettlement>("qadr_household_settlements"),
         // Older servers have no per-expense parts: split by today's members.
-        this.sharedRows<HouseholdExpenseShareRow>(
-          "qadr_household_expense_shares",
-        ).catch((e) => {
-          if (e instanceof MissingCollectionError) return [];
-          throw e;
-        }),
+        optional<HouseholdExpenseShareRow>("qadr_household_expense_shares"),
+        optional<HouseholdDeparture>("qadr_household_departures"),
       ]);
       return {
         expenses: attachShares(expenses.map(normalizeHouseholdExpense), shares),
         settlements: settlements.map(normalizeHouseholdSettlement),
+        departures: departures.map((d) => ({
+          ...d,
+          total: Number(d.total) || 0,
+          by_currency: d.by_currency ?? {},
+        })),
         supported: true,
       };
     } catch (e) {
       if (e instanceof MissingCollectionError) {
-        return { expenses: [], settlements: [], supported: false };
+        return { expenses: [], settlements: [], departures: [], supported: false };
       }
+      throw e;
+    }
+  }
+
+  async loadHouseholdBalances(
+    householdId: string,
+  ): Promise<HouseholdBalances | null> {
+    try {
+      const raw = await this.rpc<unknown>("qadr_household_balances", {
+        p_household_id: householdId,
+      });
+      return normalizeHouseholdBalances(raw);
+    } catch (e) {
+      // Older server: the app shows its own per-currency balances.
+      if (e instanceof MissingCollectionError) return null;
       throw e;
     }
   }
@@ -2536,7 +2570,34 @@ export class SupabaseBackend implements QadrBackend {
     });
   }
 
-  async deleteHouseholdSettlement(id: string): Promise<void> {
+  async deleteHouseholdSettlement(
+    id: string,
+    removeTransfer = false,
+  ): Promise<void> {
+    try {
+      await this.rpc("qadr_household_delete_settlement", {
+        settlement_id: id,
+        remove_transfer: removeTransfer,
+      });
+      return;
+    } catch (e) {
+      if (!(e instanceof MissingCollectionError)) throw e;
+    }
+    // Older server: deleting the row removes its transfer as well, so it
+    // can't keep the transfer. Refuse rather than remove money records.
+    if (!removeTransfer) {
+      const found = await this.client
+        .from("qadr_household_settlements")
+        .select("transaction_id")
+        .eq("id", id)
+        .maybeSingle();
+      if (found.error) throw this.toError(found.error, found.status);
+      if (found.data?.transaction_id) {
+        throw new Error(
+          "Keeping the transfer needs the latest server update (household settle-up migration).",
+        );
+      }
+    }
     const { error, status } = await this.client
       .from("qadr_household_settlements")
       .delete()

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AccountOptions } from "./AccountOptions";
 import { parseCurrencyMinor, formatCurrencyInput } from "./currency";
 import {
@@ -13,13 +13,16 @@ import {
   type HouseholdSettlement,
 } from "./domain";
 import type { ExpenseSharesInput, SettleHouseholdInput } from "./backendTypes";
+import { confirmDialog } from "./dialogStore";
 import { translateText as uiText } from "./i18n";
 import {
   hasCustomShares,
   openExpenses,
   sharesRequest,
   reimburseBalances,
+  needsConvertedTotal,
   splitDebts,
+  type HouseholdBalances,
   type ReimburseBalance,
 } from "./sharedExpenses";
 
@@ -42,6 +45,7 @@ export function SharedExpensesPanel({
   onSettle,
   onDeleteSettlement,
   onSetSettleMode,
+  loadBalances,
   onSetExpenseShares,
 }: {
   household: Household;
@@ -57,8 +61,10 @@ export function SharedExpensesPanel({
   disabled: boolean;
   memberLabel: (userId: string | null) => string;
   onSettle?: (input: SettleHouseholdInput) => Promise<void>;
-  onDeleteSettlement?: (id: string) => Promise<void>;
+  onDeleteSettlement?: (id: string, removeTransfer?: boolean) => Promise<void>;
   onSetSettleMode?: (mode: HouseholdSettleMode) => Promise<void>;
+  /** Server totals in the household's currency (null on older servers). */
+  loadBalances?: (householdId: string) => Promise<HouseholdBalances | null>;
   /** Choose who shares one expense; null goes back to the usual split. */
   onSetExpenseShares?: (
     expenseId: string,
@@ -85,6 +91,31 @@ export function SharedExpensesPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [household.id, memberIds.join(","), expenses, settlements, household.split],
   );
+  // Totals across currencies come from the server, which converts with the
+  // stored exchange rates. Refetch whenever the expenses or settle-ups change.
+  const [serverBalances, setServerBalances] =
+    useState<HouseholdBalances | null>(null);
+  useEffect(() => {
+    if (!loadBalances) return;
+    let live = true;
+    loadBalances(household.id)
+      .then((b) => {
+        if (live) setServerBalances(b);
+      })
+      .catch(() => {
+        if (live) setServerBalances(null);
+      });
+    return () => {
+      live = false;
+    };
+  }, [loadBalances, household.id, expenses, settlements, household.settle_mode]);
+  const converted =
+    serverBalances && serverBalances.householdId === household.id && needsConvertedTotal(serverBalances)
+      ? serverBalances
+      : null;
+  const missingRates = converted
+    ? [...new Set(converted.people.flatMap((p) => p.missing))].sort()
+    : [];
   const recent = useMemo(
     () => openExpenses(household.id, expenses).slice(0, 8),
     [household.id, expenses],
@@ -96,7 +127,13 @@ export function SharedExpensesPanel({
   const categoryName = (id: string | null) =>
     categories.find((c) => c.id === id)?.name ?? "";
 
-  const homeAccounts = accounts.filter((a) => a.household_id === household.id);
+  // Pay back from an account the household owns, or one of yours you shared:
+  // another member's shared card is theirs to move money from.
+  const homeAccounts = accounts.filter(
+    (a) =>
+      a.household_id === household.id &&
+      (a.household_owned || a.user_id === userId),
+  );
   const myAccounts = accounts.filter(
     (a) => !a.household_owned && (!a.user_id || a.user_id === userId),
   );
@@ -167,6 +204,30 @@ export function SharedExpensesPanel({
     } finally {
       setWorking(false);
     }
+  }
+
+  // Undo keeps the transfer unless they choose to remove it: the money may
+  // really have moved between the accounts.
+  async function undoSettlement(s: HouseholdSettlement) {
+    if (!onDeleteSettlement) return;
+    const ok = await confirmDialog({
+      title: uiText("Undo this settle-up?"),
+      message: uiText("Balances go back to how they were before it."),
+      confirmLabel: uiText("Undo"),
+    });
+    if (!ok) return;
+    const removeTransfer = s.transaction_id
+      ? await confirmDialog({
+          title: uiText("Remove the transfer too?"),
+          message: uiText(
+            "This settle-up also recorded a transfer between accounts. Keep it if the money really moved.",
+          ),
+          confirmLabel: uiText("Remove transfer"),
+          cancelLabel: uiText("Keep transfer"),
+          tone: "danger",
+        })
+      : false;
+    await onDeleteSettlement(s.id, removeTransfer);
   }
 
   function startSharing(e: HouseholdExpense) {
@@ -366,6 +427,53 @@ export function SharedExpensesPanel({
         <p className="muted small">{uiText("All settled up.")}</p>
       )}
 
+
+      {converted && (
+        <div className="household-list">
+          <div className="household-section-label">
+            {uiText("In")} {converted.currency}
+          </div>
+          {converted.mode === "split" ? (
+            converted.debts.length ? (
+              converted.debts.map((d) => (
+                <div className="shared-balance" key={`total|${d.from}|${d.to}`}>
+                  <div className="shared-balance-head">
+                    <strong>
+                      {d.from === userId ? uiText("You") : memberLabel(d.from)}{" "}
+                      {uiText("owe(s)")}{" "}
+                      {d.to === userId ? uiText("you") : memberLabel(d.to)}{" "}
+                      {money(d.amount, d.currency)}
+                    </strong>
+                  </div>
+                </div>
+              ))
+            ) : (
+              <p className="muted small">{uiText("All settled up.")}</p>
+            )
+          ) : (
+            converted.people
+              .filter((p) => p.total !== 0)
+              .map((p) => (
+                <div className="shared-balance" key={`total|${p.userId}`}>
+                  <div className="shared-balance-head">
+                    <strong>
+                      {p.total > 0
+                        ? `${household.name} ${uiText("owes")} ${p.userId === userId ? uiText("you") : memberLabel(p.userId)} ${money(p.total, converted.currency)}`
+                        : `${p.userId === userId ? uiText("you") : memberLabel(p.userId)} ${uiText("was paid back")} ${money(-p.total, converted.currency)} ${uiText("too much")}`}
+                    </strong>
+                  </div>
+                </div>
+              ))
+          )}
+          {missingRates.length > 0 && (
+            <p className="muted small">
+              {uiText("No exchange rate yet for")} {missingRates.join(", ")}.{" "}
+              {uiText("Those amounts are left out of this total and shown in their own currency above.")}
+            </p>
+          )}
+        </div>
+      )}
+
       {settling && (
         <div className="household-leave-panel">
           <label>
@@ -418,7 +526,13 @@ export function SharedExpensesPanel({
                 }
               >
                 <option value="">{uiText("Choose a member")}</option>
-                {memberIds
+                {[
+                  ...new Set([
+                    ...memberIds,
+                    // Former members you still owe can be paid too.
+                    ...debts.filter((d) => d.from === userId).map((d) => d.to),
+                  ]),
+                ]
                   .filter((id) => id !== userId)
                   .map((id) => (
                     <option key={id} value={id}>
@@ -623,7 +737,7 @@ export function SharedExpensesPanel({
                     type="button"
                     className="text-button"
                     disabled={busy}
-                    onClick={() => void onDeleteSettlement(s.id)}
+                    onClick={() => void undoSettlement(s)}
                   >
                     {uiText("Undo")}
                   </button>

@@ -99,8 +99,12 @@ export function HouseholdPage({
           }
           onLeaveHousehold={
             !demo && backend
-              ? (householdId, successorMemberId) =>
-                  backend!.leaveHousehold(householdId, successorMemberId)
+              ? (householdId, successorMemberId, keepBalance) =>
+                  backend!.leaveHousehold(
+                    householdId,
+                    successorMemberId,
+                    keepBalance,
+                  )
               : undefined
           }
           onDeleteHousehold={
@@ -116,7 +120,8 @@ export function HouseholdPage({
           }
           onRemoveMember={
             !demo && backend
-              ? (memberId) => backend!.removeHouseholdMember(memberId)
+              ? (memberId, keepBalance) =>
+                  backend!.removeHouseholdMember(memberId, keepBalance)
               : undefined
           }
           onToggleCategoryShare={async (id, household_id) => {
@@ -184,6 +189,11 @@ export function HouseholdPage({
               ? () => backend!.loadSharedExpenses!()
               : undefined
           }
+          onLoadBalances={
+            !demo && backend?.loadHouseholdBalances
+              ? (id) => backend!.loadHouseholdBalances!(id)
+              : undefined
+          }
           onSettle={
             !demo && backend?.settleHousehold
               ? async (input) => {
@@ -193,7 +203,8 @@ export function HouseholdPage({
           }
           onDeleteSettlement={
             !demo && backend?.deleteHouseholdSettlement
-              ? (id) => backend!.deleteHouseholdSettlement!(id)
+              ? (id, removeTransfer) =>
+                  backend!.deleteHouseholdSettlement!(id, removeTransfer)
               : undefined
           }
           onSetExpenseShares={

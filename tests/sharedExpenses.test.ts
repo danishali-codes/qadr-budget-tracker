@@ -3,6 +3,8 @@ import test from "node:test";
 import type { HouseholdExpense, HouseholdSettlement } from "../src/domain.ts";
 import {
   attachShares,
+  needsConvertedTotal,
+  normalizeHouseholdBalances,
   normalizeHouseholdExpense,
   openExpenses,
   reimburseBalances,
@@ -260,6 +262,43 @@ test("Just me on an always-share category tells the server not to share", () => 
       share_opt_out: false,
     },
   );
+});
+
+test("server balances are read safely and only shown when currencies mix", () => {
+  const b = normalizeHouseholdBalances({
+    household_id: HOME,
+    currency: "AED",
+    mode: "split",
+    people: [
+      { user_id: ME, active: true, total: 3700, missing: [], by_currency: { USD: 1000 } },
+      { user_id: PARTNER, total: -3700, by_currency: { USD: -1000 } },
+      { total: 5 },
+    ],
+    debts: [
+      { from: PARTNER, to: ME, amount: 3700, currency: "AED" },
+      { from: PARTNER, to: ME, amount: 0 },
+    ],
+  });
+  assert.equal(b.people.length, 2);
+  assert.equal(b.people[1].active, true);
+  assert.deepEqual(b.debts, [{ from: PARTNER, to: ME, amount: 3700, currency: "AED" }]);
+  assert.equal(needsConvertedTotal(b), true, "USD in an AED household");
+
+  const same = normalizeHouseholdBalances({
+    household_id: HOME,
+    currency: "AED",
+    people: [{ user_id: ME, total: 500, by_currency: { AED: 500 } }],
+  });
+  assert.equal(same.mode, "reimburse");
+  assert.equal(needsConvertedTotal(same), false, "nothing to convert");
+
+  const missing = normalizeHouseholdBalances({
+    household_id: HOME,
+    currency: "AED",
+    people: [{ user_id: ME, total: 0, missing: ["EUR"], by_currency: { AED: 0 } }],
+  });
+  assert.equal(needsConvertedTotal(missing), true, "a missing rate is worth showing");
+  assert.equal(needsConvertedTotal(null), false);
 });
 
 test("sharesRequest builds a people or amounts request", async () => {

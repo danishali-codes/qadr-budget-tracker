@@ -62,21 +62,23 @@ export function HouseholdPage({
   return (
     <section className="panel household-page">
       {showTabs && (
-        <nav className="segmented household-tabs" aria-label={uiText("Household sections")}>
-          {HOUSEHOLD_PAGES.map((p) => (
-            <button
-              type="button"
-              key={p.name}
-              className={`segmented-btn ${p.section === section ? "active" : ""}`}
-              aria-current={p.section === section ? "page" : undefined}
-              onClick={() => onNavigate!(p.name)}
-            >
-              {p.name === "Household"
-                ? t("web.sharedExpenses")
-                : t(`nav.${p.name}` as TranslationKey)}
-            </button>
-          ))}
-        </nav>
+        <div className="panel-inset household-tabs">
+          <nav className="segmented" aria-label={uiText("Household sections")}>
+            {HOUSEHOLD_PAGES.map((p) => (
+              <button
+                type="button"
+                key={p.name}
+                className={`segmented-btn ${p.section === section ? "active" : ""}`}
+                aria-current={p.section === section ? "page" : undefined}
+                onClick={() => onNavigate!(p.name)}
+              >
+                {p.name === "Household"
+                  ? t("web.sharedExpenses")
+                  : t(`nav.${p.name}` as TranslationKey)}
+              </button>
+            ))}
+          </nav>
+        </div>
       )}
       <div className="panel-body">
         <HouseholdSettings

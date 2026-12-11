@@ -477,8 +477,7 @@ button.account-breakdown-cell:focus-visible {
 
 /* Tabs across the top of the one Household page (wide screens). */
 .household-tabs {
-  margin-block: var(--panel-inset) 0;
-  margin-inline: var(--panel-inset);
+  padding-block-start: var(--panel-inset);
 }
 
 /* A second list within a tab still needs its own label. */

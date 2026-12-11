@@ -779,9 +779,11 @@ export function HouseholdSettings({
           const isOwner = myRole === "owner";
           const canShare = myRole === "owner" || myRole === "editor";
           const activeMembers = hhMembers.filter((m) => m.status === "active");
-          const pendingInvites = hhMembers.filter(
-            (m) => m.status === "pending" && m.invite_code,
-          );
+          // Invite codes grant a role, so only owners see them (the server
+          // hides pending invites from everyone else too).
+          const pendingInvites = isOwner
+            ? hhMembers.filter((m) => m.status === "pending" && m.invite_code)
+            : [];
 
           return (
             <div className="household-card" key={hh.id}>

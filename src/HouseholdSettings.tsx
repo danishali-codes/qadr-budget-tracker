@@ -1477,14 +1477,19 @@ export function HouseholdSettings({
                   </div>
                 )}
               {show("budgets") && onOpenBudgets && (
-                <div className="household-card-actions">
-                  <button
-                    type="button"
-                    className="secondary"
-                    onClick={() => onOpenBudgets(hh.id)}
-                  >
-                    {uiText("See this household's budgets")}
-                  </button>
+                <div className="household-budget-lead">
+                  <p className="muted small">
+                    {uiText("The household's own budgets, with what's been spent this month, are on the Budgets page for this household.")}
+                  </p>
+                  <div className="household-card-actions">
+                    <button
+                      type="button"
+                      className="primary"
+                      onClick={() => onOpenBudgets(hh.id)}
+                    >
+                      {uiText("See this household's budgets")}
+                    </button>
+                  </div>
                 </div>
               )}
               {show("budgets") &&
@@ -1492,8 +1497,8 @@ export function HouseholdSettings({
                 budgets.length > 0 &&
                 onToggleBudgetShare && (
                   <div>
-                    <div className="household-section-label">
-                      {uiText("Shared budgets")}
+                    <div className="household-section-label household-subhead">
+                      {uiText("Your budgets the household can see")}
                     </div>
                     <div className="household-share-list">
                       {budgets

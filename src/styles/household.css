@@ -508,3 +508,20 @@ button.account-breakdown-cell:focus-visible {
   gap: var(--sl-space-2, 8px);
   justify-items: start;
 }
+
+/* Tabs across the top of the one Household page (wide screens). */
+.household-tabs {
+  padding-block-start: var(--panel-inset);
+}
+
+/* A second list within a tab still needs its own label. */
+@media (min-width: 781px) {
+  .household-page .household-subhead {
+    display: block;
+  }
+}
+
+.household-budget-lead {
+  display: grid;
+  gap: var(--sl-space-2, 8px);
+}

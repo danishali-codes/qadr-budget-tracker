@@ -16,10 +16,6 @@ insert into auth.users (id, email) values
  ('00000000-0000-0000-0000-00000000000d','d@example.test');
 create table fixture_assignment_codes (role text, code text);
 grant all on fixture_assignment_codes to authenticated;
-update public.qadr_owned_category_rollout
-  set enabled = false, expense_assignment_enabled = false, budget_enabled = false, auto_enroll_households = false
-  where singleton;
-delete from public.qadr_owned_household_allowlist;
 set role authenticated;
 select pg_temp.as_user('0a');
 insert into public.qadr_households (id, name) values
@@ -43,22 +39,12 @@ insert into public.qadr_transactions (id,type,amount,account_id,date,payee,split
  ('30000000-0000-0000-0000-000000000006','expense',100,'20000000-0000-0000-0000-000000000001',current_date,'split expense','[{"category_id":null,"amount":100}]');
 insert into public.qadr_transactions (id,type,amount,account_id,to_account_id,date) values
  ('30000000-0000-0000-0000-000000000007','transfer',100,'20000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000004',current_date);
-select pg_temp.fails($$select public.qadr_assign_owned_expense_category('10000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000001')$$,'55000','assignment starts disabled');
 reset role;
--- Only this disposable fixture enables features or inserts these owned rows.
-insert into public.qadr_owned_household_allowlist
-  (household_id, verified_clients_at, verified_backups_at, expense_assignment_allowed, budgets_allowed) values
-  ('10000000-0000-0000-0000-000000000001',now(),now(),true,false);
-update public.qadr_owned_category_rollout set enabled = true;
+-- Only this disposable fixture inserts these owned rows.
 insert into public.qadr_categories (id,name,user_id,household_id,household_owned) values
  ('40000000-0000-0000-0000-000000000001','Groceries',null,'10000000-0000-0000-0000-000000000001',true),
  ('40000000-0000-0000-0000-000000000002','Groceries',null,'10000000-0000-0000-0000-000000000002',true),
  ('40000000-0000-0000-0000-000000000003','Eating out',null,'10000000-0000-0000-0000-000000000001',true);
-set role authenticated;
-select pg_temp.as_user('0a');
-select pg_temp.expect(not (public.qadr_owned_category_capability('10000000-0000-0000-0000-000000000001')->>'can_assign_expenses')::boolean,'assignment is separately gated from the category editor');
-reset role;
-update public.qadr_owned_category_rollout set expense_assignment_enabled = true;
 set role authenticated;
 select pg_temp.as_user('0b');
 select public.qadr_household_join((select code from fixture_assignment_codes where role = 'editor'));

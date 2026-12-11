@@ -1,14 +1,24 @@
 import type { Dispatch, MutableRefObject, SetStateAction } from "react";
 import { rebaseEdit } from "./bulk";
+import { MissingCollectionError } from "./backendTypes";
 import { backend, type Session } from "./client";
 import type { ImportTransaction } from "./csv";
 import {
   validateTransaction,
   type Category,
+  type ImportBatchSource,
   type Ledger,
   type Transaction,
 } from "./domain";
 import type { TaskQueue } from "./taskQueue";
+import { buildImportBatch } from "./importBatches";
+
+/** Where an import came from and what was left out, for the import history. */
+export interface ImportBatchInfo {
+  source: ImportBatchSource;
+  excluded?: number;
+  duplicates?: number;
+}
 
 export function useImportAndBulk({
   demo,
@@ -100,18 +110,27 @@ export function useImportAndBulk({
     onSaved?: (n: number) => void,
     paired: Transaction[] = [],
     confirmExistingSms = false,
+    batch?: ImportBatchInfo,
   ) {
     rows.forEach((row) => validateTransaction(row, ledger));
     paired.forEach((t) => validateTransaction(t, ledger));
     const count = rows.length + paired.length;
     if (demo) {
       const byId = new Map(paired.map((t) => [t.id, t]));
+      const created: Transaction[] = rows.map((row) => ({ id: demoId(), ...row }));
       setLedger((l) => ({
         ...l,
         transactions: [
           ...l.transactions.map((t) => byId.get(t.id) ?? t),
-          ...rows.map((row) => ({ id: demoId(), ...row })),
+          ...created,
         ],
+        import_batches:
+          batch && created.length
+            ? [
+                { id: demoId(), ...buildImportBatch(batch.source, created, batch) },
+                ...(l.import_batches ?? []),
+              ]
+            : l.import_batches,
       }));
       progress(rows.length);
       onSaved?.(rows.length);
@@ -125,6 +144,10 @@ export function useImportAndBulk({
       total: count,
       run: async (ctx) => {
         checkOwner(stillOwner);
+        // A replayed SMS batch can return rows that already existed; they are not this batch's.
+        const existed = new Set(ledgerRef.current.transactions.map((t) => t.id));
+        const created: Transaction[] = [];
+        let failure: unknown = null;
         try {
           await api.createMany(
             "transactions",
@@ -132,6 +155,7 @@ export function useImportAndBulk({
             (saved, records) => {
               if (!stillOwner()) return;
               mergeRecords("transactions", records);
+              created.push(...records.filter((r) => !existed.has(r.id)));
               ctx.progress(saved);
               onSaved?.(saved);
             },
@@ -171,8 +195,29 @@ export function useImportAndBulk({
             );
           ctx.progress(count);
         } catch (e) {
+          failure = e;
+        }
+        // Record whatever was saved, even after a partial failure, so it can be undone.
+        if (batch && created.length && stillOwner()) {
+          try {
+            const record = await api.save(
+              "import_batches",
+              buildImportBatch(batch.source, created, batch),
+            );
+            if (stillOwner())
+              setLedger((l) =>
+                l.import_batches
+                  ? { ...l, import_batches: [record, ...l.import_batches] }
+                  : l,
+              );
+          } catch (e) {
+            // Servers without the import history table still import normally.
+            if (!(e instanceof MissingCollectionError)) failure ??= e;
+          }
+        }
+        if (failure) {
           if (stillOwner()) await load();
-          throw e;
+          throw failure;
         }
       },
     });

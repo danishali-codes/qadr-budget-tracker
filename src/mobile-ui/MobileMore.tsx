@@ -4,6 +4,7 @@ import {
   BarChart3,
   ChevronRight,
   CircleHelp,
+  ClipboardList,
   Compass,
   Fingerprint,
   Globe,
@@ -252,6 +253,18 @@ export function MobileMore({
         <button
           type="button"
           className="m-pref-row"
+          onClick={() => onNavigate("Plan")}
+        >
+          <span className="m-pref-left">
+            <ClipboardList size={16} style={{ color: "var(--m-accent)" }} />
+            <span>{uiText("Plan")}</span>
+          </span>
+          <ChevronRight size={15} className="rtl-flip" />
+        </button>
+
+        <button
+          type="button"
+          className="m-pref-row"
           data-tour="apk-more-sms"
           onClick={onOpenSmsReview}
         >
@@ -327,6 +340,20 @@ export function MobileMore({
             </span>
           </button>
         )}
+
+        <button
+          type="button"
+          className="m-pref-row"
+          onClick={() => onNavigate("FX review")}
+        >
+          <span className="m-pref-left">
+            <Globe2 size={16} />
+            <span>{uiText("FX review")}</span>
+          </span>
+          <span className="m-pref-right">
+            <ChevronRight size={15} className="rtl-flip" />
+          </span>
+        </button>
 
         <button
           type="button"

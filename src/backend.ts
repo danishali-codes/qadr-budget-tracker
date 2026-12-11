@@ -601,7 +601,7 @@ export class PocketBaseBackend implements QadrBackend {
     }
   }
   /** Every record of an owner-only collection (throws MissingCollectionError when it isn't installed). */
-  async list<K extends "ml_settings" | "ml_examples">(
+  async list<K extends "ml_settings" | "ml_examples" | "import_batches">(
     table: K,
   ): Promise<RecordTypes[K][]> {
     if (!this.session) throw new Error("Please sign in.");
@@ -693,6 +693,7 @@ export class PocketBaseBackend implements QadrBackend {
         };
     for (const key of [
       "to_account_id",
+      "recurring_schedule_id",
       "category_id",
       "end_date",
       "match_source",

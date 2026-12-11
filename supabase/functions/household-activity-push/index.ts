@@ -98,20 +98,24 @@ Deno.serve(async (req: Request) => {
 
   webpush.setVapidDetails(subject, publicKey, privateKey);
   let sent = 0;
+  let retry = false;
   for (const uid of memberIds) {
     if (!wants.get(uid)) continue;
     const message = pushFor(row, household?.name ?? "", uid, name);
     if (!message) continue;
     // One push per person per activity row, even if the webhook retries.
+    const dedupKey = `household:${row.id}`;
     const { error: dupErr } = await admin.from("qadr_notification_log").insert({
       user_id: uid,
-      dedup_key: `household:${row.id}`,
+      dedup_key: dedupKey,
       channel: "push",
       event_type: `household_${row.kind}`,
       period_key: row.id,
       subject: message.title,
     });
     if (dupErr) continue;
+    let delivered = 0;
+    let failed = false;
     for (const sub of (subs ?? []).filter((s) => s.user_id === uid && isAllowedPushEndpoint(s.endpoint))) {
       try {
         await webpush.sendNotification(
@@ -119,16 +123,27 @@ Deno.serve(async (req: Request) => {
           JSON.stringify(message),
           { TTL: 3600 },
         );
-        sent++;
+        delivered++;
       } catch (err) {
         const status = (err as { statusCode?: number }).statusCode ?? 0;
         if (status === 404 || status === 410) {
           await admin.from("qadr_push_subscriptions").delete().eq("id", sub.id);
         } else {
           console.error("Household push failed", status);
+          failed = true;
         }
       }
     }
+    sent += delivered;
+    // Nothing reached this person and the failure may pass: release the claim
+    // so the webhook's retry can try again. If one device got it, keep the
+    // claim rather than send that device a second copy.
+    if (failed && delivered === 0) {
+      await admin.from("qadr_notification_log").delete()
+        .eq("user_id", uid).eq("dedup_key", dedupKey);
+      retry = true;
+    }
   }
+  if (retry) return json({ ok: false, sent, message: "Some pushes failed; retry." }, 502);
   return json({ ok: true, sent });
 });

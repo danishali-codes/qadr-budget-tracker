@@ -41,6 +41,9 @@ as $function$
 begin
   -- A household being deleted takes its activity with it; log nothing for it.
   if not exists (select 1 from public.qadr_households h where h.id = hid) then return; end if;
+  -- A login being deleted (qadr_delete_account) is gone before its membership
+  -- rows cascade, though auth.uid() still names it: log those with no actor.
+  if who is not null and not exists (select 1 from auth.users u where u.id = who) then who := null; end if;
   insert into public.qadr_household_activity (household_id, actor_id, kind, subject_id, details)
   values (hid, who, what, subject, coalesce(info, '{}'::jsonb));
 end $function$;

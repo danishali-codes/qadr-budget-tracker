@@ -89,6 +89,19 @@ select pg_temp.expect(exists (select 1 from public.qadr_household_activity where
                                and subject_id = '00000000-0000-0000-0000-00000000000b'),
   'leaving is logged as leaving');
 
+-- Someone deleting their own account: the login goes first and the membership
+-- row cascades while auth.uid() still names it.
+set role authenticated;
+select pg_temp.as_user('0a');
+insert into codes select 'e', (public.qadr_household_invite('10000000-0000-0000-0000-000000000001', 'editor'))->>'invite_code';
+select pg_temp.as_user('0e');
+select public.qadr_household_join((select code from codes where who = 'e'));
+reset role;
+delete from auth.users where id = '00000000-0000-0000-0000-00000000000e';
+select pg_temp.expect(exists (select 1 from public.qadr_household_activity where kind = 'member_left'
+                               and subject_id = '00000000-0000-0000-0000-00000000000e' and actor_id is null),
+  'deleting your account still works, and the leaving is logged with no actor');
+
 set role authenticated;
 select pg_temp.as_user('0a');
 delete from public.qadr_households where id = '10000000-0000-0000-0000-000000000001';

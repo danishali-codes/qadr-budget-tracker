@@ -343,10 +343,7 @@ export function NotificationSettings({
 
       <label className="notifications-master">
         <span>
-          <Smartphone
-            size={14}
-            style={{ verticalAlign: "-2px", marginRight: 6 }}
-          />{" "}
+          <Smartphone size={14} className="notifications-icon" />
           {uiText("Household activity")}{" "}
           <span className="muted small">
             {uiText(

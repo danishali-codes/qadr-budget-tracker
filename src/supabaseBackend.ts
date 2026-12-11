@@ -1,3 +1,4 @@
+import { BRAND } from "./brand.ts";
 import type { WorkspaceSection } from "./workspaceData.ts";
 import { readAllByKeyset, type KeysetProgress } from "./keysetPages.ts";
 import { smsRecordId } from "./sms/hash.ts";
@@ -466,7 +467,7 @@ export class SupabaseBackend implements QadrBackend {
         );
       }
       return new MissingCollectionError(
-        "Qadr backend is not configured yet. Apply the Supabase migrations before using live accounts.",
+        `${BRAND.name} backend is not configured yet. Apply the Supabase migrations before using live accounts.`,
         404,
       );
     }
@@ -702,7 +703,7 @@ export class SupabaseBackend implements QadrBackend {
     }
     const { data, error } = await this.client.auth.mfa.enroll({
       factorType: "totp",
-      friendlyName: "Qadr Authenticator",
+      friendlyName: `${BRAND.name} Authenticator`,
     });
     if (error || !data?.totp) {
       throw this.toError(

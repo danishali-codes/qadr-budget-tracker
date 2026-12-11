@@ -174,7 +174,7 @@
   letter-spacing: -0.02em;
 }
 .nw-value.liability {
-  color: var(--terracotta, #b5524a);
+  color: var(--sl-expense);
 }
 .nw-card-footer {
   display: flex;
@@ -445,7 +445,7 @@
   background: var(--accent);
 }
 .nw-loan-split-interest {
-  background: var(--sl-amber);
+  background: var(--sl-highlight);
 }
 .nw-loan-split-legend {
   display: flex;

@@ -816,7 +816,7 @@ export function TriageInboxPage({
                 })
               }
             >
-              <GraduationCap size={15} /> {uiText("Teach Qadr")}
+              <GraduationCap size={15} /> {uiText("Teach {app}")}
             </button>
           )}
         </div>
@@ -2080,7 +2080,7 @@ export function TriageInboxPage({
                                 }}
                               >
                                 <GraduationCap size={15} />{" "}
-                                {uiText("Teach Qadr")}
+                                {uiText("Teach {app}")}
                               </button>
                             )}
                           </div>

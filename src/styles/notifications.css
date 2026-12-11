@@ -105,9 +105,9 @@
 }
 
 .notifications-badge.is-warn {
-  border-color: rgba(180, 60, 60, 0.35);
-  background: rgba(180, 60, 60, 0.1);
-  color: var(--danger, #b43c3c);
+  border-color: color-mix(in srgb, var(--sl-expense) 35%, transparent);
+  background: color-mix(in srgb, var(--sl-expense) 10%, transparent);
+  color: var(--sl-danger-fg);
 }
 
 .notifications-master-meta {

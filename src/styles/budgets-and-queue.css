@@ -45,7 +45,7 @@
 }
 .budget-status.over,
 .budget-over-text {
-  color: #b5524a !important;
+  color: var(--sl-expense) !important;
 }
 .budget-bar {
   height: 8px;
@@ -81,7 +81,7 @@
 }
 [data-theme="dark"] .budget-status.over,
 [data-theme="dark"] .budget-over-text {
-  color: #ec958c !important;
+  color: var(--sl-expense) !important;
 }
 [data-theme="dark"] .budget-bar > span {
   background: #8fbf95;
@@ -137,7 +137,7 @@
   margin-top: 4px;
 }
 .sms-modal tr.sms-review td:last-child {
-  color: var(--warning, #b45309);
+  color: var(--sl-warning-fg);
   font-weight: 600;
 }
 
@@ -195,7 +195,7 @@
   background: var(--active-surface);
 }
 .confirm-modal.danger .confirm-icon {
-  color: #9e493e;
+  color: var(--sl-expense);
   background: #f8eeeb;
 }
 .confirm-modal h2 {
@@ -216,7 +216,7 @@
   margin-top: 24px;
 }
 :root[data-theme="dark"] .confirm-modal.danger .confirm-icon {
-  color: #f0a597;
+  color: var(--sl-expense);
   background: #3a2420;
 }
 :root[data-theme="dark"] .confirm-icon {
@@ -254,7 +254,7 @@
 }
 .typed-confirm .typed-confirm-warning {
   margin-top: 12px;
-  color: #9e493e;
+  color: var(--sl-expense);
   font-weight: 600;
   text-align: center;
 }
@@ -270,7 +270,7 @@
   user-select: all;
 }
 :root[data-theme="dark"] .typed-confirm .typed-confirm-warning {
-  color: #f0a597;
+  color: var(--sl-expense);
 }
 .typed-confirm .typed-confirm-list {
   margin: 10px 0 0;
@@ -285,12 +285,12 @@
 }
 .typed-confirm .typed-confirm-countdown {
   margin: 0 0 4px;
-  color: #9e493e;
+  color: var(--sl-expense);
   font-weight: 600;
   text-align: center;
 }
 :root[data-theme="dark"] .typed-confirm .typed-confirm-countdown {
-  color: #f0a597;
+  color: var(--sl-expense);
 }
 
 /* Background save queue */
@@ -376,7 +376,7 @@
 }
 .queue-task.failed .queue-task-state,
 .queue-task-error {
-  color: #b5524a;
+  color: var(--sl-expense);
 }
 [data-theme="dark"] .queue-task.failed .queue-task-state,
 [data-theme="dark"] .queue-task-error {

@@ -158,10 +158,10 @@ footer {
   max-width: calc(100vw - 30px);
   max-height: 90vh;
   color: var(--text);
-  box-shadow: 0 25px 100px rgba(37, 28, 40, 0.22);
+  box-shadow: 0 25px 100px color-mix(in srgb, var(--sl-shadow) 22%, transparent);
 }
 .modal::backdrop {
-  background: rgba(37, 28, 40, 0.42);
+  background: color-mix(in srgb, var(--sl-shadow) 42%, transparent);
   backdrop-filter: blur(4px);
 }
 .modal-head {
@@ -252,7 +252,7 @@ textarea {
 .type-switch .selected {
   background: var(--surface);
   color: var(--brand);
-  box-shadow: 0 2px 4px rgba(37, 28, 40, 0.08);
+  box-shadow: 0 2px 4px color-mix(in srgb, var(--sl-shadow) 8%, transparent);
 }
 .modal-actions {
   display: flex;
@@ -281,12 +281,12 @@ textarea {
   width: 500px;
   height: 500px;
   border-radius: 50%;
-  border: 1px solid rgba(84, 36, 95, 0.08);
+  border: 1px solid color-mix(in srgb, var(--sl-primary) 8%, transparent);
   bottom: -200px;
   right: -200px;
   box-shadow:
-    0 0 0 40px rgba(84, 36, 95, 0.04),
-    0 0 0 90px rgba(84, 36, 95, 0.025);
+    0 0 0 40px color-mix(in srgb, var(--sl-primary) 4%, transparent),
+    0 0 0 90px color-mix(in srgb, var(--sl-primary) 2.5%, transparent);
   pointer-events: none;
 }
 .auth-story .brand-icon {

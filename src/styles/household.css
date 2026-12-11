@@ -71,8 +71,8 @@
   border-radius: 999px;
   font-size: 11px;
   font-weight: 600;
-  background: color-mix(in srgb, var(--accent, #54245F) 12%, transparent);
-  color: var(--accent, #54245F);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
 }
 
 .household-role-badge.is-pending {
@@ -102,7 +102,7 @@
   font-size: 13px;
   padding: 6px 8px;
   border-radius: 8px;
-  background: var(--surface, #fff);
+  background: var(--surface);
   border: 1px solid var(--line);
 }
 
@@ -144,7 +144,7 @@
   font-size: 13px;
   padding-inline: var(--sl-space-2);
   border-radius: 8px;
-  background: var(--surface, #fff);
+  background: var(--surface);
   border: 1px solid var(--line);
 }
 
@@ -181,8 +181,8 @@ label.household-share-item > span {
   border-radius: 999px;
   font-size: 11px;
   font-weight: 600;
-  background: color-mix(in srgb, var(--accent, #54245F) 12%, transparent);
-  color: var(--accent, #54245F);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
   vertical-align: middle;
 }
 
@@ -195,8 +195,8 @@ label.household-share-item > span {
   border-radius: 999px;
   font-size: 11px;
   font-weight: 600;
-  background: color-mix(in srgb, var(--text-soft, #6b6470) 14%, transparent);
-  color: var(--text-soft, #6b6470);
+  background: color-mix(in srgb, var(--text-soft) 14%, transparent);
+  color: var(--text-soft);
   vertical-align: middle;
 }
 /* The off-budget accounts, listed in their own section below the others. */
@@ -249,7 +249,7 @@ label.household-share-item > span {
 }
 
 .household-invite-expiry.is-expired {
-  color: var(--danger, #b42318);
+  color: var(--sl-danger-fg);
 }
 
 .household-leave-panel {
@@ -258,7 +258,7 @@ label.household-share-item > span {
   padding: var(--sl-space-3, 12px);
   border-radius: 8px;
   border: 1px solid var(--line);
-  background: var(--surface, #fff);
+  background: var(--surface);
   font-size: 13px;
 }
 
@@ -310,7 +310,7 @@ label.household-share-item > span {
   padding-inline: var(--sl-space-3);
   border-radius: 8px;
   border: 1px solid var(--line);
-  background: var(--surface, #fff);
+  background: var(--surface);
 }
 .shared-balance-head {
   display: flex;
@@ -393,9 +393,9 @@ label.household-share-item > span {
   padding-block: var(--sl-space-3);
   padding-inline: var(--sl-space-3);
   border-radius: 10px;
-  border: 1px solid color-mix(in srgb, var(--accent, #54245F) 28%, var(--line));
-  border-inline-start: 3px solid var(--accent, #54245F);
-  background: color-mix(in srgb, var(--accent, #54245F) 6%, var(--surface, #fff));
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--line));
+  border-inline-start: 3px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 6%, var(--surface));
   font-size: 0.88rem;
 }
 
@@ -427,7 +427,7 @@ label.household-share-item > span {
   padding-inline: var(--sl-space-2);
   border-radius: 8px;
   border: 1px solid var(--line);
-  background: var(--surface, #fff);
+  background: var(--surface);
   min-inline-size: 0;
   text-align: start;
 }
@@ -449,8 +449,8 @@ button.account-breakdown-cell {
 
 button.account-breakdown-cell:hover:not(:disabled),
 button.account-breakdown-cell:focus-visible {
-  border-color: var(--accent, #54245F);
-  background: color-mix(in srgb, var(--accent, #54245F) 5%, var(--surface, #fff));
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 5%, var(--surface));
 }
 
 .account-attribution-bar {

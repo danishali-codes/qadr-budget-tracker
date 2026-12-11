@@ -129,7 +129,7 @@
 }
 .status-pill.overdue {
   background: #f9ebe8;
-  color: #9c4337;
+  color: var(--sl-expense);
   border-color: #efcfc8;
 }
 .status-pill.due_today {
@@ -276,14 +276,14 @@
   flex-shrink: 0;
 }
 .calendar-chip.income {
-  border-left: 3px solid #4d865b;
+  border-left: 3px solid var(--sl-income);
 }
 .calendar-chip.expense {
   border-left: 3px solid #bf8d70;
 }
 .calendar-chip.overdue {
   background: #f9ebe8;
-  color: #9c4337;
+  color: var(--sl-expense);
   border-color: #e8beb5;
 }
 .calendar-chip.paid {
@@ -634,11 +634,11 @@
 }
 .confidence-pill.green {
   background: #e4f4e2;
-  color: #1f6436;
+  color: var(--sl-income);
 }
 .confidence-pill.amber {
   background: #fcf1db;
-  color: #926514;
+  color: var(--sl-warning-fg);
 }
 .confidence-pill.gold {
   background: #fef7e6;
@@ -928,7 +928,7 @@
 }
 [data-theme="dark"] .card-kind-badge.income {
   background: #193826;
-  color: #8edaa8;
+  color: var(--sl-income);
 }
 [data-theme="dark"] .confidence-pill.green {
   background: #1a3c22;
@@ -948,7 +948,7 @@
 }
 [data-theme="dark"] .predicted-hint {
   background: #193826;
-  color: #8edaa8;
+  color: var(--sl-income);
 }
 
 .mini-tag.housing {

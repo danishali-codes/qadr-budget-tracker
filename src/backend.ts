@@ -1,3 +1,4 @@
+import { BRAND } from "./brand.ts";
 import PocketBase, { BaseAuthStore } from "pocketbase";
 import {
   defaultNotificationPreferences,
@@ -185,7 +186,7 @@ export class PocketBaseBackend implements QadrBackend {
             ? "Recurring features aren't installed on the server yet. Apply the recurring PocketBase migrations to enable them."
             : path === "/api/qadr/sign-out-everywhere"
               ? "Sign out everywhere requires the PocketBase security hook (pocketbase/pb_hooks/qadr_security.pb.js) on the server."
-              : "Qadr backend is not configured yet. Install the PocketBase migration before using live accounts.",
+              : `${BRAND.name} backend is not configured yet. Install the PocketBase migration before using live accounts.`,
           404,
         );
       if (

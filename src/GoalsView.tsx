@@ -896,7 +896,7 @@ export function GoalEditorModal({
             </select>
             <small className="muted">
               {uiText(
-                "Planning only. Qadr shows whether your expected surplus covers this goal; it never moves money.",
+                "Planning only. {app} shows whether your expected surplus covers this goal; it never moves money.",
               )}
             </small>
           </label>

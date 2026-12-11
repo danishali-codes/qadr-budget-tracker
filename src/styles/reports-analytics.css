@@ -32,19 +32,19 @@
 }
 
 .reports-kpi-value.is-positive {
-  color: #427653;
+  color: var(--sl-income);
 }
 
 .reports-kpi-value.is-negative {
-  color: #b5654f;
+  color: var(--sl-expense);
 }
 
 [data-theme="dark"] .reports-kpi-value.is-positive {
-  color: #9fcf9a;
+  color: var(--sl-income);
 }
 
 [data-theme="dark"] .reports-kpi-value.is-negative {
-  color: #e39a83;
+  color: var(--sl-expense);
 }
 
 .reports-actions {
@@ -124,19 +124,19 @@
 }
 
 .reports-delta.is-good {
-  color: #427653;
+  color: var(--sl-income);
 }
 
 .reports-delta.is-bad {
-  color: #b5654f;
+  color: var(--sl-expense);
 }
 
 [data-theme="dark"] .reports-delta.is-good {
-  color: #9fcf9a;
+  color: var(--sl-income);
 }
 
 [data-theme="dark"] .reports-delta.is-bad {
-  color: #e39a83;
+  color: var(--sl-expense);
 }
 
 .reports-pct-pill {
@@ -151,13 +151,13 @@
 }
 
 .reports-pct-pill.is-good {
-  color: #427653;
-  background: rgba(66, 118, 83, 0.12);
+  color: var(--sl-income);
+  background: color-mix(in srgb, var(--sl-income) 12%, transparent);
 }
 
 .reports-pct-pill.is-bad {
-  color: #b5654f;
-  background: rgba(181, 101, 79, 0.12);
+  color: var(--sl-expense);
+  background: color-mix(in srgb, var(--sl-expense) 12%, transparent);
 }
 
 .reports-share-cell {

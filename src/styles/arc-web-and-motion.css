@@ -186,13 +186,13 @@ body {
 .primary {
   background: var(--accent);
   color: var(--accent-on);
-  box-shadow: 0 4px 14px rgba(84, 36, 95, 0.2);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--sl-primary) 20%, transparent);
 }
 
 .primary:hover:not(:disabled) {
   background: var(--accent-2);
   transform: translateY(-1px);
-  box-shadow: 0 6px 18px rgba(84, 36, 95, 0.28);
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--sl-primary) 28%, transparent);
 }
 
 .primary:active:not(:disabled),
@@ -231,9 +231,9 @@ body {
 }
 
 .stat.net {
-  background: linear-gradient(145deg, #54245F 0%, #381442 100%);
-  border-color: rgba(84, 36, 95, 0.45);
-  box-shadow: 0 10px 28px rgba(84, 36, 95, 0.18);
+  background: linear-gradient(145deg, var(--sl-primary) 0%, var(--sl-icon-bg) 100%);
+  border-color: color-mix(in srgb, var(--sl-primary) 45%, transparent);
+  box-shadow: 0 10px 28px color-mix(in srgb, var(--sl-primary) 18%, transparent);
 }
 
 :root[data-theme="dark"] .stat.net {

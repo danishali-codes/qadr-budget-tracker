@@ -375,7 +375,7 @@ export const ARABIC_UI: Record<string, string> = {
   "Create all missing categories": "إنشاء جميع الفئات المفقودة",
   "Create an account first before adding a recurring schedule.":
     "أنشئ حساباً أولاً قبل إضافة جدول متكرر.",
-  "Create an account first so Qadr knows where this transaction belongs.":
+  "Create an account first so {app} knows where this transaction belongs.":
     "أنشئ حساباً أولاً لتحديد الحساب الخاص بهذه المعاملة.",
   "Create an account first to start adding transactions.":
     "أنشئ حساباً أولاً لإضافة المعاملات.",
@@ -505,8 +505,8 @@ export const ARABIC_UI: Record<string, string> = {
   "Full backup (JSON)": "نسخة احتياطية كاملة (JSON)",
   "Full color picker": "منتقي الألوان الكامل",
   "Fully funded": "ممول بالكامل",
-  "Qadr Financial Report": "تقرير قدر المالي",
-  "Qadr is locked": "تطبيق قدر مقفل",
+  "{app} Financial Report": "تقرير {app} المالي",
+  "{app} is locked": "تطبيق {app} مقفل",
   Funded: "ممول",
   "Generate capture token": "إنشاء رمز استقبال",
   "Generate invite code": "إنشاء رمز دعوة",
@@ -665,7 +665,7 @@ export const ARABIC_UI: Record<string, string> = {
   Offline: "غير متصل",
   "Open / Download": "فتح / تنزيل",
   "Open Net Worth": "فتح صافي الثروة",
-  "Opening Qadr…": "جارٍ فتح قدر…",
+  "Opening {app}…": "جارٍ فتح {app}…",
   "Loading your accounts…": "جارٍ تحميل حساباتك…",
   "Loading your transactions…": "جارٍ تحميل معاملاتك…",
   "Loading your household…": "جارٍ تحميل بيانات الأسرة…",
@@ -1032,7 +1032,7 @@ export const ARABIC_UI: Record<string, string> = {
   "6M Total": "إجمالي 6 أشهر",
   "= AED)": "= درهم)",
   "A fresh start": "بداية جديدة",
-  "A new version of Qadr is ready.": "يتوفر إصدار جديد من قدر.",
+  "A new version of {app} is ready.": "يتوفر إصدار جديد من {app}.",
   ACCOUNT: "الحساب",
   "APR (%)": "معدل الفائدة السنوية (٪)",
   "AUTOMATIC CAPTURE": "الاستقبال التلقائي",
@@ -1160,8 +1160,8 @@ export const ARABIC_UI: Record<string, string> = {
   "Included cash & credit accounts": "الحسابات النقدية والائتمانية المحتسبة",
   Includes: "يشمل",
   Including: "بما فيها",
-  "Install Qadr for faster access and quick-add shortcuts.":
-    "ثبّت قدر للوصول السريع واختصارات إضافة المعاملات.",
+  "Install {app} for faster access and quick-add shortcuts.":
+    "ثبّت {app} للوصول السريع واختصارات إضافة المعاملات.",
   "Intelligent upcoming forecast": "توقع ذكي للمستحقات القادمة",
   "Invalid fields (": "حقول غير صالحة (",
   "It covers": "يغطي",
@@ -1313,16 +1313,16 @@ export const ARABIC_UI: Record<string, string> = {
     "الإشعارات الفورية غير مُعدة في هذا الإصدار؛ مفتاح VAPID العام مفقود.",
   "Web Push migration is not installed on the server yet.":
     "ترحيل الإشعارات الفورية غير مثبت على الخادم بعد.",
-  "When on, Qadr keeps the cleaned merchant name, amount, payee and category you choose for each imported expense":
-    "عند التفعيل، يحفظ قدر اسم التاجر المنقح والمبلغ والمستفيد والفئة لكل مصروف مستورد",
+  "When on, {app} keeps the cleaned merchant name, amount, payee and category you choose for each imported expense":
+    "عند التفعيل، يحفظ {app} اسم التاجر المنقح والمبلغ والمستفيد والفئة لكل مصروف مستورد",
   "When you mark recurring payments as paid or auto-reconciliation matches bank transactions, they will be listed here.":
     "ستظهر هنا الدفعات المتكررة عند تأكيدها أو مطابقتها تلقائياً بمعاملات البنك.",
   "With the current minimum payments and extra payment,":
     "بالحد الأدنى الحالي والدفعة الإضافية،",
   "Year-over-year comparison is available for specific periods (Month, YTD, 12M, or Custom).":
     "تتوفر المقارنة السنوية لفترات محددة: شهر أو منذ بداية السنة أو 12 شهراً أو فترة مخصصة.",
-  "You can keep using Qadr. Keep this tab open until saving finishes.":
-    "يمكنك متابعة استخدام قدر. أبقِ هذه الصفحة مفتوحة حتى اكتمال الحفظ.",
+  "You can keep using {app}. Keep this tab open until saving finishes.":
+    "يمكنك متابعة استخدام {app}. أبقِ هذه الصفحة مفتوحة حتى اكتمال الحفظ.",
   "You're offline. Demo workspace changes stay in memory.":
     "أنت غير متصل. تبقى تغييرات الوضع التجريبي في الذاكرة.",
   "You're offline. Viewing cached app shell — saving changes is paused until you reconnect.":
@@ -1659,7 +1659,7 @@ export const ARABIC_UI: Record<string, string> = {
   "Shared with": "مشترك مع",
   "Split transactions can't use household-owned categories yet. Choose a personal category to split, or use All / Half / Custom above.": "لا يمكن استخدام الفئات المملوكة للمجموعة العائلية في المعاملات المقسّمة حالياً. اختر فئة شخصية للتقسيم، أو استخدم الكل / النصف / مخصص أعلاه.",
   "Funded by recurring transfer": "يُموَّل بتحويل متكرر",
-  "Planning only. Qadr shows whether your expected surplus covers this goal; it never moves money.": "للتخطيط فقط. يوضح التطبيق ما إذا كان فائضك المتوقع يغطي هذا الهدف، ولا ينقل أي أموال.",
+  "Planning only. {app} shows whether your expected surplus covers this goal; it never moves money.": "للتخطيط فقط. يوضح التطبيق ما إذا كان فائضك المتوقع يغطي هذا الهدف، ولا ينقل أي أموال.",
   "Planned transfer": "التحويل المخطط",
   "Covers what this goal needs": "يغطي ما يحتاجه هذا الهدف",
   "Less than this goal needs": "أقل مما يحتاجه هذا الهدف",

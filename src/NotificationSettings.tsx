@@ -347,6 +347,34 @@ export function NotificationSettings({
             size={14}
             style={{ verticalAlign: "-2px", marginRight: 6 }}
           />{" "}
+          {uiText("Household activity")}{" "}
+          <span className="muted small">
+            {uiText(
+              "New shared expenses, settle-ups and changes to who's in your household.",
+            )}
+          </span>
+        </span>
+        <input
+          type="checkbox"
+          checked={pushChannelEnabled && prefs.channels?.household !== false}
+          disabled={disabled || !pushChannelEnabled}
+          onChange={(e) =>
+            update({
+              channels: {
+                ...(prefs.channels ?? {}),
+                household: e.target.checked,
+              },
+            })
+          }
+        />
+      </label>
+
+      <label className="notifications-master">
+        <span>
+          <Smartphone
+            size={14}
+            style={{ verticalAlign: "-2px", marginRight: 6 }}
+          />{" "}
           {uiText("Push notifications (this browser)")}{" "}
         </span>
         <span className="notifications-master-meta">

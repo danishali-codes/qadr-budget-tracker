@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { backend, type Session } from "./client";
 import type { Category, Ledger } from "./domain";
 import { HouseholdSettings, type HouseholdSection } from "./HouseholdSettings";
@@ -64,6 +64,11 @@ export function HouseholdPage({
   onCreateAccount: (home: { id: string; name: string }) => void;
 }) {
   const narrow = useNarrow();
+  // Stable, so the activity feed doesn't reload on every render.
+  const loadActivity = useCallback(
+    (householdId: string) => backend!.loadHouseholdActivity!(householdId),
+    [],
+  );
   return (
     <section className="panel household-page">
       <div className="panel-body">
@@ -182,6 +187,11 @@ export function HouseholdPage({
           onLoadSharedExpenses={
             !demo && backend?.loadSharedExpenses
               ? () => backend!.loadSharedExpenses!()
+              : undefined
+          }
+          onLoadActivity={
+            !demo && backend?.loadHouseholdActivity
+              ? loadActivity
               : undefined
           }
           onSettle={

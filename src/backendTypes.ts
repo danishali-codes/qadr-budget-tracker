@@ -11,6 +11,7 @@ import {
   type EncryptedSmsClusterRecord,
   type GoalContribution,
   type Household,
+  type HouseholdActivity,
   type HouseholdExpense,
   type HouseholdMember,
   type HouseholdRole,
@@ -521,6 +522,8 @@ export interface QadrBackend {
     settlements: HouseholdSettlement[];
     supported: boolean;
   }>;
+  /** The household's recent activity, newest first; null when the server lacks it. */
+  loadHouseholdActivity?(householdId: string): Promise<HouseholdActivity[] | null>;
   settleHousehold?(input: SettleHouseholdInput): Promise<HouseholdSettlement>;
   deleteHouseholdSettlement?(id: string): Promise<void>;
   /** Change a household's settle mode (owners). */

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { SettleHouseholdInput } from "./backendTypes";
 import { OwnedHouseholdCategories, type OwnedCategoryBackend } from "./OwnedHouseholdCategories";
 import { SharedExpensesPanel } from "./SharedExpensesPanel";
+import { HouseholdActivityFeed } from "./HouseholdActivityFeed";
 import { confirmDialog } from "./dialogStore";
 import {
   Check,
@@ -19,6 +20,7 @@ import {
   type Budget,
   type Category,
   type Household,
+  type HouseholdActivity,
   type HouseholdExpense,
   type HouseholdMember,
   type HouseholdRole,
@@ -68,6 +70,7 @@ export function HouseholdSettings({
   ownedCategoryBackend,
   onReloadLedger,
   onLoadSharedExpenses,
+  onLoadActivity,
   onSettle,
   onDeleteSettlement,
   onSetSettleMode,
@@ -134,6 +137,7 @@ export function HouseholdSettings({
     settlements: HouseholdSettlement[];
     supported: boolean;
   }>;
+  onLoadActivity?: (householdId: string) => Promise<HouseholdActivity[] | null>;
   onSettle?: (input: SettleHouseholdInput) => Promise<void>;
   onDeleteSettlement?: (id: string) => Promise<void>;
   onSetSettleMode?: (
@@ -190,6 +194,7 @@ export function HouseholdSettings({
     };
   }, [demo, onLoadHouseholds]);
 
+  const [activityKey, setActivityKey] = useState(0);
   const [shared, setShared] = useState<{
     expenses: HouseholdExpense[];
     settlements: HouseholdSettlement[];
@@ -199,6 +204,7 @@ export function HouseholdSettings({
     try {
       const res = await onLoadSharedExpenses();
       setShared(res.supported ? res : null);
+      setActivityKey((k) => k + 1);
     } catch (e) {
       setError(errorMessage(e));
     }
@@ -966,6 +972,18 @@ export function HouseholdSettings({
                         }
                       : undefined
                   }
+                />
+              )}
+              {show("expenses") && shared && onLoadActivity && (
+                <HouseholdActivityFeed
+                  householdId={hh.id}
+                  onLoad={onLoadActivity}
+                  refreshKey={activityKey}
+                  memberLabel={(uid) => {
+                    if (uid && uid === effectiveUserId) return uiText("You");
+                    const m = activeMembers.find((x) => x.user_id === uid);
+                    return m ? memberLabel(m) : uiText("A former member");
+                  }}
                 />
               )}
 

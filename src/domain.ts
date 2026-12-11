@@ -235,6 +235,26 @@ export interface HouseholdSettlement {
   transaction_id: string | null;
   note: string;
 }
+/** One thing that happened in a household, for its activity feed. */
+export type HouseholdActivityKind =
+  | "expense_shared"
+  | "settled"
+  | "member_joined"
+  | "member_left"
+  | "member_removed"
+  | "role_changed";
+export interface HouseholdActivity {
+  id: string;
+  household_id: string;
+  /** Who did it; null once their login is gone. */
+  actor_id: string | null;
+  kind: HouseholdActivityKind;
+  /** The expense, settle-up or member it's about. */
+  subject_id: string | null;
+  /** payee/amount/currency/date, from_user/to_user, user_id/role, from/to. */
+  details: Record<string, string | number | null>;
+  created: string;
+}
 export interface HouseholdMember {
   id: string;
   household_id: string;

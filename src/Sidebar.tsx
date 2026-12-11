@@ -1,6 +1,7 @@
 import {
   BarChart3,
   CircleHelp,
+  Globe2,
   Inbox,
   Landmark,
   LayoutDashboard,
@@ -29,6 +30,7 @@ const NAV_GROUPS = [
     { name: "Accounts", icon: Wallet, tourId: "nav-accounts" },
     { name: "Reports", icon: BarChart3, tourId: "nav-reports" },
     { name: "Inbox", icon: Inbox, tourId: "nav-inbox" },
+    { name: "FX review", icon: Globe2, tourId: "nav-fx-review" },
   ] },
   { label: "web.planning", items: [
     { name: "Budgets", icon: PiggyBank, tourId: "nav-budgets" },

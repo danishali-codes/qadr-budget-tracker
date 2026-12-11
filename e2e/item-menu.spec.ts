@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openHouseholdTab } from "./householdTabs";
 
 /** Long-press / right-click menus, drag to reorder and bulk add (demo mode). */
 
@@ -91,10 +92,10 @@ test("right-click a transaction offers edit, duplicate and delete", async ({ pag
 
 test("edit an expense into a same-currency joint account transfer", async ({ page }) => {
   const workspace = page.getByRole("navigation", { name: "Workspace navigation" });
-  await workspace.getByRole("button", { name: "Members", exact: true }).click();
+  await openHouseholdTab(page, "Members");
   await page.getByRole("textbox", { name: "New household name" }).fill("Test home");
   await page.getByRole("button", { name: "Create household", exact: true }).click();
-  await workspace.getByRole("button", { name: "Joint accounts", exact: true }).click();
+  await openHouseholdTab(page, "Joint accounts");
   await page.getByRole("button", { name: "Create household account" }).click();
   const editor = page.locator(".record-editor-modal");
   await editor.locator('input[name="name"]').fill("Test joint account");

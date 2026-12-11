@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openHouseholdTab } from "./householdTabs";
 
 async function enterDemo(page: Page) {
   await page.goto("/");
@@ -406,7 +407,7 @@ test.describe("Review regression browser flows", () => {
     await enterDemo(page);
     const sidebar = page.locator("aside.sidebar");
     const main = page.locator("main");
-    await sidebar.getByRole("button", { name: "Members", exact: true }).click();
+    await openHouseholdTab(page, "Members");
     await main
       .getByLabel("New household name", { exact: true })
       .fill("Regression home");
@@ -416,7 +417,7 @@ test.describe("Review regression browser flows", () => {
     await expect(
       main.getByText("Regression home", { exact: true }),
     ).toBeVisible();
-    await sidebar.locator('[data-tour="nav-household-accounts"]').click();
+    await openHouseholdTab(page, "Joint accounts");
     await page.getByRole("button", { name: "Create household account" }).click();
     const accountDialog = page.getByRole("dialog");
     await accountDialog.getByLabel(/Account name/i).fill("Joint groceries");
@@ -424,9 +425,7 @@ test.describe("Review regression browser flows", () => {
     const joint = page.locator(".household-share-item").filter({ hasText: "Joint groceries" });
     await expect(joint).toContainText("Household account");
     await expect(joint.getByRole("checkbox")).toHaveCount(0);
-    await sidebar
-      .getByRole("button", { name: "Shared categories", exact: true })
-      .click();
+    await openHouseholdTab(page, "Shared categories");
     await expect(
       main.getByRole("heading", { name: "Shared categories" }),
     ).toBeVisible();
@@ -477,10 +476,7 @@ test.describe("Review regression browser flows", () => {
     page,
   }) => {
     await enterDemo(page);
-    await page
-      .locator("aside.sidebar")
-      .getByRole("button", { name: "Members", exact: true })
-      .click();
+    await openHouseholdTab(page, "Members");
     const main = page.locator("main");
     await main
       .getByLabel("New household name", { exact: true })

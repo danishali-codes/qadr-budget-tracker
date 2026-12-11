@@ -1454,6 +1454,21 @@ export const ARABIC_UI: Record<string, string> = {
   "Just me": "لي فقط",
   "A former member": "عضو سابق",
   "All settled up.": "تمت التسوية بالكامل.",
+  "another owner": "مالك آخر",
+  "An owner": "أحد المالكين",
+  "Your request is saved. The household is deleted once every owner agrees. Waiting for":
+    "تم حفظ طلبك. تُحذف الأسرة عندما يوافق جميع المالكين. بانتظار",
+  "Your request to delete the household is cancelled.": "تم إلغاء طلبك بحذف الأسرة.",
+  "asked to delete this household. It is deleted once every owner agrees, within 7 days.":
+    "طلب حذف هذه الأسرة. تُحذف عندما يوافق جميع المالكين خلال 7 أيام.",
+  "Cancel my request": "ألغِ طلبي",
+  "Delete this household for everyone?": "حذف هذه الأسرة للجميع؟",
+  "Every member loses it. Shared accounts and budgets go back to the people who shared them. This can't be undone.":
+    "سيفقدها جميع الأعضاء. تعود الحسابات والميزانيات المشتركة إلى من شاركها. لا يمكن التراجع عن ذلك.",
+  "This household has other owners. It is deleted only once every owner asks.":
+    "لهذه الأسرة مالكون آخرون. لا تُحذف إلا عندما يطلب ذلك كل المالكين.",
+  "Download a copy first (CSV)": "نزّل نسخة أولاً (CSV)",
+  "Type the household's name to confirm": "اكتب اسم الأسرة للتأكيد",
   "Always with": "دائماً مع",
   "Choose a member": "اختر عضواً",
   "Enter an amount to settle.": "أدخل مبلغ التسوية.",

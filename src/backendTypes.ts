@@ -13,6 +13,7 @@ import {
   type EncryptedSmsClusterRecord,
   type GoalContribution,
   type Household,
+  type HouseholdActivity,
   type HouseholdExpense,
   type HouseholdMember,
   type HouseholdRole,
@@ -543,6 +544,8 @@ export interface QadrBackend {
   }>;
   /** Who owes whom, worked out by the server in the household currency. */
   loadHouseholdBalances?(householdId: string): Promise<HouseholdBalances | null>;
+  /** The household's recent activity, newest first; null when the server lacks it. */
+  loadHouseholdActivity?(householdId: string): Promise<HouseholdActivity[] | null>;
   settleHousehold?(input: SettleHouseholdInput): Promise<HouseholdSettlement>;
   /** Undo a settle-up; its transfer stays unless removeTransfer is set. */
   deleteHouseholdSettlement?(id: string, removeTransfer?: boolean): Promise<void>;

@@ -21,6 +21,7 @@ import {
   type Household,
   type HouseholdDeparture,
   type HouseholdDeleteRequest,
+  type HouseholdActivity,
   type HouseholdExpense,
   type HouseholdMember,
   type HouseholdRole,
@@ -2574,6 +2575,24 @@ export class SupabaseBackend implements QadrBackend {
       if (e instanceof MissingCollectionError) return null;
       throw e;
     }
+  }
+
+  async loadHouseholdActivity(
+    householdId: string,
+  ): Promise<HouseholdActivity[] | null> {
+    if (!this.session) throw new Error("Please sign in.");
+    const { data, error, status } = await this.client
+      .from("qadr_household_activity")
+      .select("*")
+      .eq("household_id", householdId)
+      .order("created", { ascending: false })
+      .limit(30);
+    if (error) {
+      const mapped = this.toError(error, status);
+      if (mapped instanceof MissingCollectionError) return null;
+      throw mapped;
+    }
+    return (data ?? []) as HouseholdActivity[];
   }
 
   async settleHousehold(

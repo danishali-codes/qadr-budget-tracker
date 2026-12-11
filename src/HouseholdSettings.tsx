@@ -218,11 +218,15 @@ export function HouseholdSettings({
     expenses: HouseholdExpense[];
     settlements: HouseholdSettlement[];
   } | null>(null);
+  // True once shared expenses have loaded (or don't apply), so a copy made
+  // before then can't leave them out.
+  const [sharedReady, setSharedReady] = useState(demo || !onLoadSharedExpenses);
   const refreshShared = useCallback(async () => {
     if (demo || !onLoadSharedExpenses) return;
     try {
       const res = await onLoadSharedExpenses();
       setShared(res.supported ? res : null);
+      setSharedReady(true);
     } catch (e) {
       setError(errorMessage(e));
     }
@@ -850,7 +854,7 @@ export function HouseholdSettings({
                     <button
                       type="button"
                       className="secondary"
-                      disabled={disabled}
+                      disabled={disabled || !sharedReady}
                       onClick={() => exportHousehold(hh)}
                     >
                       {uiText("Download a copy first (CSV)")}

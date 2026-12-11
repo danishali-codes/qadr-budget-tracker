@@ -58,10 +58,12 @@ create or replace function public.qadr_household_delete(household_id uuid, confi
 as $function$
 declare uid uuid := public.qadr_uid(); h public.qadr_households; waiting jsonb;
 begin
+  -- Take the lock before reading anything, so a role change or another
+  -- delete running at the same time can't slip in between the checks.
+  perform public.qadr_household_lock($1);
   select * into h from public.qadr_households x where x.id = $1;
   if not found or not public.qadr_is_household_owner(h.id) then
     raise exception 'Only household owners can delete it.' using errcode = '42501'; end if;
-  perform public.qadr_household_lock(h.id);
   if lower(btrim(coalesce(confirm_name, ''))) <> lower(btrim(h.name)) then
     raise exception 'Type the household''s name to delete it.' using errcode = '22023'; end if;
 

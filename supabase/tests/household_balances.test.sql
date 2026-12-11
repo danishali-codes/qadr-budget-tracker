@@ -65,7 +65,7 @@ select pg_temp.expect((select (pg_temp.person(v, '0a')->>'total')::int from b) =
 
 -- B leaves and still shows, as a former member.
 select pg_temp.as_user('0b');
-select public.qadr_household_leave('10000000-0000-0000-0000-000000000001');
+select public.qadr_household_leave('10000000-0000-0000-0000-000000000001', keep_balance => true);
 select pg_temp.as_user('0a');
 truncate b;
 insert into b select public.qadr_household_balances('10000000-0000-0000-0000-000000000001');

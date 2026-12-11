@@ -95,6 +95,10 @@ export type Table =
   | "households"
   | "household_members";
 
+export type ExpenseSharesInput =
+  | { people: string[] }
+  | { amounts: Record<string, number> };
+
 export interface SettleHouseholdInput {
   householdId: string;
   amount: number;
@@ -523,6 +527,15 @@ export interface QadrBackend {
   }>;
   settleHousehold?(input: SettleHouseholdInput): Promise<HouseholdSettlement>;
   deleteHouseholdSettlement?(id: string): Promise<void>;
+  /**
+   * Choose who shares one expense: some people (split by the household's
+   * weights among them), fixed amounts in minor units, or null for the
+   * household's usual split.
+   */
+  setHouseholdExpenseShares?(
+    expenseId: string,
+    shares: ExpenseSharesInput | null,
+  ): Promise<void>;
   /** Change a household's settle mode (owners). */
   setHouseholdSettleMode?(
     householdId: string,

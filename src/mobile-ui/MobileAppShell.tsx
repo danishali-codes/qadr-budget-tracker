@@ -32,6 +32,8 @@ import { MobileTransactions } from "./MobileTransactions";
 import { MobileTxDetailSheet } from "./MobileTxRow";
 import { ProfilePage } from "../ProfilePage";
 import type { UserProfile } from "../userProfile";
+import type { AttributedPersonalExpenseSave } from "../EditorModal";
+import type { OwnedHouseholdData } from "../householdWorkspaces";
 import type { ChapterId, OnboardingState } from "../onboarding/onboardingState";
 
 const SECONDARY_PAGES = new Set([
@@ -125,6 +127,8 @@ export function MobileAppShell({
   onRestartWalkthrough,
   onStartChapter,
   onOpenHelpArticle,
+  ownedByHome,
+  onSaveAttributedExpense,
   sharedExpenses = [],
 }: {
   page: string;
@@ -218,6 +222,9 @@ export function MobileAppShell({
   onRestartWalkthrough?: () => void;
   onStartChapter?: (chapterId: ChapterId) => void;
   onOpenHelpArticle?: (articleId: string) => void;
+  /** Household-owned categories by household, for filing quick adds under them. */
+  ownedByHome?: Record<string, OwnedHouseholdData>;
+  onSaveAttributedExpense?: (input: AttributedPersonalExpenseSave) => Promise<void>;
   /** Open shared expenses across the user's households, for the Plan hub. */
   sharedExpenses?: HouseholdExpense[];
 }) {
@@ -540,6 +547,11 @@ export function MobileAppShell({
           onSave={onSaveTransaction}
           onAddAccount={onAddAccount}
           onOpenFullEditor={onOpenFullTxEditor}
+          scope={scope}
+          userId={demo ? undefined : session?.user.id}
+          households={scopeHouseholds}
+          ownedByHome={ownedByHome}
+          onSaveAttributedExpense={onSaveAttributedExpense}
         />
       )}
     </div>

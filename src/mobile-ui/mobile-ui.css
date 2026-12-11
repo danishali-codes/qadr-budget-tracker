@@ -1554,6 +1554,10 @@ body.is-apk-mode dialog.modal .modal-actions {
   padding: 0 2px;
 }
 
+.m-qa-cat-group + .m-qa-cat-group {
+  margin-top: 8px;
+}
+
 .m-qa-chip {
   padding: 7px 12px;
   border-radius: 13px;

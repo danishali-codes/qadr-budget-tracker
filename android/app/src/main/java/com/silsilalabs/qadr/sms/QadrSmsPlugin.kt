@@ -66,8 +66,10 @@ class QadrSmsPlugin : Plugin() {
         super.load()
         activeInstance = WeakReference(this)
         SmsNotificationHelper.ensureChannels(context)
-        val ownerKey = authStore.load()?.ownerKey ?: db.getActiveOwnerKey()
+        val session = authStore.load()
+        val ownerKey = session?.ownerKey ?: db.getActiveOwnerKey()
         schedulePeriodicCatchUpIfNeeded(context, ownerKey)
+        HouseholdActivityWorker.schedule(context, session)
     }
 
     override fun handleOnDestroy() {
@@ -103,6 +105,18 @@ class QadrSmsPlugin : Plugin() {
             return
         }
         requestPermissionForAliases(aliases.toTypedArray(), call, "onPermissionsCallback")
+    }
+
+    /** Asks only for the notification permission (Android 13+), for household alerts. */
+    @PluginMethod
+    fun requestNotificationPermission(call: PluginCall) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            hasAndroidPermission(Manifest.permission.POST_NOTIFICATIONS)
+        ) {
+            call.resolve(buildPermissionStatus())
+            return
+        }
+        requestPermissionForAlias("notifications", call, "onPermissionsCallback")
     }
 
     @PermissionCallback
@@ -223,6 +237,7 @@ class QadrSmsPlugin : Plugin() {
             }
             db.setActiveOwnerKey(ownerKey)
             schedulePeriodicCatchUpIfNeeded(context, ownerKey)
+            HouseholdActivityWorker.schedule(context, authStore.load())
             enqueueOneOffWorker(context, SmsProcessWorker.MODE_FLUSH_QUEUE)
         }
         call.resolve(JSObject().put("ok", true))
@@ -291,6 +306,7 @@ class QadrSmsPlugin : Plugin() {
         authStore.clear()
         db.clearActiveOwnerKey()
         schedulePeriodicCatchUpIfNeeded(context, "")
+        HouseholdActivityWorker.cancel(context)
         call.resolve(JSObject().put("ok", true))
     }
 
@@ -701,6 +717,9 @@ class QadrSmsPlugin : Plugin() {
                 }
                 "sms" -> JSObject().apply {
                     put("action", "open_sms_settings")
+                }
+                "household" -> JSObject().apply {
+                    put("action", "open_household")
                 }
                 else -> return
             }

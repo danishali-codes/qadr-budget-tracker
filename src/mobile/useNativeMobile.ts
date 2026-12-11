@@ -206,6 +206,9 @@ export function useNativeMobile({
       } else if (action === "open_transaction") {
         onNavigate("Transactions");
         onReloadLedger();
+      } else if (action === "open_household") {
+        onNavigate("Household");
+        onReloadLedger();
       }
     };
 

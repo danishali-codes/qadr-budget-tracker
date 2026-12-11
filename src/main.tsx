@@ -4206,6 +4206,10 @@ function App() {
                 onRestartWalkthrough={tour.restartWalkthrough}
                 onStartChapter={tour.startChapter}
                 onOpenHelpArticle={(id) => setContextHelpArticleId(id)}
+                ownedByHome={ownedByHome}
+                onSaveAttributedExpense={
+                  !demo && session ? handleSaveAttributedExpense : undefined
+                }
                 sharedExpenses={sharedExpenses}
                 secondaryContent={
                   <>

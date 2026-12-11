@@ -1,4 +1,17 @@
 export const ARABIC_UI: Record<string, string> = {
+  "Open the full form to change an expense shared with your household.":
+    "افتح النموذج الكامل لتعديل مصروف مشترك مع أسرتك.",
+  "Household categories need you to be signed in and online.":
+    "تتطلب فئات الأسرة تسجيل الدخول والاتصال بالإنترنت.",
+  "Open full form": "فتح النموذج الكامل",
+  "This expense is shared with your household. Use the full form to change it.":
+    "هذا المصروف مشترك مع أسرتك. استخدم النموذج الكامل لتعديله.",
+  "Phone notifications": "إشعارات الهاتف",
+  "On this phone, household activity arrives as a notification, checked about every 30 minutes while Push notifications and Household activity are on.":
+    "على هذا الهاتف، يصلك نشاط الأسرة كإشعار يُفحص كل 30 دقيقة تقريبًا ما دامت الإشعارات الفورية ونشاط الأسرة مفعّلة.",
+  "Not allowed": "غير مسموح",
+  "Allowed": "مسموح",
+  "Allow": "السماح",
   "Converted values that are estimated, unavailable or awaiting confirmation.":
     "قيم محوّلة تقديرية أو غير متاحة أو بانتظار التأكيد.",
   "Filter by status": "التصفية حسب الحالة",

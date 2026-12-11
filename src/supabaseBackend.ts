@@ -2553,7 +2553,20 @@ export class SupabaseBackend implements QadrBackend {
     return normalizeHouseholdSettlement(row);
   }
 
-  async deleteHouseholdSettlement(id: string): Promise<void> {
+  async deleteHouseholdSettlement(
+    id: string,
+    removeTransfer = false,
+  ): Promise<void> {
+    try {
+      await this.rpc("qadr_household_delete_settlement", {
+        settlement_id: id,
+        remove_transfer: removeTransfer,
+      });
+      return;
+    } catch (e) {
+      if (!(e instanceof MissingCollectionError)) throw e;
+    }
+    // Older server: deleting the row removes its transfer as well.
     const { error, status } = await this.client
       .from("qadr_household_settlements")
       .delete()

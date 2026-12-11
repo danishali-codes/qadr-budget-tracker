@@ -219,6 +219,35 @@ export interface HouseholdExpense {
   paid_from_account_id: string | null;
   paid_from_label: string | null;
   status: "open" | "void";
+  /**
+   * Who carries which part, fixed when the expense was shared. Missing on a
+   * server without per-expense shares (the app then splits by today's members).
+   */
+  shares?: HouseholdExpenseShare[];
+}
+/** One person's part of a shared expense, in minor units of its currency. */
+export interface HouseholdExpenseShare {
+  /** null: the person's login was deleted. */
+  user_id: string | null;
+  amount: number;
+}
+/** Someone who left or was removed, with what was open at that moment. */
+export interface HouseholdDeparture {
+  id: string;
+  household_id: string;
+  user_id: string | null;
+  member_email: string | null;
+  reason: "left" | "removed";
+  currency: string;
+  total: number;
+  by_currency: Record<string, number>;
+  left_at: string;
+}
+/** An owner's ask to delete a household (it goes once every owner asks). */
+export interface HouseholdDeleteRequest {
+  household_id: string;
+  user_id: string;
+  created: string;
 }
 export interface HouseholdSettlement {
   id: string;

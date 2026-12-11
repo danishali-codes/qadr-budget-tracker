@@ -273,6 +273,18 @@ label.household-share-item > span {
   gap: 2px;
 }
 
+.household-share-row {
+  display: grid;
+  grid-template-columns: auto 1fr minmax(6rem, 8rem);
+  align-items: center;
+  gap: var(--sl-space-2, 8px);
+}
+
+.household-share-row input[inputmode="decimal"] {
+  inline-size: 100%;
+  text-align: end;
+}
+
 .household-member-info {
   flex-wrap: wrap;
 }

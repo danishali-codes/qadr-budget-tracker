@@ -31,6 +31,7 @@ import {
 import { ConfirmHost } from "./ConfirmHost";
 import { ItemMenuHost } from "./ui/ItemMenu";
 import { ItemActionsContext, type ItemActionsApi } from "./itemActions";
+import { AccountViewerContext } from "./accountViewer";
 import {
   applyOrder,
   orderLedger,
@@ -3961,6 +3962,7 @@ function App() {
 
   return (
     <ItemActionsContext.Provider value={itemActions}>
+    <AccountViewerContext.Provider value={demo ? null : (session?.user.id ?? null)}>
     <TourProvider
       state={onboardingState}
       onPersistState={persistOnboardingState}
@@ -4479,6 +4481,7 @@ function App() {
         }
       </TourConsumer>
     </TourProvider>
+    </AccountViewerContext.Provider>
     </ItemActionsContext.Provider>
   );
 }

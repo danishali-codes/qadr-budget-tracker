@@ -7,6 +7,7 @@ import {
   type CapturedAlert,
   type Category,
   type ConfirmForeignMode,
+  type HouseholdDeparture,
   type HouseholdDeleteRequest,
   type DigestDay,
   type EncryptedSmsClusterRecord,
@@ -27,6 +28,7 @@ import {
   type TransactionRule,
   type UserSettings,
 } from "./domain.ts";
+import type { HouseholdBalances } from "./sharedExpenses.ts";
 import {
   DEFAULT_CURRENCY,
   isValidFxSource,
@@ -95,6 +97,10 @@ export type Table =
   | "push_subscriptions"
   | "households"
   | "household_members";
+
+export type ExpenseSharesInput =
+  | { people: string[] }
+  | { amounts: Record<string, number> };
 
 export interface SettleHouseholdInput {
   householdId: string;
@@ -455,8 +461,10 @@ export interface QadrBackend {
   leaveHousehold(
     householdId: string,
     successorMemberId?: string,
+    /** Leave even though money is still owed; the balance stays on record. */
+    keepBalance?: boolean,
   ): Promise<void>;
-  removeHouseholdMember(memberId: string): Promise<void>;
+  removeHouseholdMember(memberId: string, keepBalance?: boolean): Promise<void>;
   /** Delete a household others are still in: takes its name, and every
    * owner's agreement when there are several. Not every server supports it. */
   deleteHousehold?(
@@ -529,10 +537,24 @@ export interface QadrBackend {
   loadSharedExpenses?(): Promise<{
     expenses: HouseholdExpense[];
     settlements: HouseholdSettlement[];
+    /** Former members (servers with departure records). */
+    departures?: HouseholdDeparture[];
     supported: boolean;
   }>;
+  /** Who owes whom, worked out by the server in the household currency. */
+  loadHouseholdBalances?(householdId: string): Promise<HouseholdBalances | null>;
   settleHousehold?(input: SettleHouseholdInput): Promise<HouseholdSettlement>;
-  deleteHouseholdSettlement?(id: string): Promise<void>;
+  /** Undo a settle-up; its transfer stays unless removeTransfer is set. */
+  deleteHouseholdSettlement?(id: string, removeTransfer?: boolean): Promise<void>;
+  /**
+   * Choose who shares one expense: some people (split by the household's
+   * weights among them), fixed amounts in minor units, or null for the
+   * household's usual split.
+   */
+  setHouseholdExpenseShares?(
+    expenseId: string,
+    shares: ExpenseSharesInput | null,
+  ): Promise<void>;
   /** Change a household's settle mode (owners). */
   setHouseholdSettleMode?(
     householdId: string,

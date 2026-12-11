@@ -63,7 +63,7 @@ select pg_temp.expect(pg_temp.parts('Utilities') = 'a:200,b:100,c:100', 'a new e
 
 -- B leaves: B's parts stay, so B still owes them.
 select pg_temp.as_user('0b');
-select public.qadr_household_leave('10000000-0000-0000-0000-000000000001');
+select public.qadr_household_leave('10000000-0000-0000-0000-000000000001', keep_balance => true);
 select pg_temp.as_user('0a');
 select pg_temp.expect(pg_temp.parts('Groceries') = 'a:150,b:150', 'a member leaving keeps their part of old expenses');
 

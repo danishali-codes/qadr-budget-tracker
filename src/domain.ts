@@ -231,6 +231,18 @@ export interface HouseholdExpenseShare {
   user_id: string | null;
   amount: number;
 }
+/** Someone who left or was removed, with what was open at that moment. */
+export interface HouseholdDeparture {
+  id: string;
+  household_id: string;
+  user_id: string | null;
+  member_email: string | null;
+  reason: "left" | "removed";
+  currency: string;
+  total: number;
+  by_currency: Record<string, number>;
+  left_at: string;
+}
 export interface HouseholdSettlement {
   id: string;
   household_id: string;

@@ -7,6 +7,7 @@ import {
   type CapturedAlert,
   type Category,
   type ConfirmForeignMode,
+  type HouseholdDeparture,
   type DigestDay,
   type EncryptedSmsClusterRecord,
   type GoalContribution,
@@ -455,8 +456,10 @@ export interface QadrBackend {
   leaveHousehold(
     householdId: string,
     successorMemberId?: string,
+    /** Leave even though money is still owed; the balance stays on record. */
+    keepBalance?: boolean,
   ): Promise<void>;
-  removeHouseholdMember(memberId: string): Promise<void>;
+  removeHouseholdMember(memberId: string, keepBalance?: boolean): Promise<void>;
   /** Change a member's role (owners only). Not every server supports it. */
   setHouseholdMemberRole?(
     memberId: string,
@@ -520,6 +523,8 @@ export interface QadrBackend {
   loadSharedExpenses?(): Promise<{
     expenses: HouseholdExpense[];
     settlements: HouseholdSettlement[];
+    /** Former members (servers with departure records). */
+    departures?: HouseholdDeparture[];
     supported: boolean;
   }>;
   /** Who owes whom, worked out by the server in the household currency. */

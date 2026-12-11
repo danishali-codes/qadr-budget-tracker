@@ -98,6 +98,7 @@ Shared expenses (read-only for the client; written by triggers and `qadr_househo
 | `qadr_household_expenses` | `id`, `household_id`, `paid_by`, `transaction_id`, `date`, `payee`, `amount` (shared part), `currency`, `category_id` (household categories only), `note`, `paid_from_account_id?`, `paid_from_label?`, `status` (`open`/`void`) |
 | `qadr_household_expense_shares` | `id`, `expense_id`, `household_id`, `user_id` (null: deleted login), `amount`; one row per person per shared expense, written by the server when the expense is shared (members at that moment, weighted by `split`) and rescaled when its amount changes; read-only to clients |
 | `qadr_household_settlements` | `id`, `household_id`, `created_by`, `from_user` (null: the household paid), `to_user`, `for_account_id?`, `amount`, `currency`, `date`, `transaction_id?`, `note`; the creator can delete it |
+| `qadr_household_departures` | `id`, `household_id`, `user_id`, `member_email`, `role`, `reason` (`left`/`removed`), `currency`, `total`, `by_currency`, `missing`, `left_at`; written by leave/remove with the position at that moment; members and the person who left can read it |
 
 `qadr_households` also has `currency`, `settle_mode` (`reimburse`/`split`) and `split` (weights by user id).
 
@@ -107,8 +108,8 @@ Shared expenses (read-only for the client; written by triggers and `qadr_househo
 | --- | --- | --- |
 | `qadr_household_invite` | `household_id`, `role` (`owner`/`editor`/`viewer`), `invite_email?` | household member (pending, 7-day `invite_expires_at`) |
 | `qadr_household_set_role` | `member_id`, `role` | household member (owners only; refuses to leave no owner) |
-| `qadr_household_leave` | `household_id`, `successor_member_id?` | `{ deleted }` (last owner must name a successor while others remain) |
-| `qadr_household_remove_member` | `member_id` | nothing (owners only; also revokes pending invites) |
+| `qadr_household_leave` | `household_id`, `successor_member_id?`, `keep_balance?` | `{ deleted }` (last owner must name a successor while others remain; refuses while you owe or are owed money unless `keep_balance`) |
+| `qadr_household_remove_member` | `member_id`, `keep_balance?` | nothing (owners only; also revokes pending invites; refuses while the member has an open balance unless `keep_balance`) |
 | `qadr_household_join` | `code` | `{ household, member }` |
 | `qadr_share_account` | `account_id`, `household_id` | account (not for household-owned accounts) |
 | `qadr_account_give_to_household` | `account_id` | account (`household_owned: true`; only the person who shared it) |

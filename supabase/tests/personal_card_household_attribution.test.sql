@@ -259,7 +259,7 @@ with b_tx as (
   )
 )
 select pg_temp.expect((select id is not null from b_tx), 'editor B attributes own personal card expense to H1');
-select public.qadr_household_leave('10000000-0000-0000-0000-000000000001', null);
+select public.qadr_household_leave('10000000-0000-0000-0000-000000000001', null, keep_balance => true);
 select pg_temp.expect(not public.qadr_can_roundtrip_portable_backup(),
   'departed member with retained owned-category personal tx is still protected from lossy JSON backup');
 -- Departed member can still cleanly unlink their own personal card tx back to personal.

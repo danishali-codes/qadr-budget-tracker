@@ -1454,6 +1454,18 @@ export const ARABIC_UI: Record<string, string> = {
   "Just me": "لي فقط",
   "A former member": "عضو سابق",
   "All settled up.": "تمت التسوية بالكامل.",
+  "You're owed": "لك مبلغ",
+  "You owe": "عليك",
+  "is owed": "له مبلغ",
+  "You still have an open balance": "لا يزال لديك رصيد مفتوح",
+  "Settle up first, or leave now and keep the balance on record so the others can still settle with you.":
+    "سوِّ الحساب أولاً، أو غادر الآن مع إبقاء الرصيد مسجلاً ليتمكن الآخرون من التسوية معك.",
+  "Leave and keep the balance": "غادر مع إبقاء الرصيد",
+  "This member still has an open balance": "لا يزال لدى هذا العضو رصيد مفتوح",
+  "Settle up first, or remove them now and keep the balance on record so it can still be settled.":
+    "سوِّ الحساب أولاً، أو أزله الآن مع إبقاء الرصيد مسجلاً لتمكن تسويته لاحقاً.",
+  "Remove and keep the balance": "أزل مع إبقاء الرصيد",
+  "left": "غادر",
   "In": "بعملة",
   "No exchange rate yet for": "لا يوجد سعر صرف بعد لـ",
   "Those amounts are left out of this total and shown in their own currency above.":

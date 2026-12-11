@@ -415,7 +415,13 @@ export function SharedExpensesPanel({
                 }
               >
                 <option value="">{uiText("Choose a member")}</option>
-                {memberIds
+                {[
+                  ...new Set([
+                    ...memberIds,
+                    // Former members you still owe can be paid too.
+                    ...debts.filter((d) => d.from === userId).map((d) => d.to),
+                  ]),
+                ]
                   .filter((id) => id !== userId)
                   .map((id) => (
                     <option key={id} value={id}>

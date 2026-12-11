@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AccountOptions } from "./AccountOptions";
 import { parseCurrencyMinor, formatCurrencyInput } from "./currency";
 import {
@@ -17,7 +17,9 @@ import { translateText as uiText } from "./i18n";
 import {
   openExpenses,
   reimburseBalances,
+  needsConvertedTotal,
   splitDebts,
+  type HouseholdBalances,
   type ReimburseBalance,
 } from "./sharedExpenses";
 
@@ -40,6 +42,7 @@ export function SharedExpensesPanel({
   onSettle,
   onDeleteSettlement,
   onSetSettleMode,
+  loadBalances,
 }: {
   household: Household;
   /** Active members of this household. */
@@ -56,6 +59,8 @@ export function SharedExpensesPanel({
   onSettle?: (input: SettleHouseholdInput) => Promise<void>;
   onDeleteSettlement?: (id: string) => Promise<void>;
   onSetSettleMode?: (mode: HouseholdSettleMode) => Promise<void>;
+  /** Server totals in the household's currency (null on older servers). */
+  loadBalances?: (householdId: string) => Promise<HouseholdBalances | null>;
 }) {
   const mode: HouseholdSettleMode = household.settle_mode ?? "reimburse";
   const memberIds = members
@@ -77,6 +82,31 @@ export function SharedExpensesPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [household.id, memberIds.join(","), expenses, settlements, household.split],
   );
+  // Totals across currencies come from the server, which converts with the
+  // stored exchange rates. Refetch whenever the expenses or settle-ups change.
+  const [serverBalances, setServerBalances] =
+    useState<HouseholdBalances | null>(null);
+  useEffect(() => {
+    if (!loadBalances) return;
+    let live = true;
+    loadBalances(household.id)
+      .then((b) => {
+        if (live) setServerBalances(b);
+      })
+      .catch(() => {
+        if (live) setServerBalances(null);
+      });
+    return () => {
+      live = false;
+    };
+  }, [loadBalances, household.id, expenses, settlements, household.settle_mode]);
+  const converted =
+    serverBalances && serverBalances.householdId === household.id && needsConvertedTotal(serverBalances)
+      ? serverBalances
+      : null;
+  const missingRates = converted
+    ? [...new Set(converted.people.flatMap((p) => p.missing))].sort()
+    : [];
   const recent = useMemo(
     () => openExpenses(household.id, expenses).slice(0, 8),
     [household.id, expenses],
@@ -284,6 +314,53 @@ export function SharedExpensesPanel({
         </div>
       ) : (
         <p className="muted small">{uiText("All settled up.")}</p>
+      )}
+
+
+      {converted && (
+        <div className="household-list">
+          <div className="household-section-label">
+            {uiText("In")} {converted.currency}
+          </div>
+          {converted.mode === "split" ? (
+            converted.debts.length ? (
+              converted.debts.map((d) => (
+                <div className="shared-balance" key={`total|${d.from}|${d.to}`}>
+                  <div className="shared-balance-head">
+                    <strong>
+                      {d.from === userId ? uiText("You") : memberLabel(d.from)}{" "}
+                      {uiText("owe(s)")}{" "}
+                      {d.to === userId ? uiText("you") : memberLabel(d.to)}{" "}
+                      {money(d.amount, d.currency)}
+                    </strong>
+                  </div>
+                </div>
+              ))
+            ) : (
+              <p className="muted small">{uiText("All settled up.")}</p>
+            )
+          ) : (
+            converted.people
+              .filter((p) => p.total !== 0)
+              .map((p) => (
+                <div className="shared-balance" key={`total|${p.userId}`}>
+                  <div className="shared-balance-head">
+                    <strong>
+                      {p.total > 0
+                        ? `${household.name} ${uiText("owes")} ${p.userId === userId ? uiText("you") : memberLabel(p.userId)} ${money(p.total, converted.currency)}`
+                        : `${p.userId === userId ? uiText("you") : memberLabel(p.userId)} ${uiText("was paid back")} ${money(-p.total, converted.currency)} ${uiText("too much")}`}
+                    </strong>
+                  </div>
+                </div>
+              ))
+          )}
+          {missingRates.length > 0 && (
+            <p className="muted small">
+              {uiText("No exchange rate yet for")} {missingRates.join(", ")}.{" "}
+              {uiText("Those amounts are left out of this total and shown in their own currency above.")}
+            </p>
+          )}
+        </div>
       )}
 
       {settling && (

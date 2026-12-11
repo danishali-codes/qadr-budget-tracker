@@ -9,7 +9,7 @@ test("the demo offers a sample household with shared expenses and a joint accoun
   await page.getByRole("button", { name: "Try a sample household" }).click();
   await expect(page.getByText("Added a sample household. Everything in it is made up.")).toBeVisible();
 
-  await workspace.getByRole("button", { name: "Household", exact: true }).click();
+  await workspace.getByRole("button", { name: "Shared expenses", exact: true }).click();
   await expect(page.getByText("Weekly groceries")).toBeVisible();
   await expect(page.getByText("Electricity and water")).toBeVisible();
 

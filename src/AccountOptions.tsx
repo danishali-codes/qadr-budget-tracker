@@ -1,5 +1,6 @@
-import type { ReactNode } from "react";
-import { accountOptionGroups } from "./accountOptionGroups";
+import { useContext, type ReactNode } from "react";
+import { accountOptionGroups, isReadOnlyAccount } from "./accountOptionGroups";
+import { AccountViewerContext } from "./accountViewer";
 import type { Account } from "./domain";
 import { translateText as uiText } from "./i18n";
 
@@ -15,9 +16,12 @@ export function AccountOptions<
   T extends Pick<
     Account,
     "id" | "name" | "off_budget" | "household_id" | "household_owned"
-  >,
+  > &
+    Partial<Pick<Account, "user_id">>,
 >({
   accounts,
+  includeReadOnly = false,
+  keep,
   render = (a) => (
     <option key={a.id} value={a.id}>
       {a.name}
@@ -25,10 +29,18 @@ export function AccountOptions<
   ),
 }: {
   accounts: readonly T[];
+  /** Also list accounts other members shared with you (filters, read-only views). */
+  includeReadOnly?: boolean;
+  /** An account to keep listed even if read-only (the current value). */
+  keep?: string | null;
   /** Renders one `<option>` (with a key). */
   render?: (account: T) => ReactNode;
 }) {
-  return accountOptionGroups(accounts).map(
+  const viewer = useContext(AccountViewerContext);
+  const listed = includeReadOnly
+    ? accounts
+    : accounts.filter((a) => a.id === keep || !isReadOnlyAccount(a, viewer));
+  return accountOptionGroups(listed).map(
     ({ label, offBudget, accounts: choices }) =>
       label ? (
         <optgroup

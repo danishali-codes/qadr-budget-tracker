@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { backend, type Session } from "./client";
 import { HouseholdSettings, type HouseholdSection } from "./HouseholdSettings";
 import { HOUSEHOLD_PAGES } from "./householdPages";
@@ -57,6 +57,11 @@ export function HouseholdPage({
   onCreateAccount: (home: { id: string; name: string }) => void;
 }) {
   const narrow = useNarrow();
+  // Stable, so the activity feed doesn't reload on every render.
+  const loadActivity = useCallback(
+    (householdId: string) => backend!.loadHouseholdActivity!(householdId),
+    [],
+  );
   const { t } = useLocale();
   const showTabs = !narrow && !!section && !!onNavigate;
   return (
@@ -113,13 +118,33 @@ export function HouseholdPage({
           }
           onLeaveHousehold={
             !demo && backend
-              ? (householdId, successorMemberId) =>
-                  backend!.leaveHousehold(householdId, successorMemberId)
+              ? (householdId, successorMemberId, keepBalance) =>
+                  backend!.leaveHousehold(
+                    householdId,
+                    successorMemberId,
+                    keepBalance,
+                  )
               : undefined
           }
           onDeleteHousehold={
             !demo && backend
-              ? (householdId) => backend!.remove("households", householdId)
+              ? async (householdId, confirmName) => {
+                  if (backend!.deleteHousehold) {
+                    return backend!.deleteHousehold(householdId, confirmName);
+                  }
+                  await backend!.remove("households", householdId);
+                  return { deleted: true, waitingFor: [] };
+                }
+              : undefined
+          }
+          onLoadDeleteRequests={
+            !demo && backend?.loadHouseholdDeleteRequests
+              ? () => backend!.loadHouseholdDeleteRequests!()
+              : undefined
+          }
+          onCancelDelete={
+            !demo && backend?.cancelHouseholdDelete
+              ? (householdId) => backend!.cancelHouseholdDelete!(householdId)
               : undefined
           }
           onSetMemberRole={
@@ -130,7 +155,8 @@ export function HouseholdPage({
           }
           onRemoveMember={
             !demo && backend
-              ? (memberId) => backend!.removeHouseholdMember(memberId)
+              ? (memberId, keepBalance) =>
+                  backend!.removeHouseholdMember(memberId, keepBalance)
               : undefined
           }
           onToggleCategoryShare={async (id, household_id) => {
@@ -211,6 +237,16 @@ export function HouseholdPage({
               ? () => backend!.loadSharedExpenses!()
               : undefined
           }
+          onLoadBalances={
+            !demo && backend?.loadHouseholdBalances
+              ? (id) => backend!.loadHouseholdBalances!(id)
+              : undefined
+          }
+          onLoadActivity={
+            !demo && backend?.loadHouseholdActivity
+              ? loadActivity
+              : undefined
+          }
           onSettle={
             !demo && backend?.settleHousehold
               ? async (input) => {
@@ -220,7 +256,14 @@ export function HouseholdPage({
           }
           onDeleteSettlement={
             !demo && backend?.deleteHouseholdSettlement
-              ? (id) => backend!.deleteHouseholdSettlement!(id)
+              ? (id, removeTransfer) =>
+                  backend!.deleteHouseholdSettlement!(id, removeTransfer)
+              : undefined
+          }
+          onSetExpenseShares={
+            !demo && backend?.setHouseholdExpenseShares
+              ? (expenseId, shares) =>
+                  backend!.setHouseholdExpenseShares!(expenseId, shares)
               : undefined
           }
           onSetSettleMode={

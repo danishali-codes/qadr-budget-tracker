@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { backend, type Session } from "./client";
-import type { Category, Ledger } from "./domain";
 import { HouseholdSettings, type HouseholdSection } from "./HouseholdSettings";
+import { demoJointAccount } from "./household";
+import { today, type Category, type Ledger } from "./domain";
 
 /** The pages under Household in the sidebar: one part of the household each. */
 export const HOUSEHOLD_PAGES: { name: string; section: HouseholdSection }[] = [
@@ -205,6 +206,19 @@ export function HouseholdPage({
             await load();
           }}
           onReloadLedger={!demo && backend ? load : undefined}
+          onDemoSample={
+            demo
+              ? () => {
+                  const { account, transactions } = demoJointAccount(today());
+                  if (ledger.accounts.some((a) => a.id === account.id)) return;
+                  setLedger({
+                    ...ledger,
+                    accounts: [...ledger.accounts, account],
+                    transactions: [...ledger.transactions, ...transactions],
+                  });
+                }
+              : undefined
+          }
           onLoadSharedExpenses={
             !demo && backend?.loadSharedExpenses
               ? () => backend!.loadSharedExpenses!()

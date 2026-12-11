@@ -16,10 +16,12 @@ import {
 } from "lucide-react";
 import {
   errorMessage,
+  money,
   type Account,
   type Budget,
   type Category,
   type Household,
+  type HouseholdDeparture,
   type HouseholdExpense,
   type HouseholdMember,
   type HouseholdRole,
@@ -109,13 +111,14 @@ export function HouseholdSettings({
   onLeaveHousehold?: (
     householdId: string,
     successorMemberId?: string,
+    keepBalance?: boolean,
   ) => Promise<void>;
   onDeleteHousehold?: (householdId: string) => Promise<void>;
   onSetMemberRole?: (
     memberId: string,
     role: HouseholdRole,
   ) => Promise<HouseholdMember>;
-  onRemoveMember?: (memberId: string) => Promise<void>;
+  onRemoveMember?: (memberId: string, keepBalance?: boolean) => Promise<void>;
   onToggleAccountShare: (
     accountId: string,
     householdId: string | null,
@@ -134,6 +137,7 @@ export function HouseholdSettings({
   onLoadSharedExpenses?: () => Promise<{
     expenses: HouseholdExpense[];
     settlements: HouseholdSettlement[];
+    departures?: HouseholdDeparture[];
     supported: boolean;
   }>;
   onSettle?: (input: SettleHouseholdInput) => Promise<void>;
@@ -197,6 +201,7 @@ export function HouseholdSettings({
   const [shared, setShared] = useState<{
     expenses: HouseholdExpense[];
     settlements: HouseholdSettlement[];
+    departures?: HouseholdDeparture[];
   } | null>(null);
   const refreshShared = useCallback(async () => {
     if (demo || !onLoadSharedExpenses) return;
@@ -361,6 +366,60 @@ export function HouseholdSettings({
     );
   }
 
+  // What someone still owes or is owed in a household, per currency, from
+  // the server. Empty when nothing is open or the server can't say.
+  async function openBalance(
+    householdId: string,
+    uid: string | null,
+  ): Promise<{ amount: number; currency: string }[]> {
+    if (demo || !onLoadBalances || !uid) return [];
+    try {
+      const b = await onLoadBalances(householdId);
+      const p = b?.people.find((x) => x.userId === uid);
+      return p
+        ? Object.entries(p.byCurrency)
+            .filter(([, v]) => v !== 0)
+            .map(([currency, amount]) => ({ amount, currency }))
+        : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function balanceSentence(
+    open: { amount: number; currency: string }[],
+    who: string | null,
+  ): string {
+    return open
+      .map(({ amount, currency }) =>
+        who === null
+          ? amount > 0
+            ? `${uiText("You're owed")} ${money(amount, currency)}.`
+            : `${uiText("You owe")} ${money(-amount, currency)}.`
+          : amount > 0
+            ? `${who} ${uiText("is owed")} ${money(amount, currency)}.`
+            : `${who} ${uiText("owes")} ${money(-amount, currency)}.`,
+      )
+      .join(" ");
+  }
+
+  // Leaving with money still owed asks first. Returns null when they cancel.
+  async function confirmLeaveWithBalance(
+    householdId: string,
+  ): Promise<boolean | null> {
+    const open = await openBalance(householdId, effectiveUserId);
+    if (!open.length) return false;
+    const ok = await confirmDialog({
+      title: uiText("You still have an open balance"),
+      message: `${balanceSentence(open, null)} ${uiText(
+        "Settle up first, or leave now and keep the balance on record so the others can still settle with you.",
+      )}`,
+      confirmLabel: uiText("Leave and keep the balance"),
+      tone: "danger",
+    });
+    return ok ? true : null;
+  }
+
   async function startLeave(household: Household) {
     setError("");
     setStatus("");
@@ -369,6 +428,14 @@ export function HouseholdSettings({
       setLeavingId(household.id);
       setSuccessorId(plan.candidates[0]?.id ?? "");
       return;
+    }
+    if (plan.kind !== "last-member") {
+      const keep = await confirmLeaveWithBalance(household.id);
+      if (keep === null) return;
+      if (keep) {
+        await finishLeave(household, undefined, true);
+        return;
+      }
     }
     const ok = await confirmDialog({
       title: uiText("Leave household?"),
@@ -386,7 +453,17 @@ export function HouseholdSettings({
     if (ok) await finishLeave(household, undefined);
   }
 
-  async function finishLeave(household: Household, successor?: string) {
+  async function leaveWithSuccessor(household: Household, successor: string) {
+    const keep = await confirmLeaveWithBalance(household.id);
+    if (keep === null) return;
+    await finishLeave(household, successor, keep);
+  }
+
+  async function finishLeave(
+    household: Household,
+    successor?: string,
+    keepBalance = false,
+  ) {
     setError("");
     setStatus("");
     try {
@@ -413,7 +490,7 @@ export function HouseholdSettings({
         }
         await demoReleaseAccounts(household.id);
       } else if (onLeaveHousehold) {
-        await onLeaveHousehold(household.id, successor);
+        await onLeaveHousehold(household.id, successor, keepBalance);
       }
       setHouseholds((prev) => prev.filter((h) => h.id !== household.id));
       setMembers((prev) => prev.filter((m) => m.household_id !== household.id));
@@ -502,13 +579,30 @@ export function HouseholdSettings({
   async function handleRemoveMember(memberId: string) {
     setError("");
     setStatus("");
+    const target = members.find((m) => m.id === memberId);
+    let keepBalance = false;
+    if (target && target.status === "active") {
+      const open = await openBalance(target.household_id, target.user_id);
+      if (open.length) {
+        const ok = await confirmDialog({
+          title: uiText("This member still has an open balance"),
+          message: `${balanceSentence(open, memberLabel(target))} ${uiText(
+            "Settle up first, or remove them now and keep the balance on record so it can still be settled.",
+          )}`,
+          confirmLabel: uiText("Remove and keep the balance"),
+          tone: "danger",
+        });
+        if (!ok) return;
+        keepBalance = true;
+      }
+    }
     try {
       setWorking(true);
       if (demo) {
         demoStore.members = demoStore.members.filter((m) => m.id !== memberId);
         setMembers([...demoStore.members]);
       } else if (onRemoveMember) {
-        await onRemoveMember(memberId);
+        await onRemoveMember(memberId, keepBalance);
         setMembers((prev) => prev.filter((m) => m.id !== memberId));
       }
     } catch (err) {
@@ -751,7 +845,7 @@ export function HouseholdSettings({
                       type="button"
                       className="primary"
                       disabled={disabled || !successorId}
-                      onClick={() => finishLeave(hh, successorId)}
+                      onClick={() => leaveWithSuccessor(hh, successorId)}
                     >
                       {uiText("Make owner and leave")}
                     </button>
@@ -929,7 +1023,13 @@ export function HouseholdSettings({
                   disabled={disabled}
                   memberLabel={(uid) => {
                     const m = activeMembers.find((x) => x.user_id === uid);
-                    return m ? memberLabel(m) : uiText("A former member");
+                    if (m) return memberLabel(m);
+                    const left = shared.departures?.find(
+                      (d) => d.household_id === hh.id && d.user_id === uid,
+                    );
+                    return left?.member_email
+                      ? `${left.member_email} (${uiText("left")})`
+                      : uiText("A former member");
                   }}
                   onSettle={
                     onSettle

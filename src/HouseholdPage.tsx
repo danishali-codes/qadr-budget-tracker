@@ -1,23 +1,12 @@
 import { useEffect, useState } from "react";
 import { backend, type Session } from "./client";
 import { HouseholdSettings, type HouseholdSection } from "./HouseholdSettings";
+import { HOUSEHOLD_PAGES } from "./householdPages";
+import { translateText as uiText, useLocale, type TranslationKey } from "./i18n";
 import { demoJointAccount } from "./household";
 import { today, type Category, type Ledger } from "./domain";
 
-/** The pages under Household in the sidebar: one part of the household each. */
-export const HOUSEHOLD_PAGES: { name: string; section: HouseholdSection }[] = [
-  { name: "Household", section: "expenses" },
-  { name: "Household accounts", section: "accounts" },
-  { name: "Household budgets", section: "budgets" },
-  { name: "Household categories", section: "categories" },
-  { name: "Household members", section: "members" },
-];
-
-export function householdSectionFor(
-  page: string,
-): HouseholdSection | undefined {
-  return HOUSEHOLD_PAGES.find((p) => p.name === page)?.section;
-}
+export { HOUSEHOLD_PAGES, householdSectionFor } from "./householdPages";
 
 // Below this width the sidebar is hidden (styles/mobile.css), so the one
 // Household entry in the mobile menu has to show every part.
@@ -50,7 +39,10 @@ export function HouseholdPage({
   load,
   onCreateAccount,
   onOpenBudgets,
+  onNavigate,
 }: {
+  /** Opens another tab of the Household page. */
+  onNavigate?: (page: string) => void;
   /** Unset shows every part (the mobile app has one Household page). */
   section?: HouseholdSection;
   /** Opens the Budgets page showing this household's budgets. */
@@ -65,8 +57,27 @@ export function HouseholdPage({
   onCreateAccount: (home: { id: string; name: string }) => void;
 }) {
   const narrow = useNarrow();
+  const { t } = useLocale();
+  const showTabs = !narrow && !!section && !!onNavigate;
   return (
     <section className="panel household-page">
+      {showTabs && (
+        <nav className="segmented household-tabs" aria-label={uiText("Household sections")}>
+          {HOUSEHOLD_PAGES.map((p) => (
+            <button
+              type="button"
+              key={p.name}
+              className={`segmented-btn ${p.section === section ? "active" : ""}`}
+              aria-current={p.section === section ? "page" : undefined}
+              onClick={() => onNavigate!(p.name)}
+            >
+              {p.name === "Household"
+                ? t("web.sharedExpenses")
+                : t(`nav.${p.name}` as TranslationKey)}
+            </button>
+          ))}
+        </nav>
+      )}
       <div className="panel-body">
         <HouseholdSettings
           section={narrow ? undefined : section}

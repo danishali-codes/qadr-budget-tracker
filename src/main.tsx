@@ -3580,6 +3580,7 @@ function App() {
         <HouseholdPage
           onCreateAccount={(home) => setModal({ kind: "account", home })}
           section={apkMobile ? undefined : householdSectionFor(page)}
+          onNavigate={navigatePage}
           demo={demo}
           session={session}
           ledger={ledger}

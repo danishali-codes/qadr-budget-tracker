@@ -46,14 +46,16 @@ as $function$
   ) end
 $function$;
 
-create or replace function public.qadr_household_balances(p_household_id uuid)
+-- The calculation itself, with no access check: server functions (leaving,
+-- removing a member) call it. Clients call qadr_household_balances below.
+create or replace function public.qadr_household_balances_internal(p_household_id uuid)
  returns jsonb language plpgsql stable security definer set search_path to ''
 as $function$
 declare h public.qadr_households; nets jsonb; people jsonb; debts jsonb := '[]'::jsonb;
   uids uuid[]; amts numeric[]; d int; c int; pay numeric; i int;
 begin
   select * into h from public.qadr_households x where x.id = p_household_id;
-  if not found or not public.qadr_is_household_member(h.id) then
+  if not found then
     raise exception 'Household not found.' using errcode = 'P0002'; end if;
 
   -- Per person and currency: positive is owed to them, negative is owed by them.
@@ -129,12 +131,22 @@ begin
                             'people', people, 'debts', debts);
 end $function$;
 
+create or replace function public.qadr_household_balances(p_household_id uuid)
+ returns jsonb language plpgsql stable security definer set search_path to ''
+as $function$
+begin
+  if not public.qadr_is_household_member(p_household_id) then
+    raise exception 'Household not found.' using errcode = 'P0002'; end if;
+  return public.qadr_household_balances_internal(p_household_id);
+end $function$;
+
 do $$
 declare r record;
 begin
   for r in select p.oid::regprocedure as sig, p.proname from pg_proc p
            where p.pronamespace = 'public'::regnamespace
-             and p.proname in ('qadr_currency_exponent', 'qadr_fx_latest', 'qadr_household_balances') loop
+             and p.proname in ('qadr_currency_exponent', 'qadr_fx_latest', 'qadr_household_balances',
+                               'qadr_household_balances_internal') loop
     execute format('revoke execute on function %s from public, anon', r.sig);
     if r.proname = 'qadr_household_balances' then
       execute format('grant execute on function %s to authenticated', r.sig);

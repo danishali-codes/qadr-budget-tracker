@@ -83,5 +83,7 @@ select pg_temp.expect((select v->'debts' from b) = '[]', 'reimburse mode has no 
 -- Outsiders get nothing.
 select pg_temp.as_user('0c');
 select pg_temp.fails($$select public.qadr_household_balances('10000000-0000-0000-0000-000000000001')$$, 'an outsider can''t read balances');
+select pg_temp.as_user('0a');
+select pg_temp.fails($$select public.qadr_household_balances_internal('10000000-0000-0000-0000-000000000001')$$, 'the unchecked version is server-only');
 reset role;
 \echo ALL HOUSEHOLD BALANCE CHECKS PASSED

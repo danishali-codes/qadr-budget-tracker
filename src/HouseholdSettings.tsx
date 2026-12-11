@@ -4,6 +4,7 @@ import type { ExpenseSharesInput, SettleHouseholdInput } from "./backendTypes";
 import { OwnedHouseholdCategories, type OwnedCategoryBackend } from "./OwnedHouseholdCategories";
 import { SharedExpensesPanel } from "./SharedExpensesPanel";
 import type { HouseholdBalances } from "./sharedExpenses";
+import { HouseholdActivityFeed } from "./HouseholdActivityFeed";
 import { confirmDialog } from "./dialogStore";
 import { downloadBlob } from "./export";
 import { householdToCsv } from "./householdExport";
@@ -25,6 +26,7 @@ import {
   type Household,
   type HouseholdDeparture,
   type HouseholdDeleteRequest,
+  type HouseholdActivity,
   type HouseholdExpense,
   type HouseholdMember,
   type HouseholdRole,
@@ -76,6 +78,7 @@ export function HouseholdSettings({
   ownedCategoryBackend,
   onReloadLedger,
   onLoadSharedExpenses,
+  onLoadActivity,
   onSettle,
   onDeleteSettlement,
   onSetSettleMode,
@@ -151,6 +154,7 @@ export function HouseholdSettings({
     departures?: HouseholdDeparture[];
     supported: boolean;
   }>;
+  onLoadActivity?: (householdId: string) => Promise<HouseholdActivity[] | null>;
   onSettle?: (input: SettleHouseholdInput) => Promise<void>;
   onDeleteSettlement?: (id: string, removeTransfer?: boolean) => Promise<void>;
   onSetExpenseShares?: (
@@ -227,6 +231,7 @@ export function HouseholdSettings({
     };
   }, [demo, onLoadHouseholds]);
 
+  const [activityKey, setActivityKey] = useState(0);
   const [shared, setShared] = useState<{
     expenses: HouseholdExpense[];
     settlements: HouseholdSettlement[];
@@ -241,6 +246,7 @@ export function HouseholdSettings({
       const res = await onLoadSharedExpenses();
       setShared(res.supported ? res : null);
       setSharedReady(true);
+      setActivityKey((k) => k + 1);
     } catch (e) {
       setError(errorMessage(e));
     }
@@ -1268,6 +1274,18 @@ export function HouseholdSettings({
                         }
                       : undefined
                   }
+                />
+              )}
+              {show("expenses") && shared && onLoadActivity && (
+                <HouseholdActivityFeed
+                  householdId={hh.id}
+                  onLoad={onLoadActivity}
+                  refreshKey={activityKey}
+                  memberLabel={(uid) => {
+                    if (uid && uid === effectiveUserId) return uiText("You");
+                    const m = activeMembers.find((x) => x.user_id === uid);
+                    return m ? memberLabel(m) : uiText("A former member");
+                  }}
                 />
               )}
 

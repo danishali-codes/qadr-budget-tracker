@@ -42,25 +42,38 @@ class HouseholdActivityWorker(
             if (!session.isSupabase || session.userId.isBlank()) return Result.success()
             val me = session.userId
             val cursorKey = "since:${session.ownerKey}"
-            val since = cursorPrefs.getString(cursorKey, null)
-            val now = isoNow()
+            // The cursor is "created<newline>id" of the last row seen, so rows that
+            // share a timestamp (one transaction) are never skipped between pages.
+            val cursor = cursorPrefs.getString(cursorKey, null)
+            val nowCursor = isoNow() + "\n"
 
-            if (since == null || !wantsHouseholdPush(me)) {
-                // Start (or restart) from now, so turning notifications on later
-                // doesn't replay everything that happened while they were off.
-                cursorPrefs.edit().putString(cursorKey, now).apply()
+            if (cursor == null) {
+                // First run: start from now so signing in doesn't replay old activity.
+                cursorPrefs.edit().putString(cursorKey, nowCursor).apply()
                 return Result.success()
             }
-            if (!SmsNotificationHelper.canPostHouseholdNotifications(applicationContext)) {
-                cursorPrefs.edit().putString(cursorKey, now).apply()
+            val wants = wantsHouseholdPush(me) ?: return Result.retry()
+            if (!wants || !SmsNotificationHelper.canPostHouseholdNotifications(applicationContext)) {
+                // Turned off: move the start to now, so turning it on later
+                // doesn't replay everything that happened meanwhile.
+                cursorPrefs.edit().putString(cursorKey, nowCursor).apply()
                 return Result.success()
+            }
+            val sinceCreated = cursor.substringBefore("\n")
+            val sinceId = cursor.substringAfter("\n", "")
+            val after = if (sinceId.isBlank()) {
+                "created=gt.${encode(sinceCreated)}"
+            } else {
+                "or=" + encode(
+                    "(created.gt.\"$sinceCreated\",and(created.eq.\"$sinceCreated\",id.gt.$sinceId))",
+                )
             }
 
             val rows = when (
                 val res = client.readSupabaseRows(
                     "/rest/v1/qadr_household_activity" +
                         "?select=id,household_id,actor_id,kind,subject_id,details,created" +
-                        "&created=gt.${encode(since)}&order=created.asc&limit=$MAX_ROWS",
+                        "&$after&order=created.asc,id.asc&limit=$MAX_ROWS",
                 )
             ) {
                 is BackgroundSyncClient.ReadResult.Rows -> res.rows
@@ -79,11 +92,11 @@ class HouseholdActivityWorker(
             val memberNames = loadMemberNames(householdIds)
             val name = { uid: String? -> uid?.let { memberNames[it] } ?: "Someone" }
 
-            var latest = since
+            var latest = cursor
             for (i in 0 until rows.length()) {
                 val row = rows.optJSONObject(i) ?: continue
                 val created = row.optString("created")
-                if (created.isNotBlank()) latest = created
+                if (created.isNotBlank()) latest = created + "\n" + row.optString("id")
                 val message = HouseholdActivityText.messageFor(
                     row = row,
                     householdName = householdNames[row.optString("household_id")].orEmpty(),
@@ -105,11 +118,17 @@ class HouseholdActivityWorker(
         }
     }
 
-    private fun wantsHouseholdPush(userId: String): Boolean {
+    /** Whether push and household alerts are on; null when the preference couldn't be read. */
+    private fun wantsHouseholdPush(userId: String): Boolean? {
         val res = client.readSupabaseRows(
             "/rest/v1/qadr_notification_prefs?select=channels&user_id=eq.${encode(userId)}&limit=1",
         )
-        val rows = (res as? BackgroundSyncClient.ReadResult.Rows)?.rows ?: return false
+        val rows = when (res) {
+            is BackgroundSyncClient.ReadResult.Rows -> res.rows
+            is BackgroundSyncClient.ReadResult.Missing -> return false
+            is BackgroundSyncClient.ReadResult.AuthExpired -> return false
+            is BackgroundSyncClient.ReadResult.Failure -> return null
+        }
         val channels = rows.optJSONObject(0)?.optJSONObject("channels") ?: return false
         return channels.optBoolean("push", false) &&
             !(channels.has("household") && !channels.optBoolean("household", true))

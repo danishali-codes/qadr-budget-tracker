@@ -1,6 +1,7 @@
 import { AccountOptions } from "./AccountOptions";
 import { isReadOnlyAccount } from "./accountOptionGroups";
 import { hasAccountNameConflict } from "./accountNames";
+import { hasCategoryNameConflict } from "./categoryNames";
 import { translateText as uiText } from "./i18n";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -742,6 +743,13 @@ export function Editor({
           ...categoryShareFields(),
         };
         if (!value.name) throw new Error("Enter a category name.");
+        if (
+          hasCategoryNameConflict(ledger.categories, value.name, {
+            viewerId: userId,
+            categoryId: editId,
+          })
+        )
+          throw new Error(uiText("You already have a category with that name."));
         await save("categories", value, editId);
       } else {
         const chosenAccountId = accountId || s("account_id");

@@ -24,6 +24,15 @@ test("files written from the brand folder are up to date", () => {
   }
 });
 
+test("generated Android XML has no double dash inside comments", () => {
+  for (const [path, text] of textOutputs()) {
+    if (!path.endsWith(".xml")) continue;
+    for (const [, body] of text.matchAll(/<!--([\s\S]*?)-->/g)) {
+      assert.doesNotMatch(body, /--/, `${path} has "--" in a comment, which Android's resource build rejects.`);
+    }
+  }
+});
+
 test("PNG icons were drawn from the current logo, name and colours", () => {
   const stamp = join(ROOT, STAMP_PATH);
   const actual = existsSync(stamp) ? readFileSync(stamp, "utf8").trim() : "(missing)";

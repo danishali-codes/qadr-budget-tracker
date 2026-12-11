@@ -190,7 +190,7 @@ function androidColors(colors: ThemeColors): string {
 
 function androidLauncherBackground(colors: ThemeColors): string {
   return `<?xml version="1.0" encoding="utf-8"?>
-<!-- Written by \`npm run brand\` from brand/theme.css (--sl-icon-bg). -->
+<!-- Written by \`npm run brand\` from the icon background colour in brand/theme.css. -->
 <resources>
     <color name="ic_launcher_background">${colors.iconBg}</color>
 </resources>

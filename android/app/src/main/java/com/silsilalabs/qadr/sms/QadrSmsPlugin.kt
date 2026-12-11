@@ -29,6 +29,7 @@ import com.getcapacitor.annotation.CapacitorPlugin
 import com.getcapacitor.annotation.Permission
 import com.getcapacitor.annotation.PermissionCallback
 import com.silsilalabs.qadr.BuildConfig
+import com.silsilalabs.qadr.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -417,7 +418,7 @@ class QadrSmsPlugin : Plugin() {
             call.resolve(JSObject().put("authenticated", false))
             return
         }
-        val title = call.getString("title") ?: "Unlock Qadr"
+        val title = call.getString("title") ?: "Unlock ${context.getString(R.string.brand_name)}"
         val subtitle = call.getString("subtitle") ?: "Verify your identity to continue"
         val authenticators =
             BiometricManager.Authenticators.BIOMETRIC_WEAK or

@@ -84,9 +84,9 @@
 }
 
 .cc-due-badge.is-urgent {
-  background: rgba(184, 84, 75, 0.14);
+  background: color-mix(in srgb, var(--sl-expense) 14%, transparent);
   color: #a13a32;
-  border-color: rgba(184, 84, 75, 0.35);
+  border-color: color-mix(in srgb, var(--sl-expense) 35%, transparent);
 }
 
 [data-theme="dark"] .cc-due-badge.is-soon {

@@ -1,38 +1,6 @@
 @import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Arabic:wght@400;500;600;700&display=swap");
 :root {
-  /* Silsila Labs shared design tokens (silsilalabs/ui tokens.json, Qadr brand) */
-  --sl-amber: #F2B843;
-  --sl-font-ui: Inter, system-ui, "Segoe UI", Roboto, sans-serif;
-  --sl-radius-control: 12px;
-  --sl-radius-card: 16px;
-  --sl-radius-sheet: 24px;
-  --sl-space-1: 4px;
-  --sl-space-2: 8px;
-  --sl-space-3: 12px;
-  --sl-space-4: 16px;
-  --sl-space-5: 24px;
-  --sl-space-6: 32px;
-  --sl-touch-target-web: 44px;
-  --sl-canvas: #FBF7F1;
-  --sl-surface: #FFFFFF;
-  --sl-text: #251C28;
-  --sl-muted: #5D5261;
-  --sl-line: #DED6DF;
-  --sl-control-border: #88788A;
-  --sl-icon-bg: #381442;
-  --sl-primary: #54245F;
-  --sl-on-primary: #FDF8F0;
-  --sl-secondary: #EADBED;
-  --sl-on-secondary: #302439;
-  --sl-success-bg: #E4F4E8;
-  --sl-success-fg: #1B623D;
-  --sl-warning-bg: #FFF0CB;
-  --sl-warning-fg: #79500D;
-  --sl-danger-bg: #FBE4DF;
-  --sl-danger-fg: #9D332E;
-  --sl-info-bg: #EAF2FF;
-  --sl-info-fg: #325A91;
-
+  /* Colours, fonts, radii and spacing live in brand/theme.css. */
   font-family: var(--sl-font-ui);
   color: var(--text);
   background: var(--canvas);
@@ -43,18 +11,13 @@
   --bg: var(--sl-canvas);
   --surface: var(--sl-surface);
   --surface-2: var(--sl-secondary);
-  --topbar: rgba(251, 247, 241, 0.88);
   --soft-surface: var(--sl-secondary);
-  --active-surface: rgba(84, 36, 95, 0.11);
-  --hover-surface: rgba(37, 28, 40, 0.045);
   --story-surface: var(--sl-secondary);
   --text: var(--sl-text);
   --ink: var(--sl-text);
   --text-soft: var(--sl-on-secondary);
   --brand: var(--sl-primary);
   --accent: var(--sl-primary);
-  --accent-2: var(--sl-icon-bg);
-  --accent-soft: rgba(84, 36, 95, 0.11);
   --accent-on: var(--sl-on-primary);
   --link: var(--sl-primary);
   --placeholder: var(--sl-muted);
@@ -155,7 +118,7 @@ h3,
 }
 .brand-dot {
   margin-left: -8px;
-  color: var(--sl-amber);
+  color: var(--sl-highlight);
 }
 .workspace-label {
   font-size: 12px;

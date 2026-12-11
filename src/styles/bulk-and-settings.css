@@ -12,10 +12,10 @@
   margin-left: 0;
 }
 .secondary.danger-outline:not(:disabled) {
-  color: #9e493e;
+  color: var(--sl-expense);
 }
 :root[data-theme="dark"] .secondary.danger-outline:not(:disabled) {
-  color: #f0a597;
+  color: var(--sl-expense);
 }
 .category-toolbar {
   margin-bottom: 18px;
@@ -59,11 +59,11 @@
   margin-top: 14px;
 }
 .delete-categories .typed-confirm-list .danger-text {
-  color: #9e493e;
+  color: var(--sl-expense);
   font-weight: 600;
 }
 :root[data-theme="dark"] .delete-categories .typed-confirm-list .danger-text {
-  color: #f0a597;
+  color: var(--sl-expense);
 }
 .delete-categories label {
   margin-bottom: 0;
@@ -310,7 +310,7 @@
   font-variant-numeric: tabular-nums;
 }
 .compact-row .is-negative {
-  color: #b5654f;
+  color: var(--sl-expense);
 }
 .compact-row > span,
 .compact-text {
@@ -362,7 +362,7 @@ button.compact-name:hover b {
   filter: brightness(1.65) saturate(0.75);
 }
 [data-theme="dark"] .compact-row .is-negative {
-  color: #e39a83;
+  color: var(--sl-expense);
 }
 [data-theme="dark"] button.compact-name:hover b {
   color: #d4e9bc;
@@ -451,7 +451,7 @@ button.compact-name:hover b {
   font-size: 12.5px;
 }
 .secondary.danger {
-  color: #9e493e;
+  color: var(--sl-expense);
   white-space: nowrap;
 }
 [data-theme="dark"] .secondary.danger {
@@ -542,11 +542,11 @@ button.small-avatar:hover {
 }
 .confidence-pill.high {
   background: #e4f4e2;
-  color: #1f6436;
+  color: var(--sl-income);
 }
 .confidence-pill.medium {
   background: #fcf1db;
-  color: #926514;
+  color: var(--sl-warning-fg);
 }
 .suggestion-card .card-main {
   min-width: 0;

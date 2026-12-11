@@ -1,3 +1,4 @@
+import { BRAND } from "./brand.ts";
 import { LOAN_EXPENSE_HISTORY_REASON, matchesRecurringTransfer } from "./recurring.ts";
 import type { QadrBackend } from "./backendTypes.ts";
 import { accountNameKey } from "./accountNames.ts";
@@ -377,7 +378,7 @@ export function parseAndValidateBackup(rawText: string): {
     parsed.app !== undefined &&
     parsed.app !== "qadr"
   ) {
-    fail("Backup file is not a Qadr backup.");
+    fail(`Backup file is not a ${BRAND.name} backup.`);
   }
   let backupCurrency: string = DEFAULT_CURRENCY;
   if (parsed.currency !== undefined && parsed.currency !== null && parsed.currency !== "") {
@@ -1314,12 +1315,12 @@ export async function executeRestore(params: {
   // flattening accounts into the importing user's personal workspace.
   if (backup.data.accounts.some((a) => a.household_owned)) {
     throw new BackupValidationError(
-      "This backup contains household-owned accounts. Qadr cannot restore their ownership and history safely yet. Nothing was imported.",
+      `This backup contains household-owned accounts. ${BRAND.name} cannot restore their ownership and history safely yet. Nothing was imported.`,
     );
   }
   if (backup.data.accounts.some((a) => a.household_id)) {
     throw new BackupValidationError(
-      "This backup contains accounts shared with a household. Qadr cannot safely recreate access or transaction authorship yet; nothing was imported.",
+      `This backup contains accounts shared with a household. ${BRAND.name} cannot safely recreate access or transaction authorship yet; nothing was imported.`,
     );
   }
   if (new Set(backup.data.accounts.map((a) => a.user_id).filter(Boolean)).size > 1) {

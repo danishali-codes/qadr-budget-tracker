@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { openHouseholdTab } from "./householdTabs";
+import { BRAND } from "./brand";
 
 async function enterDemo(page: Page) {
   await page.goto("/");
@@ -19,12 +20,12 @@ async function navTo(page: Page, name: string) {
     .click();
 }
 
-test.describe("Qadr demo E2E critical flows", () => {
-  test("Qadr keeps the installed web app identity and existing login origin", async ({
+test.describe("Demo E2E critical flows", () => {
+  test("The app keeps the installed web app identity and existing login origin", async ({
     page,
   }) => {
     await page.goto("/");
-    await expect(page).toHaveTitle("Qadr Budget Tracker");
+    await expect(page).toHaveTitle(BRAND.fullName);
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
       "href",
       "https://qadr.silsilalabs.com/",
@@ -33,15 +34,15 @@ test.describe("Qadr demo E2E critical flows", () => {
       await page.request.get("/manifest.webmanifest")
     ).json();
     expect(manifest).toMatchObject({
-      name: "Qadr Budget Tracker",
-      short_name: "Qadr",
+      name: BRAND.fullName,
+      short_name: BRAND.name,
       id: "/",
       start_url: "/",
       scope: "/",
     });
     await enterDemo(page);
     await expect(
-      page.locator("aside").getByRole("link", { name: "Qadr", exact: true }),
+      page.locator("aside").getByRole("link", { name: BRAND.name, exact: true }),
     ).toBeVisible();
   });
 

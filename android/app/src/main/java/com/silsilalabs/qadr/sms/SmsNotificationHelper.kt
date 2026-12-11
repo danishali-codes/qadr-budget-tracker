@@ -175,7 +175,7 @@ object SmsNotificationHelper {
             if (!cardLast4.isNullOrBlank()) add("Card ••$cardLast4")
             if (queuedWriteId > 0L) add("Queued for sync")
         }
-        val body = subtitleParts.joinToString(" · ").ifEmpty { "Synced to Qadr" }
+        val body = subtitleParts.joinToString(" · ").ifEmpty { "Synced to ${context.getString(R.string.brand_name)}" }
 
         val deepLinkUri = if (transactionId.isNotBlank()) "qadr://tx/$transactionId" else "qadr://overview"
         val openIntent = buildDeepLinkPendingIntent(

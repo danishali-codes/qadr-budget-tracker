@@ -74,7 +74,7 @@
     height: 16px;
     padding: 0 4px;
     border-radius: 999px;
-    background: #b94a3c;
+    background: var(--sl-expense);
     color: #fff;
     font-size: 10px;
     font-weight: 700;
@@ -90,7 +90,7 @@
     width: 7px;
     height: 7px;
     border-radius: 50%;
-    background: #b94a3c;
+    background: var(--sl-expense);
   }
 
   .quick-add-fab {

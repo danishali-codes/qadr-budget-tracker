@@ -3466,7 +3466,7 @@ function App() {
   });
 
   if (checking)
-    return <div className="loading">{uiText("Opening Qadr…")}</div>;
+    return <div className="loading">{uiText("Opening {app}…")}</div>;
   if (!session && !demo && !apkMobile && !webPortalRequested && !error && !pendingMfa)
     return <WebLanding onDemo={startDemo} />;
   if (!session && !demo)

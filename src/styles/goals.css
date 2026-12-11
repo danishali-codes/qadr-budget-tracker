@@ -126,7 +126,7 @@
   transition: width 0.3s;
 }
 .goal-bar > span.behind {
-  background: var(--sl-amber);
+  background: var(--sl-highlight);
 }
 .goal-bar > span.completed {
   background: var(--sl-success-fg);
@@ -182,11 +182,11 @@
 }
 .terracotta-text,
 .goal-meta-grid small.terracotta-text {
-  color: #b5524a;
+  color: var(--sl-expense);
 }
 [data-theme="dark"] .terracotta-text,
 [data-theme="dark"] .goal-meta-grid small.terracotta-text {
-  color: #ec958c;
+  color: var(--sl-expense);
 }
 .goals-empty {
   text-align: center;

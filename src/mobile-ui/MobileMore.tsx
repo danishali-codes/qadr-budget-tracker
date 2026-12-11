@@ -1,3 +1,4 @@
+import { BRAND } from "../brand.ts";
 import { useState } from "react";
 import {
   AlertCircle,
@@ -91,7 +92,7 @@ export function MobileMore({
   const [chapterPickerOpen, setChapterPickerOpen] = useState(false);
   const repCurr = reportingCurrency(ledger);
 
-  const email = demo ? uiText("Demo workspace") : session?.user.email ?? "Qadr";
+  const email = demo ? uiText("Demo workspace") : session?.user.email ?? BRAND.name;
   const profileDisplay = resolveProfileDisplay({
     profile: userProfile,
     sessionUser: session?.user,

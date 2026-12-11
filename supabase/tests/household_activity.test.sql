@@ -48,10 +48,15 @@ select pg_temp.expect((select count(*) from public.qadr_household_activity where
   'editing a shared expense doesn''t log it again');
 
 select public.qadr_household_settle('10000000-0000-0000-0000-000000000001', 300,
-  '00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b');
+  '00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b',
+  note => 'Paid in cash');
 select pg_temp.expect((select details->>'to_user' = '00000000-0000-0000-0000-00000000000a' and (details->>'amount')::bigint = 300
                          from public.qadr_household_activity where kind = 'settled'),
   'a settle-up is logged with who paid whom');
+-- C settles their part too, so removing them later leaves no open balance.
+select public.qadr_household_settle('10000000-0000-0000-0000-000000000001', 300,
+  '00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000c',
+  note => 'Paid in cash');
 
 select public.qadr_household_set_role((select id from public.qadr_household_members
   where user_id = '00000000-0000-0000-0000-00000000000c'), 'viewer');

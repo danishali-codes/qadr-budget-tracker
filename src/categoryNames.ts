@@ -23,8 +23,11 @@ export function hasCategoryNameConflict(
   const current = categoryId ? categories.find((c) => c.id === categoryId) : undefined;
   if (current?.household_owned) return false;
   if (current && accountNameKey(current.name) === key) return false;
+  // A category is checked against its owner's names: a household editor
+  // renaming another member's shared category clashes only with that member's.
+  const ownerId = current ? current.user_id ?? viewerId : viewerId;
   const mine = (c: NamedCategory) =>
-    !c.household_owned && (!c.user_id || !viewerId || c.user_id === viewerId);
+    !c.household_owned && (!c.user_id || !ownerId || c.user_id === ownerId);
   return categories.some((c) => c.id !== categoryId && mine(c) && accountNameKey(c.name) === key);
 }
 

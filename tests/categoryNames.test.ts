@@ -28,3 +28,13 @@ test("uniqueCategoryName adds a number until the name is free", () => {
   assert.equal(uniqueCategoryName(" Food ", taken), "Food (3)");
   assert.equal(uniqueCategoryName("Rent", taken), "Rent");
 });
+
+test("renaming another member's shared category checks that member's names", () => {
+  const cats = [
+    { id: "mine", name: "Rent", user_id: "me" },
+    { id: "theirs", name: "Food", user_id: "them" },
+    { id: "theirs2", name: "Fuel", user_id: "them" },
+  ];
+  assert.equal(hasCategoryNameConflict(cats, "Rent", { viewerId: "me", categoryId: "theirs" }), false);
+  assert.equal(hasCategoryNameConflict(cats, "Fuel", { viewerId: "me", categoryId: "theirs" }), true);
+});

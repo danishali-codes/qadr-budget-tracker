@@ -1,4 +1,5 @@
 import { AccountOptions } from "./AccountOptions";
+import { isReadOnlyAccount } from "./accountOptionGroups";
 import { hasAccountNameConflict } from "./accountNames";
 import { translateText as uiText } from "./i18n";
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -202,22 +203,27 @@ export function Editor({
   );
   const [kind, setKind] = useState<Kind>(txItem ? txItem.type : "expense"),
     [error, setError] = useState("");
+  // Someone else's shared account is read-only here, so a new entry never
+  // starts on one.
+  const usableAccounts = ledger.accounts.filter(
+    (a) => !isReadOnlyAccount(a, userId),
+  );
   const defaultNewAccountId = (() => {
     if (txItem?.account_id) return txItem.account_id;
     if (isHouseholdScope(scope)) {
-      const homeOwned = ledger.accounts.find(
+      const homeOwned = usableAccounts.find(
         (a) => a.household_owned && a.household_id === scope,
       );
       if (homeOwned) return homeOwned.id;
-      const homeAny = ledger.accounts.find((a) => a.household_id === scope);
+      const homeAny = usableAccounts.find((a) => a.household_id === scope);
       if (homeAny) return homeAny.id;
     } else if (scope === "me") {
-      const mine = ledger.accounts.find(
+      const mine = usableAccounts.find(
         (a) => !a.household_owned && (!a.user_id || !userId || a.user_id === userId),
       );
       if (mine) return mine.id;
     }
-    return ledger.accounts[0]?.id ?? "";
+    return usableAccounts[0]?.id ?? "";
   })();
   const [accountId, setAccountId] = useState(defaultNewAccountId);
   const [toAccountId, setToAccountId] = useState(
@@ -1341,7 +1347,7 @@ export function Editor({
                     setUserEditedAccountAmount(false);
                   }}
                 >
-                  <AccountOptions accounts={ledger.accounts} render={(a) => {
+                  <AccountOptions accounts={ledger.accounts} keep={txItem ? accountId : null} render={(a) => {
                     const c = accountCurrency(a);
                     return (
                       <option value={a.id} key={a.id}>
@@ -1366,7 +1372,7 @@ export function Editor({
                     <option value="" disabled>
                       {uiText("Choose account")}
                     </option>
-                    <AccountOptions accounts={ledger.accounts} render={(a) => (
+                    <AccountOptions accounts={ledger.accounts} keep={txItem ? toAccountId : null} render={(a) => (
                       <option value={a.id} key={a.id}>
                         {a.name} ({accountCurrency(a)})
                       </option>

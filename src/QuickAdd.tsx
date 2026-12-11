@@ -1,4 +1,5 @@
 import { AccountOptions } from "./AccountOptions";
+import { isReadOnlyAccount } from "./accountOptionGroups";
 import { translateText as uiText } from "./i18n";
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -86,17 +87,21 @@ export function QuickAddModal({
   const [type, setType] = useState<QuickAddKind>(
     initialDraft?.type ?? "expense",
   );
+  // Someone else's shared account is read-only here, so never start on one.
+  const usableAccounts = ledger.accounts.filter(
+    (a) => a.id === initialDraft?.accountId || !isReadOnlyAccount(a, userId),
+  );
   const workspaceDefaultAccountId = (() => {
     if (initialDraft?.accountId) return initialDraft.accountId;
     if (isHouseholdScope(scope)) {
-      const owned = ledger.accounts.find(
+      const owned = usableAccounts.find(
         (a) => a.household_owned === true && a.household_id === scope,
       );
       if (owned) return owned.id;
-      const shared = ledger.accounts.find((a) => a.household_id === scope);
+      const shared = usableAccounts.find((a) => a.household_id === scope);
       if (shared) return shared.id;
     } else if (scope === "me") {
-      const personal = ledger.accounts.find(
+      const personal = usableAccounts.find(
         (a) => !a.household_owned && !a.household_id,
       );
       if (personal) return personal.id;
@@ -104,7 +109,7 @@ export function QuickAddModal({
     return readRememberedAccount();
   })();
   const initialAccountId = pickDefaultAccountId(
-    ledger.accounts,
+    usableAccounts,
     workspaceDefaultAccountId,
   );
   const initialAccCurrency = accountCurrency(

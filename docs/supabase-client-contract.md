@@ -114,7 +114,8 @@ Shared expenses (read-only for the client; written by triggers and `qadr_househo
 | `qadr_share_account` | `account_id`, `household_id` | account (not for household-owned accounts) |
 | `qadr_account_give_to_household` | `account_id` | account (`household_owned: true`; only the person who shared it) |
 | `qadr_account_return_to_member` | `account_id`, `member_id` | account (household owners only) |
-| `qadr_household_settle` | `household_id`, `amount`, `to_user?`, `from_user?`, `for_account_id?`, `from_account_id?`, `to_account_id?`, `settle_date?`, `note?`, `currency?` | settlement (owners and editors; with both accounts it also records the transfer) |
+| `qadr_household_settle` | `household_id`, `amount`, `to_user?`, `from_user?`, `for_account_id?`, `from_account_id?`, `to_account_id?`, `settle_date?`, `note?`, `currency?` | settlement (owners and editors; in split mode `from_user` is you unless an owner records it for someone else with a `note`; `for_account_id` must be a household account or one that paid a shared expense here; `currency` must be the household's or one its expenses use; with both accounts it also records the transfer, between your own and household-owned accounts) |
+| `qadr_household_delete_settlement` | `settlement_id`, `remove_transfer?` | nothing (the creator only; the transfer it recorded stays unless `remove_transfer`) |
 | `qadr_household_balances` | `p_household_id` | jsonb `{household_id, currency, mode, people:[{user_id, active, total, missing[], by_currency{}}], debts:[{from,to,amount,currency}]}`; totals in the household currency using the latest stored rate on or before today (members only) |
 | `qadr_share_budget` | `budget_id`, `household_id` | budget |
 | `qadr_contribute_goal` | `goal_id`, `payload` | `{ goal, contribution, transaction }` |

@@ -530,7 +530,8 @@ export interface QadrBackend {
   /** Who owes whom, worked out by the server in the household currency. */
   loadHouseholdBalances?(householdId: string): Promise<HouseholdBalances | null>;
   settleHousehold?(input: SettleHouseholdInput): Promise<HouseholdSettlement>;
-  deleteHouseholdSettlement?(id: string): Promise<void>;
+  /** Undo a settle-up; its transfer stays unless removeTransfer is set. */
+  deleteHouseholdSettlement?(id: string, removeTransfer?: boolean): Promise<void>;
   /** Change a household's settle mode (owners). */
   setHouseholdSettleMode?(
     householdId: string,

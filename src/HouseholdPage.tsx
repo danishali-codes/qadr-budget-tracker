@@ -203,7 +203,8 @@ export function HouseholdPage({
           }
           onDeleteSettlement={
             !demo && backend?.deleteHouseholdSettlement
-              ? (id) => backend!.deleteHouseholdSettlement!(id)
+              ? (id, removeTransfer) =>
+                  backend!.deleteHouseholdSettlement!(id, removeTransfer)
               : undefined
           }
           onSetSettleMode={

@@ -2553,7 +2553,34 @@ export class SupabaseBackend implements QadrBackend {
     return normalizeHouseholdSettlement(row);
   }
 
-  async deleteHouseholdSettlement(id: string): Promise<void> {
+  async deleteHouseholdSettlement(
+    id: string,
+    removeTransfer = false,
+  ): Promise<void> {
+    try {
+      await this.rpc("qadr_household_delete_settlement", {
+        settlement_id: id,
+        remove_transfer: removeTransfer,
+      });
+      return;
+    } catch (e) {
+      if (!(e instanceof MissingCollectionError)) throw e;
+    }
+    // Older server: deleting the row removes its transfer as well, so it
+    // can't keep the transfer. Refuse rather than remove money records.
+    if (!removeTransfer) {
+      const found = await this.client
+        .from("qadr_household_settlements")
+        .select("transaction_id")
+        .eq("id", id)
+        .maybeSingle();
+      if (found.error) throw this.toError(found.error, found.status);
+      if (found.data?.transaction_id) {
+        throw new Error(
+          "Keeping the transfer needs the latest server update (household settle-up migration).",
+        );
+      }
+    }
     const { error, status } = await this.client
       .from("qadr_household_settlements")
       .delete()

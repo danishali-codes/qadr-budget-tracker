@@ -207,6 +207,12 @@ export function HouseholdPage({
                   backend!.deleteHouseholdSettlement!(id, removeTransfer)
               : undefined
           }
+          onSetExpenseShares={
+            !demo && backend?.setHouseholdExpenseShares
+              ? (expenseId, shares) =>
+                  backend!.setHouseholdExpenseShares!(expenseId, shares)
+              : undefined
+          }
           onSetSettleMode={
             !demo && backend?.setHouseholdSettleMode
               ? (id, mode) => backend!.setHouseholdSettleMode!(id, mode)

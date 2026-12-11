@@ -65,6 +65,7 @@ import {
   type Session,
   type StorageLike,
   type Table,
+  type ExpenseSharesInput,
   type SettleHouseholdInput,
   type TotpEnrollment,
 } from "./backendTypes.ts";
@@ -2551,6 +2552,22 @@ export class SupabaseBackend implements QadrBackend {
       currency: input.currency ?? null,
     });
     return normalizeHouseholdSettlement(row);
+  }
+
+  async setHouseholdExpenseShares(
+    expenseId: string,
+    shares: ExpenseSharesInput | null,
+  ): Promise<void> {
+    await this.rpc("qadr_household_set_expense_shares", {
+      p_expense_id: expenseId,
+      p_people: shares && "people" in shares ? shares.people : null,
+      p_amounts:
+        shares && "amounts" in shares
+          ? Object.fromEntries(
+              Object.entries(shares.amounts).map(([k, v]) => [k, Math.trunc(v)]),
+            )
+          : null,
+    });
   }
 
   async deleteHouseholdSettlement(

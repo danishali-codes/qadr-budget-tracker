@@ -1,6 +1,6 @@
 import { translateText as uiText } from "./i18n";
 import { useCallback, useEffect, useState } from "react";
-import type { SettleHouseholdInput } from "./backendTypes";
+import type { ExpenseSharesInput, SettleHouseholdInput } from "./backendTypes";
 import { OwnedHouseholdCategories, type OwnedCategoryBackend } from "./OwnedHouseholdCategories";
 import { SharedExpensesPanel } from "./SharedExpensesPanel";
 import type { HouseholdBalances } from "./sharedExpenses";
@@ -75,6 +75,7 @@ export function HouseholdSettings({
   onDeleteSettlement,
   onSetSettleMode,
   onLoadBalances,
+  onSetExpenseShares,
   section,
   onOpenBudgets,
 }: {
@@ -142,6 +143,10 @@ export function HouseholdSettings({
   }>;
   onSettle?: (input: SettleHouseholdInput) => Promise<void>;
   onDeleteSettlement?: (id: string, removeTransfer?: boolean) => Promise<void>;
+  onSetExpenseShares?: (
+    expenseId: string,
+    shares: ExpenseSharesInput | null,
+  ) => Promise<void>;
   onSetSettleMode?: (
     householdId: string,
     mode: HouseholdSettleMode,
@@ -1051,6 +1056,14 @@ export function HouseholdSettings({
                           } catch (e) {
                             setError(errorMessage(e));
                           }
+                        }
+                      : undefined
+                  }
+                  onSetExpenseShares={
+                    onSetExpenseShares
+                      ? async (expenseId, shares) => {
+                          await onSetExpenseShares(expenseId, shares);
+                          await refreshShared();
                         }
                       : undefined
                   }

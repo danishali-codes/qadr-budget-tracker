@@ -180,10 +180,12 @@
   align-items: center;
   gap: 6px;
 }
-.terracotta-text {
+.terracotta-text,
+.goal-meta-grid small.terracotta-text {
   color: #b5524a;
 }
-[data-theme="dark"] .terracotta-text {
+[data-theme="dark"] .terracotta-text,
+[data-theme="dark"] .goal-meta-grid small.terracotta-text {
   color: #ec958c;
 }
 .goals-empty {

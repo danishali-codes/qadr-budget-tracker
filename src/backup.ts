@@ -1823,7 +1823,7 @@ export async function executeRestore(params: {
     await restoreBackupExtensions(
       backup,
       existingLedger,
-      { accountIdMap, categoryIdMap, txIdMap, budgetIdMap },
+      { accountIdMap, categoryIdMap, txIdMap, budgetIdMap, recurringIdMap },
       backend,
       demo,
       demoId,
@@ -1951,6 +1951,7 @@ function validateBackupExtensions(
       "current_amount",
       "target_date",
       "account_id",
+      "recurring_schedule_id",
       "color",
       "emoji",
       "kind",
@@ -2180,6 +2181,7 @@ async function restoreBackupExtensions(
     categoryIdMap: Map<string, string>;
     txIdMap: Map<string, string>;
     budgetIdMap: Map<string, string>;
+    recurringIdMap: Map<string, string>;
   },
   backend: RestoreBackend | undefined,
   demo: boolean,
@@ -2267,7 +2269,18 @@ async function restoreBackupExtensions(
     "goals",
     backup.data.goals ?? [],
     existing.goals ?? [],
-    (g) => ({ ...clean(g), account_id: remap(accounts, g.account_id) }),
+    (g) => {
+      const { recurring_schedule_id, ...rest } = clean(g);
+      // Only send the link when it survives the restore, so older databases without the column still accept goals.
+      const scheduleId = recurring_schedule_id
+        ? maps.recurringIdMap.get(recurring_schedule_id)
+        : undefined;
+      return {
+        ...rest,
+        account_id: remap(accounts, g.account_id),
+        ...(scheduleId ? { recurring_schedule_id: scheduleId } : {}),
+      };
+    },
   );
   const contributions = await rows(
     "goal_contributions",

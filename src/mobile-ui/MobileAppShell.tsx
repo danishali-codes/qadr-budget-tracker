@@ -9,6 +9,7 @@ import type {
   Account,
   Budget,
   CapturedAlert,
+  HouseholdExpense,
   Ledger,
   Transaction,
 } from "../domain";
@@ -24,6 +25,7 @@ import { MobileBottomNav, mobileTabs, type MobileTabId } from "./MobileBottomNav
 import { MobileHome } from "./MobileHome";
 import { MobileInsights } from "./MobileInsights";
 import { MobileMore } from "./MobileMore";
+import { MobilePlan } from "./MobilePlan";
 import { MobileQuickAddSheet } from "./MobileQuickAddSheet";
 import { MobileSmsInbox } from "./MobileSmsInbox";
 import { MobileTransactions } from "./MobileTransactions";
@@ -42,6 +44,7 @@ const SECONDARY_PAGES = new Set([
   "Categories",
   "Help",
   "Household",
+  "FX review",
 ]);
 
 export function MobileAppShell({
@@ -126,6 +129,7 @@ export function MobileAppShell({
   onOpenHelpArticle,
   ownedByHome,
   onSaveAttributedExpense,
+  sharedExpenses = [],
 }: {
   page: string;
   /** Full authorized ledger for editors and global tools. */
@@ -221,6 +225,8 @@ export function MobileAppShell({
   /** Household-owned categories by household, for filing quick adds under them. */
   ownedByHome?: Record<string, OwnedHouseholdData>;
   onSaveAttributedExpense?: (input: AttributedPersonalExpenseSave) => Promise<void>;
+  /** Open shared expenses across the user's households, for the Plan hub. */
+  sharedExpenses?: HouseholdExpense[];
 }) {
   useEffect(() => {
     document.body.classList.add("is-apk-mode");
@@ -251,10 +257,11 @@ export function MobileAppShell({
 
   const isSecondaryPage = SECONDARY_PAGES.has(page);
   const isSmsReview = page === "SmsReview";
+  const isPlan = page === "Plan";
   const isSubpage =
-    isSecondaryPage || isSmsReview || page === "Accounts" || page === "Profile";
+    isSecondaryPage || isSmsReview || isPlan || page === "Accounts" || page === "Profile";
   // The five bottom-nav tabs get the sticky title bar; sub-pages have their own.
-  const isTabPage = !isSecondaryPage && !isSmsReview && page !== "Profile";
+  const isTabPage = !isSecondaryPage && !isSmsReview && !isPlan && page !== "Profile";
   const accountsById = new Map(ledger.accounts.map((a) => [a.id, a]));
   const categoriesById = new Map(ledger.categories.map((c) => [c.id, c]));
   const owner = demo ? "demo" : session?.user.id ?? "demo";
@@ -427,6 +434,35 @@ export function MobileAppShell({
           onSignOut={onSignOut}
           onBack={onBack}
         />
+      )}
+
+      {isPlan && (
+        <>
+          <div className="m-subpage-bar">
+            <div className="m-subpage-left">
+              <button
+                type="button"
+                className="m-icon-circle"
+                aria-label={uiText("Back")}
+                onClick={onBack}
+              >
+                <ArrowLeft size={16} className="rtl-flip" />
+              </button>
+              <h1 className="m-page-title" style={{ fontSize: 18 }}>
+                {uiText("Plan")}
+              </h1>
+            </div>
+          </div>
+          <div className="m-subpage-body">
+            <MobilePlan
+              ledger={displayLedger}
+              sharedExpenses={sharedExpenses}
+              userId={demo ? null : (session?.user.id ?? null)}
+              hidden={hidden}
+              onNavigate={onNavigate}
+            />
+          </div>
+        </>
       )}
 
       {isSecondaryPage && (

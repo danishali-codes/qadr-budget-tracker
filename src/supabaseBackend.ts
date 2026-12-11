@@ -119,6 +119,7 @@ const PAGE_SIZE = 500;
 
 const NULLABLE_TEXT_FIELDS = new Set([
   "to_account_id",
+  "recurring_schedule_id",
   "category_id",
   "end_date",
   "match_source",
@@ -1061,7 +1062,7 @@ export class SupabaseBackend implements QadrBackend {
     return data as T;
   }
 
-  async list<K extends "ml_settings" | "ml_examples">(
+  async list<K extends "ml_settings" | "ml_examples" | "import_batches">(
     table: K,
   ): Promise<RecordTypes[K][]> {
     if (!this.session) throw new Error("Please sign in.");

@@ -16,6 +16,7 @@ import {
   type HouseholdActivity,
   type HouseholdExpense,
   type HouseholdMember,
+  type ImportBatch,
   type HouseholdRole,
   type HouseholdSettleMode,
   type HouseholdSettlement,
@@ -97,7 +98,8 @@ export type Table =
   | "net_worth_snapshots"
   | "push_subscriptions"
   | "households"
-  | "household_members";
+  | "household_members"
+  | "import_batches";
 
 export type ExpenseSharesInput =
   | { people: string[] }
@@ -199,6 +201,7 @@ export type RecordTypes = {
   push_subscriptions: PushSubscriptionRecord;
   households: Household;
   household_members: HouseholdMember;
+  import_batches: ImportBatch;
 };
 
 export interface StorageLike {
@@ -298,7 +301,7 @@ export interface QadrBackend {
     email: string,
     password: string,
   ): Promise<{ session: Session | null; verificationRequired: boolean }>;
-  list<K extends "ml_settings" | "ml_examples">(
+  list<K extends "ml_settings" | "ml_examples" | "import_batches">(
     table: K,
   ): Promise<RecordTypes[K][]>;
   listCsvPresets(): Promise<CsvPresetRecord[]>;
@@ -977,6 +980,9 @@ export function normalizeRecord<K extends Table>(
       current_amount: Math.trunc(Number(g.current_amount ?? 0)),
       target_date: g.target_date || null,
       account_id: g.account_id || null,
+      ...(g.recurring_schedule_id
+        ? { recurring_schedule_id: g.recurring_schedule_id }
+        : {}),
       color: g.color || "#1d5b48",
       emoji: g.emoji || undefined,
       kind: g.kind === "sinking_fund" ? "sinking_fund" : "savings",
@@ -1066,6 +1072,19 @@ export function normalizeRecord<K extends Table>(
       token_preview: String(t.token_preview ?? ""),
       enabled: Boolean(t.enabled),
       default_account_id: t.default_account_id || null,
+    } as RecordTypes[K];
+  }
+  if (table === "import_batches") {
+    const b = record as Partial<ImportBatch>;
+    const fp = b.fingerprints;
+    return {
+      id: String(b.id ?? ""),
+      source: b.source ?? "csv",
+      imported_at: String(b.imported_at ?? ""),
+      included: Math.trunc(Number(b.included) || 0),
+      excluded: Math.trunc(Number(b.excluded) || 0),
+      duplicates: Math.trunc(Number(b.duplicates) || 0),
+      fingerprints: fp && typeof fp === "object" && !Array.isArray(fp) ? fp : {},
     } as RecordTypes[K];
   }
   if (table === "captured_alerts") {

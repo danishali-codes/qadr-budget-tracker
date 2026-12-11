@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { HouseholdExpense, HouseholdSettlement } from "../src/domain.ts";
 import {
+  attachShares,
   normalizeHouseholdExpense,
   openExpenses,
   reimburseBalances,
@@ -146,6 +147,78 @@ test("split: custom weights (60/40)", () => {
     }),
     [{ from: PARTNER, to: ME, currency: "AED", amount: 4000 }],
   );
+});
+
+const NEW = "user-new";
+
+test("split history: a member joining later doesn't owe old expenses", () => {
+  const groceries = expense(30000, {
+    shares: [
+      { user_id: ME, amount: 15000 },
+      { user_id: PARTNER, amount: 15000 },
+    ],
+  });
+  // NEW is a member today but wasn't when the groceries were shared.
+  const debts = splitDebts(HOME, [ME, PARTNER, NEW], [groceries], []);
+  assert.deepEqual(debts, [
+    { from: PARTNER, to: ME, currency: "AED", amount: 15000 },
+  ]);
+});
+
+test("split history: a member who left keeps what they owe and are owed", () => {
+  const theyPaid = expense(10000, {
+    paid_by: PARTNER,
+    shares: [
+      { user_id: ME, amount: 5000 },
+      { user_id: PARTNER, amount: 5000 },
+    ],
+  });
+  const iPaid = expense(4000, {
+    shares: [
+      { user_id: ME, amount: 2000 },
+      { user_id: PARTNER, amount: 2000 },
+    ],
+  });
+  const partial = settlement(1000, { from_user: ME, to_user: PARTNER });
+  // PARTNER has left: only ME is a member today.
+  const debts = splitDebts(HOME, [ME], [theyPaid, iPaid], [partial]);
+  assert.deepEqual(debts, [
+    { from: ME, to: PARTNER, currency: "AED", amount: 2000 },
+  ]);
+});
+
+test("split history: changing the weights doesn't re-split old expenses", () => {
+  const rent = expense(10000, {
+    shares: [
+      { user_id: ME, amount: 5000 },
+      { user_id: PARTNER, amount: 5000 },
+    ],
+  });
+  const debts = splitDebts(HOME, [ME, PARTNER], [rent], [], {
+    [ME]: 60,
+    [PARTNER]: 40,
+  });
+  assert.deepEqual(debts, [
+    { from: PARTNER, to: ME, currency: "AED", amount: 5000 },
+  ]);
+});
+
+test("split history: attachShares puts saved parts on their expenses only", () => {
+  const a = expense(100);
+  const b = expense(200);
+  const [withParts, without] = attachShares(
+    [a, b],
+    [
+      { expense_id: a.id, user_id: ME, amount: 60 },
+      { expense_id: a.id, user_id: PARTNER, amount: 40 },
+      { expense_id: a.id, user_id: NEW, amount: 0 },
+    ],
+  );
+  assert.deepEqual(withParts.shares, [
+    { user_id: ME, amount: 60 },
+    { user_id: PARTNER, amount: 40 },
+  ]);
+  assert.equal(without.shares, undefined);
 });
 
 test("openExpenses lists open ones newest first; normalize fills defaults", () => {

@@ -96,6 +96,7 @@ Shared expenses (read-only for the client; written by triggers and `qadr_househo
 | Table | Fields |
 | --- | --- |
 | `qadr_household_expenses` | `id`, `household_id`, `paid_by`, `transaction_id`, `date`, `payee`, `amount` (shared part), `currency`, `category_id` (household categories only), `note`, `paid_from_account_id?`, `paid_from_label?`, `status` (`open`/`void`) |
+| `qadr_household_expense_shares` | `id`, `expense_id`, `household_id`, `user_id` (null: deleted login), `amount`; one row per person per shared expense, written by the server when the expense is shared (members at that moment, weighted by `split`) and rescaled when its amount changes; read-only to clients |
 | `qadr_household_settlements` | `id`, `household_id`, `created_by`, `from_user` (null: the household paid), `to_user`, `for_account_id?`, `amount`, `currency`, `date`, `transaction_id?`, `note`; the creator can delete it |
 
 `qadr_households` also has `currency`, `settle_mode` (`reimburse`/`split`) and `split` (weights by user id).

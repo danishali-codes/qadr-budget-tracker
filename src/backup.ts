@@ -1,6 +1,7 @@
 import { LOAN_EXPENSE_HISTORY_REASON, matchesRecurringTransfer } from "./recurring.ts";
 import type { QadrBackend } from "./backendTypes.ts";
 import { accountNameKey } from "./accountNames.ts";
+import { uniqueCategoryName } from "./categoryNames.ts";
 import { validateSavingsGoal, validateGoalContribution } from "./goals.ts";
 import {
   validateNetWorthItem,
@@ -1382,6 +1383,14 @@ export async function executeRestore(params: {
     [];
   let categoriesSkipped = 0;
 
+  // Personal category names are unique per person on the server, so a backup
+  // that holds two "Food" categories (allowed before) restores the second as
+  // "Food (2)" instead of failing part way.
+  const takenCategoryNames = new Set(
+    existingLedger.categories
+      .filter((c) => !c.household_owned)
+      .map((c) => accountNameKey(c.name)),
+  );
   for (const c of backup.data.categories) {
     const existingId =
       mode === "merge"
@@ -1394,6 +1403,8 @@ export async function executeRestore(params: {
       const { id: oldId, ...value } = c;
       delete value.household_id;
       delete value.user_id;
+      value.name = uniqueCategoryName(value.name, takenCategoryNames);
+      takenCategoryNames.add(accountNameKey(value.name));
       categoriesToCreate.push({ oldId, value });
     }
   }

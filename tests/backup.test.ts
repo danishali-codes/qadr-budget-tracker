@@ -715,3 +715,21 @@ test("backup validation rejects non-string alert references and drops malformed 
     /captured alert account_id/,
   );
 });
+
+test("executeRestore renames a duplicate category name instead of failing", async () => {
+  const ledger = sampleLedger();
+  ledger.categories[1] = { ...ledger.categories[1], name: ` ${ledger.categories[0].name.toUpperCase()} ` };
+  const backup = createBackup(ledger, []);
+  let seq = 0;
+  const { ledger: restored } = await executeRestore({
+    backup,
+    mode: "empty",
+    existingLedger: emptyLedger,
+    existingPresets: [],
+    presetStore: { save: async () => ({ presets: [], replaced: false }) },
+    demo: true,
+    demoId: () => `new_id_${++seq}`,
+  });
+  const names = restored.categories.map((c) => c.name);
+  assert.deepEqual(names, [ledger.categories[0].name, `${ledger.categories[0].name.toUpperCase()} (2)`]);
+});

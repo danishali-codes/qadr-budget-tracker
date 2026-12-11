@@ -48,6 +48,7 @@ export const ARABIC_UI: Record<string, string> = {
   "Final month": "الشهر الأخير",
   "Create household account": "إنشاء حساب للأسرة",
   "An account in this space already has that name.": "يوجد حساب بهذا الاسم في هذه المساحة بالفعل.",
+  "You already have a category with that name.": "لديك فئة بهذا الاسم بالفعل.",
   "Loan classification": "تصنيف القرض",
   "Move to Loans": "نقل إلى القروض",
   "Move out of Loans": "إزالة من القروض",
